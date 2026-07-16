@@ -1,0 +1,163 @@
+
+- id: tomato
+  name: Tomato
+  scientificName: Solanum lycopersicum
+  lifecycle: annual
+  cropGroup: fruiting
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  minimumSoilDepthIn: 12
+  preferredSoilDepthIn: 18
+  minimumContainerGallons: 5
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 6.8]
+  frostTolerance: tender
+  preferredTemperatureF: [65, 85]
+  absoluteTemperatureF: [40, 95]
+  daysToMaturity: [60, 100]
+  trellisRecommended: true
+- id: pepper
+  name: Pepper
+  scientificName: Capsicum annuum
+  lifecycle: annual
+  cropGroup: fruiting
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  minimumSoilDepthIn: 10
+  preferredSoilDepthIn: 16
+  minimumContainerGallons: 3
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 6.8]
+  frostTolerance: tender
+  preferredTemperatureF: [70, 88]
+  absoluteTemperatureF: [50, 95]
+  daysToMaturity: [65, 110]
+- id: lettuce
+  name: Lettuce
+  scientificName: Lactuca sativa
+  lifecycle: annual
+  cropGroup: leafy
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic, indoor]
+  minimumSoilDepthIn: 6
+  preferredSoilDepthIn: 8
+  minimumContainerGallons: 1
+  sunlightMinimumHours: 4
+  sunlightPreferredHours: 6
+  preferredPh: [6.0, 7.0]
+  frostTolerance: light
+  preferredTemperatureF: [45, 70]
+  absoluteTemperatureF: [25, 82]
+  daysToMaturity: [30, 65]
+- id: carrot
+  name: Carrot
+  scientificName: Daucus carota subsp. sativus
+  lifecycle: annual
+  cropGroup: root
+  compatibleTags: [soil, container, greenhouse, high-tunnel]
+  minimumSoilDepthIn: 8
+  preferredSoilDepthIn: 12
+  minimumContainerGallons: 2
+  sunlightMinimumHours: 5
+  sunlightPreferredHours: 7
+  preferredPh: [6.0, 6.8]
+  frostTolerance: moderate
+  preferredTemperatureF: [50, 75]
+  absoluteTemperatureF: [25, 85]
+  daysToMaturity: [55, 80]
+- id: potato
+  name: Potato
+  scientificName: Solanum tuberosum
+  lifecycle: annual
+  cropGroup: root
+  compatibleTags: [soil, container, high-tunnel]
+  minimumSoilDepthIn: 10
+  preferredSoilDepthIn: 16
+  minimumContainerGallons: 5
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [5.0, 6.5]
+  frostTolerance: light
+  preferredTemperatureF: [55, 75]
+  absoluteTemperatureF: [30, 85]
+  daysToMaturity: [70, 120]
+- id: green-bean
+  name: Green bean
+  scientificName: Phaseolus vulgaris
+  lifecycle: annual
+  cropGroup: legume
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  minimumSoilDepthIn: 8
+  preferredSoilDepthIn: 12
+  minimumContainerGallons: 2
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: tender
+  preferredTemperatureF: [60, 85]
+  absoluteTemperatureF: [40, 95]
+  daysToMaturity: [45, 70]
+  trellisRecommended: true
+- id: cucumber
+  name: Cucumber
+  scientificName: Cucumis sativus
+  lifecycle: annual
+  cropGroup: fruiting
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  minimumSoilDepthIn: 10
+  preferredSoilDepthIn: 16
+  minimumContainerGallons: 5
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: tender
+  preferredTemperatureF: [65, 85]
+  absoluteTemperatureF: [45, 95]
+  daysToMaturity: [50, 75]
+  trellisRecommended: true
+- id: blueberry
+  name: Blueberry
+  scientificName: Vaccinium spp.
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, container, orchard, berry]
+  minimumSoilDepthIn: 18
+  preferredSoilDepthIn: 24
+  minimumContainerGallons: 15
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [4.5, 5.5]
+  frostTolerance: hardy
+  preferredTemperatureF: [45, 80]
+  absoluteTemperatureF: [-20, 95]
+  hardinessZones: [3, 9]
+- id: strawberry
+  name: Strawberry
+  scientificName: Fragaria Ã ananassa
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic, berry]
+  minimumSoilDepthIn: 6
+  preferredSoilDepthIn: 10
+  minimumContainerGallons: 1
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [5.5, 6.8]
+  frostTolerance: hardy
+  preferredTemperatureF: [50, 80]
+  absoluteTemperatureF: [10, 90]
+  hardinessZones: [3, 10]
+- id: asparagus
+  name: Asparagus
+  scientificName: Asparagus officinalis
+  lifecycle: perennial
+  cropGroup: perennial-vegetable
+  compatibleTags: [soil, ground, raised-bed]
+  minimumSoilDepthIn: 18
+  preferredSoilDepthIn: 24
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.5, 7.5]
+  frostTolerance: hardy
+  preferredTemperatureF: [50, 75]
+  absoluteTemperatureF: [-30, 90]
+  hardinessZones: [3, 8]

@@ -1,0 +1,69 @@
+use axum::{extract::State, http::{header, HeaderValue, Method, StatusCode}, response::IntoResponse, routing::get, Json, Router};
+use serde::Serialize;
+use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
+use std::{env, net::{IpAddr, Ipv4Addr, SocketAddr}};
+use tower_http::{cors::CorsLayer, trace::TraceLayer};
+mod storage;
+mod weather;
+
+#[derive(Clone)]
+pub(crate) struct AppState { database: SqlitePool, client: reqwest::Client, data_directory: String }
+
+#[derive(Serialize)]
+struct HealthResponse { status: &'static str, database: &'static str, version: &'static str }
+
+#[derive(Serialize)]
+struct StorageResponse { data_directory: String, configured_by: &'static str, restart_required_to_change: bool }
+
+async fn health(State(state): State<AppState>) -> impl IntoResponse {
+    match sqlx::query_scalar::<_, i64>("SELECT 1").fetch_one(&state.database).await {
+        Ok(_) => (StatusCode::OK, Json(HealthResponse { status: "ok", database: "connected", version: env!("CARGO_PKG_VERSION") })),
+        Err(error) => { tracing::error!(%error, "database health check failed"); (StatusCode::SERVICE_UNAVAILABLE, Json(HealthResponse { status: "degraded", database: "unavailable", version: env!("CARGO_PKG_VERSION") })) }
+    }
+}
+
+fn app(state: AppState) -> Router {
+    let cors = CorsLayer::new()
+        .allow_origin([
+            HeaderValue::from_static("http://localhost:5173"),
+            HeaderValue::from_static("http://127.0.0.1:5173"),
+        ])
+        .allow_methods([Method::GET, Method::POST])
+        .allow_headers([header::CONTENT_TYPE]);
+    Router::new().route("/api/health", get(health)).route("/api/storage", get(storage_location)).route("/api/weather/forecast", axum::routing::post(weather::forecast)).with_state(state).layer(cors).layer(TraceLayer::new_for_http())
+}
+
+async fn storage_location(State(state): State<AppState>) -> Json<StorageResponse> {
+    Json(StorageResponse {
+        data_directory: state.data_directory,
+        configured_by: if env::var_os("HOMESTEAD_DATA_DIR").is_some() { "HOMESTEAD_DATA_DIR" } else { "platform default" },
+        restart_required_to_change: true,
+    })
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).init();
+    let storage = storage::resolve()?;
+    let data_directory = storage::display_path(&storage.data_directory);
+    let database = SqlitePoolOptions::new().max_connections(5).connect_with(storage.database_options).await?;
+    sqlx::migrate!("../../migrations").run(&database).await?;
+    let port = env::var("HOMESTEAD_PORT").ok().and_then(|value| value.parse().ok()).unwrap_or(4173);
+    let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    tracing::info!(%address, data_directory = %data_directory, "local API listening");
+    let listener = tokio::net::TcpListener::bind(address).await?;
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(12)).build()?;
+    axum::serve(listener, app(AppState { database, client, data_directory })).await?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn in_memory_database_is_healthy() {
+        let database = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.expect("in-memory database should open");
+        let value: i64 = sqlx::query_scalar("SELECT 1").fetch_one(&database).await.expect("health query should succeed");
+        assert_eq!(value, 1);
+    }
+}

@@ -1,0 +1,50 @@
+
+- {id: pickup-truck, name: Pickup truck, categoryId: vehicles, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate, serial-number]}
+- {id: farm-truck, name: Farm truck, categoryId: vehicles, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate]}
+- {id: passenger-vehicle, name: Passenger vehicle, categoryId: vehicles, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate]}
+- {id: utv, name: UTV, categoryId: vehicles, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: atv, name: ATV, categoryId: vehicles, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: skid-steer, name: Skid steer, categoryId: heavy-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: excavator, name: Excavator, categoryId: heavy-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: backhoe, name: Backhoe, categoryId: heavy-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: compact-tractor, name: Compact tractor, categoryId: tractors-power, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: utility-tractor, name: Utility tractor, categoryId: tractors-power, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: row-crop-tractor, name: Row-crop tractor, categoryId: tractors-power, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, serial-number]}
+- {id: zero-turn-mower, name: Zero-turn mower, categoryId: tractors-power, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: generator, name: Generator, categoryId: small-engines, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: pressure-washer, name: Pressure washer, categoryId: small-engines, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: front-end-loader, name: Front-end loader, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: bucket, name: Bucket, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: pallet-forks, name: Pallet forks, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: brush-cutter, name: Brush cutter, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: tiller, name: Tiller, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: seeder, name: Seeder, categoryId: implements, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: utility-trailer, name: Utility trailer, categoryId: trailers, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate]}
+- {id: equipment-trailer, name: Equipment trailer, categoryId: trailers, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate]}
+- {id: livestock-trailer, name: Livestock trailer, categoryId: trailers, mobile: true, depreciable: true, fields: [manufacturer, model, model-year, vin, license-plate]}
+- {id: chainsaw, name: Chainsaw, categoryId: tools, mobile: true, depreciable: false, fields: [manufacturer, model, serial-number]}
+- {id: welder, name: Welder, categoryId: tools, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: air-compressor, name: Air compressor, categoryId: tools, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: hand-tool, name: Hand tool, categoryId: tools, mobile: true, depreciable: false, fields: [manufacturer, model]}
+- {id: livestock-equipment, name: Livestock equipment, categoryId: livestock-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: irrigation-pump, name: Irrigation pump, categoryId: crop-irrigation, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: barn, name: Barn, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type, foundation-type]}
+- {id: shed, name: Shed, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type]}
+- {id: workshop, name: Workshop, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type, foundation-type]}
+- {id: greenhouse, name: Greenhouse, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material]}
+- {id: shipping-container, name: Shipping container, categoryId: storage, mobile: false, depreciable: true, fields: [manufacturer, serial-number]}
+- {id: grain-bin, name: Grain bin, categoryId: storage, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: fence, name: Fence, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
+- {id: gate, name: Gate, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
+- {id: driveway, name: Driveway, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
+- {id: pond, name: Pond, categoryId: land-improvements, mobile: false, depreciable: true, fields: []}
+- {id: well, name: Well, categoryId: water, mobile: false, depreciable: true, fields: [water-source]}
+- {id: septic-system, name: Septic system, categoryId: utilities, mobile: false, depreciable: true, fields: [year-built]}
+- {id: electrical-system, name: Electrical system, categoryId: utilities, mobile: false, depreciable: true, fields: [electrical-service-size]}
+- {id: solar-array, name: Solar array, categoryId: energy, mobile: false, depreciable: true, fields: [manufacturer, model, in-service-date]}
+- {id: fuel-tank, name: Fuel tank, categoryId: energy, mobile: false, depreciable: true, fields: [manufacturer, serial-number]}
+- {id: water-tank, name: Water tank, categoryId: water, mobile: false, depreciable: true, fields: [manufacturer, serial-number]}
+- {id: freezer, name: Freezer, categoryId: household-farm, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: security-camera, name: Security camera, categoryId: security, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: internet-equipment, name: Internet equipment, categoryId: technology, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: other-asset, name: Other asset, categoryId: other, mobile: false, depreciable: false, fields: [manufacturer, model, serial-number]}

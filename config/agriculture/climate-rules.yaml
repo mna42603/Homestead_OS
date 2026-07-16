@@ -1,0 +1,9 @@
+
+defaultsByZone:
+  - {zoneMin: 1, zoneMax: 3, lastSpringFrost: "05-25", firstFallFrost: "09-10", growingSeasonDays: 108}
+  - {zoneMin: 4, zoneMax: 5, lastSpringFrost: "05-10", firstFallFrost: "10-01", growingSeasonDays: 144}
+  - {zoneMin: 6, zoneMax: 6, lastSpringFrost: "04-20", firstFallFrost: "10-20", growingSeasonDays: 183}
+  - {zoneMin: 7, zoneMax: 7, lastSpringFrost: "04-05", firstFallFrost: "11-01", growingSeasonDays: 210}
+  - {zoneMin: 8, zoneMax: 8, lastSpringFrost: "03-20", firstFallFrost: "11-15", growingSeasonDays: 240}
+  - {zoneMin: 9, zoneMax: 10, lastSpringFrost: "02-20", firstFallFrost: "12-01", growingSeasonDays: 284}
+  - {zoneMin: 11, zoneMax: 13, lastSpringFrost: "01-01", firstFallFrost: "12-31", growingSeasonDays: 365}

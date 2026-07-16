@@ -1,0 +1,2 @@
+import type { HomesteadProfile } from "./homesteadProfile";
+export function StartupExperience({firstStart,homestead,onContinue}:{firstStart:boolean;homestead:HomesteadProfile;onContinue:()=>void}){return <div className="startup-screen" role="status"><section className="startup-card"><span className="eyebrow">Homestead OS</span><h1>{homestead.name||"Your Homestead"}</h1>{firstStart?<><p>Welcome back to the recovered homestead workspace.</p><button className="primary" onClick={onContinue}>Continue</button></>:<p>Opening your homestead…</p>}</section></div>}

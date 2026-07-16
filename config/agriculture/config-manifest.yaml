@@ -1,0 +1,18 @@
+
+schemaVersion: 1
+datasetVersion: 2026.07.13
+files:
+  categories: growing-area-categories.yaml
+  types: growing-area-types.yaml
+  fields: fields.yaml
+  media: growing-media.yaml
+  coverings: coverings.yaml
+  heating: heating-methods.yaml
+  cooling: cooling-methods.yaml
+  ventilation: ventilation-methods.yaml
+  irrigation: irrigation-methods.yaml
+  protection: protection-methods.yaml
+  crops: crops.yaml
+  suitabilityRules: suitability-rules.yaml
+  climateRules: climate-rules.yaml
+  units: units.yaml

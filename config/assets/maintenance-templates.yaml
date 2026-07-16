@@ -1,0 +1,12 @@
+
+- {id: tractor-engine-oil, name: Tractor engine oil, assetTypeIds: [compact-tractor, utility-tractor, row-crop-tractor], trigger: whichever-first, calendarDays: 365, meterHours: 100, disclaimer: Verify the manufacturer schedule.}
+- {id: tractor-hydraulic-service, name: Tractor hydraulic service, assetTypeIds: [compact-tractor, utility-tractor, row-crop-tractor], trigger: meter, meterHours: 500, disclaimer: Verify the manufacturer schedule.}
+- {id: trailer-wheel-bearings, name: Trailer wheel-bearing inspection, assetTypeIds: [utility-trailer, equipment-trailer, livestock-trailer], trigger: calendar, calendarDays: 365}
+- {id: trailer-tires, name: Trailer tire inspection, assetTypeIds: [utility-trailer, equipment-trailer, livestock-trailer], trigger: calendar, calendarDays: 180}
+- {id: chainsaw-air-filter, name: Chainsaw air-filter cleaning, assetTypeIds: [chainsaw], trigger: manual}
+- {id: generator-exercise, name: Generator monthly exercise, assetTypeIds: [generator], trigger: calendar, calendarDays: 30}
+- {id: generator-annual, name: Generator annual service, assetTypeIds: [generator], trigger: calendar, calendarDays: 365}
+- {id: barn-roof, name: Barn roof inspection, assetTypeIds: [barn], trigger: seasonal}
+- {id: fence-line, name: Fence-line inspection, assetTypeIds: [fence], trigger: calendar, calendarDays: 180}
+- {id: well-water, name: Well-water test, assetTypeIds: [well], trigger: calendar, calendarDays: 365}
+- {id: freezer-temperature, name: Freezer temperature inspection, assetTypeIds: [freezer], trigger: calendar, calendarDays: 7}

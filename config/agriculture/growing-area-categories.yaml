@@ -1,0 +1,29 @@
+
+- id: outdoor-ground
+  name: Outdoor ground
+  description: Cultivation directly in native or amended ground.
+  enabled: true
+- id: raised-beds
+  name: Raised beds
+  description: Defined soil beds above surrounding grade.
+  enabled: true
+- id: containers
+  name: Containers
+  description: Portable or self-contained growing vessels.
+  enabled: true
+- id: season-extension
+  name: Season extension
+  description: Covered areas that moderate frost, wind, and temperature.
+  enabled: true
+- id: greenhouses
+  name: Greenhouses
+  description: Walk-in protected structures with managed conditions.
+  enabled: true
+- id: controlled-environments
+  name: Controlled environments
+  description: Indoor or soilless systems with active environmental control.
+  enabled: true
+- id: perennial-areas
+  name: Perennial areas
+  description: Long-lived fruit and vegetable plantings.
+  enabled: true

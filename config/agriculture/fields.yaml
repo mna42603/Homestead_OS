@@ -1,0 +1,100 @@
+
+- id: growing-medium
+  name: Growing medium
+  type: select
+  optionSet: growing-media
+- id: soil-depth
+  name: Usable soil depth
+  type: measurement
+  unitKind: length
+  defaultUnit: in
+  minimum: 1
+- id: container-volume
+  name: Container volume
+  type: measurement
+  unitKind: container-volume
+  defaultUnit: gal
+  minimum: 0.25
+- id: sun-exposure
+  name: Sun exposure
+  type: select
+  options: [{id: full-sun, name: Full sun}, {id: part-sun, name: Part sun}, {id: shade, name: Shade}]
+- id: direct-sun-hours
+  name: Direct sun per day
+  type: number
+  minimum: 0
+  maximum: 18
+  suffix: hours
+- id: drainage
+  name: Drainage
+  type: select
+  options: [{id: poor, name: Poor}, {id: moderate, name: Moderate}, {id: well-drained, name: Well drained}]
+- id: soil-ph
+  name: Soil pH
+  type: number
+  minimum: 3
+  maximum: 10
+  step: 0.1
+- id: organic-matter
+  name: Organic matter
+  type: number
+  minimum: 0
+  maximum: 100
+  suffix: percent
+- id: irrigation-method
+  name: Irrigation method
+  type: select
+  optionSet: irrigation-methods
+- id: water-source
+  name: Water source
+  type: text
+- id: animal-protection
+  name: Animal protection
+  type: multiselect
+  optionSet: protection-methods
+- id: covering-material
+  name: Covering material
+  type: select
+  optionSet: coverings
+- id: heated
+  name: Actively heated
+  type: boolean
+  default: false
+- id: heating-method
+  name: Heating method
+  type: select
+  optionSet: heating-methods
+  visibleWhen: {fieldId: heated, equals: true}
+- id: cooling-method
+  name: Cooling method
+  type: select
+  optionSet: cooling-methods
+- id: ventilation-method
+  name: Ventilation method
+  type: select
+  optionSet: ventilation-methods
+- id: minimum-temperature
+  name: Minimum maintained temperature
+  type: measurement
+  unitKind: temperature
+  defaultUnit: F
+  visibleWhen: {fieldId: heated, equals: true}
+- id: maximum-temperature
+  name: Maximum maintained temperature
+  type: measurement
+  unitKind: temperature
+  defaultUnit: F
+- id: artificial-lighting
+  name: Artificial lighting
+  type: boolean
+  default: false
+- id: operating-months
+  name: Operating months
+  type: month-range
+- id: trellis-support
+  name: Trellis support available
+  type: boolean
+  default: false
+- id: notes
+  name: Notes
+  type: text

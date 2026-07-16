@@ -1,0 +1,171 @@
+
+- id: in-ground-garden
+  name: In-ground garden
+  categoryId: outdoor-ground
+  measurementModel: rectangle
+  supportedShapes: [rectangle, rows]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, soil-depth, direct-sun-hours, drainage, soil-ph, organic-matter, irrigation-method, water-source, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, ground]
+- id: permanent-no-till-bed
+  name: Permanent no-till bed
+  categoryId: outdoor-ground
+  measurementModel: rectangle
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [soil-depth, direct-sun-hours, drainage, soil-ph, organic-matter, irrigation-method, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, ground, no-till]
+- id: raised-soil-bed
+  name: Raised soil bed without a frame
+  categoryId: raised-beds
+  measurementModel: rectangle
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, depth]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, drainage, soil-ph, irrigation-method, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, raised-bed]
+- id: wood-raised-bed
+  name: Wood raised bed
+  categoryId: raised-beds
+  measurementModel: rectangle-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, depth]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, drainage, soil-ph, irrigation-method, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, raised-bed]
+- id: metal-raised-bed
+  name: Metal raised bed
+  categoryId: raised-beds
+  measurementModel: rectangle-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, depth]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, drainage, soil-ph, irrigation-method, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, raised-bed]
+- id: grow-bag
+  name: Grow bag
+  categoryId: containers
+  measurementModel: container
+  supportedShapes: [container]
+  requiredDimensions: [containerVolume]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, drainage, irrigation-method, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, container]
+- id: pot-container
+  name: Pot or container
+  categoryId: containers
+  measurementModel: container
+  supportedShapes: [container, circle]
+  requiredDimensions: [containerVolume]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, drainage, irrigation-method, trellis-support, notes]
+  compatibilityTags: [soil, container]
+- id: wicking-bed
+  name: Wicking bed
+  categoryId: containers
+  measurementModel: rectangle-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, depth]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [growing-medium, direct-sun-hours, soil-ph, water-source, trellis-support, notes]
+  compatibilityTags: [soil, container, self-watering]
+- id: low-tunnel
+  name: Low tunnel
+  categoryId: season-extension
+  measurementModel: rectangle
+  supportedShapes: [rectangle, rows]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [covering-material, operating-months]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, animal-protection, notes]
+  compatibilityTags: [soil, outdoor, covered, season-extension]
+- id: high-tunnel
+  name: High tunnel
+  categoryId: season-extension
+  measurementModel: footprint
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, height]
+  quantitySupport: true
+  requiredFields: [covering-material, ventilation-method]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, minimum-temperature, cooling-method, operating-months, trellis-support, notes]
+  compatibilityTags: [soil, covered, season-extension, high-tunnel]
+- id: freestanding-greenhouse
+  name: Freestanding greenhouse
+  categoryId: greenhouses
+  measurementModel: enclosed-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, height]
+  quantitySupport: true
+  requiredFields: [covering-material, ventilation-method]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, minimum-temperature, maximum-temperature, cooling-method, artificial-lighting, operating-months, trellis-support, notes]
+  compatibilityTags: [soil, covered, greenhouse]
+- id: passive-solar-greenhouse
+  name: Passive solar greenhouse
+  categoryId: greenhouses
+  measurementModel: enclosed-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, height]
+  quantitySupport: true
+  requiredFields: [covering-material, ventilation-method]
+  optionalFields: [sun-exposure, irrigation-method, minimum-temperature, maximum-temperature, cooling-method, operating-months, notes]
+  compatibilityTags: [soil, covered, greenhouse, passive-solar]
+- id: walipini
+  name: Walipini
+  categoryId: greenhouses
+  measurementModel: enclosed-volume
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, height]
+  quantitySupport: true
+  requiredFields: [covering-material, ventilation-method]
+  optionalFields: [sun-exposure, irrigation-method, minimum-temperature, maximum-temperature, drainage, notes]
+  compatibilityTags: [soil, covered, greenhouse, earth-sheltered]
+- id: orchard
+  name: Orchard
+  categoryId: perennial-areas
+  measurementModel: rectangle
+  supportedShapes: [rectangle, map]
+  requiredDimensions: [length, width]
+  quantitySupport: false
+  requiredFields: [sun-exposure]
+  optionalFields: [direct-sun-hours, drainage, soil-ph, irrigation-method, water-source, animal-protection, notes]
+  compatibilityTags: [soil, outdoor, perennial, orchard]
+- id: berry-patch
+  name: Berry patch
+  categoryId: perennial-areas
+  measurementModel: rectangle
+  supportedShapes: [rectangle, rows, map]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [sun-exposure]
+  optionalFields: [direct-sun-hours, drainage, soil-ph, irrigation-method, animal-protection, trellis-support, notes]
+  compatibilityTags: [soil, outdoor, perennial, berry]
+- id: hydroponic-system
+  name: Hydroponic system
+  categoryId: controlled-environments
+  measurementModel: sites
+  supportedShapes: [sites]
+  requiredDimensions: [siteCount]
+  quantitySupport: true
+  requiredFields: [artificial-lighting, irrigation-method]
+  optionalFields: [direct-sun-hours, minimum-temperature, maximum-temperature, cooling-method, operating-months, notes]
+  compatibilityTags: [hydroponic, controlled, soilless]
+- id: indoor-growing-rack
+  name: Indoor growing rack
+  categoryId: controlled-environments
+  measurementModel: shelf-area
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width, levelCount]
+  quantitySupport: true
+  requiredFields: [artificial-lighting]
+  optionalFields: [growing-medium, irrigation-method, minimum-temperature, maximum-temperature, ventilation-method, notes]
+  compatibilityTags: [indoor, controlled, container]
