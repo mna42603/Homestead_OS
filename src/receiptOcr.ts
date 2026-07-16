@@ -1,0 +1,2 @@
+export type ReceiptFields={vendor:string;date:string;totalCents:number;taxCents:number;currency:string;lineItems:Array<{description:string;amountCents:number}>};
+export async function recognizeReceiptPages(images:string[],onProgress:(status:string,progress:number,page:number)=>void){images.forEach((_,i)=>onProgress("processing",(i+1)/Math.max(images.length,1),i+1));return{text:"",pages:images.map(()=>({text:"",confidence:0})),fields:{vendor:"",date:new Date().toISOString().slice(0,10),totalCents:0,taxCents:0,currency:"USD",lineItems:[]},confidence:0}}

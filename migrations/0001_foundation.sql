@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS application_settings (key TEXT PRIMARY KEY NOT NULL, value_json TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));
+CREATE TABLE IF NOT EXISTS module_settings (module_id TEXT PRIMARY KEY NOT NULL, enabled INTEGER NOT NULL DEFAULT 0, settings_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')));

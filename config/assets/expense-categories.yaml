@@ -1,0 +1,29 @@
+
+- {id: asset-purchase, name: Asset purchase, accountingReview: capital-candidate}
+- {id: capital-improvement, name: Capital improvement, accountingReview: capital-candidate}
+- {id: repair, name: Repair, accountingReview: repair}
+- {id: preventative-maintenance, name: Preventative maintenance, accountingReview: maintenance}
+- {id: replacement-part, name: Replacement part, accountingReview: review}
+- {id: parts, name: Parts, accountingReview: review}
+- {id: tires, name: Tires, accountingReview: review}
+- {id: batteries, name: Batteries, accountingReview: review}
+- {id: fuel, name: Fuel, accountingReview: operating}
+- {id: oil-lubricants, name: Oil and lubricants, accountingReview: operating}
+- {id: hydraulic-fluid, name: Hydraulic fluid, accountingReview: operating}
+- {id: filters, name: Filters, accountingReview: operating}
+- {id: registration, name: Registration, accountingReview: operating}
+- {id: licensing, name: Licensing, accountingReview: operating}
+- {id: inspection, name: Inspection, accountingReview: operating}
+- {id: insurance, name: Insurance, accountingReview: operating}
+- {id: utilities, name: Utilities, accountingReview: operating}
+- {id: electricity, name: Electricity, accountingReview: operating}
+- {id: propane, name: Propane, accountingReview: operating}
+- {id: water, name: Water, accountingReview: operating}
+- {id: internet, name: Internet, accountingReview: operating}
+- {id: tools, name: Tools, accountingReview: review}
+- {id: supplies, name: Supplies, accountingReview: operating}
+- {id: professional-service, name: Professional service, accountingReview: operating}
+- {id: contractor-labor, name: Contractor labor, accountingReview: review}
+- {id: freight, name: Freight, accountingReview: operating}
+- {id: taxes, name: Taxes, accountingReview: review}
+- {id: other, name: Other, accountingReview: review}

@@ -1,0 +1,7 @@
+
+- {id: owned, name: Owned}
+- {id: financed, name: Financed}
+- {id: leased, name: Leased}
+- {id: rented, name: Rented}
+- {id: borrowed, name: Borrowed}
+- {id: shared, name: Shared}

@@ -1,0 +1,15 @@
+
+- {id: manufacturer, name: Manufacturer, type: text}
+- {id: model, name: Model, type: text}
+- {id: model-year, name: Model year, type: number}
+- {id: serial-number, name: Serial number, type: text}
+- {id: vin, name: VIN, type: text}
+- {id: license-plate, name: License plate, type: text}
+- {id: year-built, name: Year built, type: number}
+- {id: building-square-feet, name: Building square footage, type: number}
+- {id: construction-material, name: Construction material, type: text}
+- {id: roof-type, name: Roof type, type: text}
+- {id: foundation-type, name: Foundation type, type: text}
+- {id: water-source, name: Water source, type: text}
+- {id: electrical-service-size, name: Electrical service size, type: text}
+- {id: in-service-date, name: In-service date, type: date}

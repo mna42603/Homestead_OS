@@ -1,0 +1,18 @@
+
+- {id: planned, name: Planned}
+- {id: ordered, name: Ordered}
+- {id: acquired, name: Acquired}
+- {id: active, name: Active}
+- {id: out-of-service, name: Temporarily out of service}
+- {id: under-repair, name: Under repair}
+- {id: stored, name: Stored}
+- {id: loaned, name: Loaned out}
+- {id: missing, name: Missing}
+- {id: stolen, name: Stolen}
+- {id: damaged, name: Damaged}
+- {id: total-loss, name: Total loss}
+- {id: sold, name: Sold}
+- {id: traded, name: Traded}
+- {id: retired, name: Retired}
+- {id: disposed, name: Disposed}
+- {id: archived, name: Archived}

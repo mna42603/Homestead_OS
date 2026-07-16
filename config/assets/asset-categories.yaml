@@ -1,0 +1,20 @@
+
+- {id: vehicles, name: Vehicles}
+- {id: heavy-equipment, name: Heavy equipment}
+- {id: tractors-power, name: Tractors and power units}
+- {id: implements, name: Implements and attachments}
+- {id: trailers, name: Trailers}
+- {id: small-engines, name: Small engines}
+- {id: tools, name: Tools}
+- {id: livestock-equipment, name: Livestock equipment}
+- {id: crop-irrigation, name: Crop and irrigation equipment}
+- {id: buildings, name: Buildings}
+- {id: storage, name: Storage structures}
+- {id: land-improvements, name: Land improvements}
+- {id: utilities, name: Utility systems}
+- {id: energy, name: Energy systems}
+- {id: water, name: Water systems}
+- {id: security, name: Security systems}
+- {id: technology, name: Technology and communications}
+- {id: household-farm, name: Household assets used for farm operations}
+- {id: other, name: Other assets}

@@ -1,0 +1,97 @@
+
+import { useMemo, useState } from "react";
+import { Camera, CirclePlus, Download, FileCheck2, LoaderCircle, Receipt, Tractor, Wrench, X } from "lucide-react";
+import { formatImageSize, preparePhoto } from "./imageCompression";
+import { extractReceiptFields, recognizeReceipt } from "./receiptOcr";
+import { loadEquipment, loadPropertyExpenses, saveEquipment, savePropertyExpenses, type EquipmentItem, type PropertyExpense } from "./propertyStorage";
+import "./property.css";
+
+const categories = ["Repairs & maintenance", "Fuel", "Parts", "Supplies", "Equipment purchase", "Insurance", "Registration", "Other"];
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function PropertyPage() {
+  const [equipment, setEquipment] = useState(loadEquipment);
+  const [expenses, setExpenses] = useState(loadPropertyExpenses);
+  const [addingEquipment, setAddingEquipment] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [equipmentName, setEquipmentName] = useState("");
+  const [equipmentKind, setEquipmentKind] = useState("Tractor");
+  const [makeModel, setMakeModel] = useState("");
+  const [serialNumber, setSerialNumber] = useState("");
+  const [selectedEquipment, setSelectedEquipment] = useState(equipment[0]?.id ?? 0);
+  const [vendor, setVendor] = useState("");
+  const [date, setDate] = useState(today);
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState(categories[0]);
+  const [purpose, setPurpose] = useState("");
+  const [receiptImage, setReceiptImage] = useState("");
+  const [ocrText, setOcrText] = useState("");
+  const [reviewed, setReviewed] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const total = useMemo(() => expenses.reduce((sum, item) => sum + item.amount, 0), [expenses]);
+  const equipmentById = new Map(equipment.map((item) => [item.id, item]));
+
+  function addEquipment(event: React.FormEvent) {
+    event.preventDefault();
+    if (!equipmentName.trim()) return;
+    const item: EquipmentItem = { id: Date.now(), name: equipmentName.trim(), kind: equipmentKind, makeModel: makeModel.trim(), serialNumber: serialNumber.trim(), purchaseDate: "" };
+    const next = [...equipment, item];
+    try { saveEquipment(next); } catch { setError("Browser storage is full. Remove large attachments before adding equipment."); return; }
+    setEquipment(next);
+    setSelectedEquipment(item.id);
+    setEquipmentName(""); setMakeModel(""); setSerialNumber(""); setAddingEquipment(false); setError("");
+  }
+
+  async function scanReceipt(file?: File) {
+    if (!file) return;
+    setScanning(true); setError(""); setReviewed(false); setStatus("Preparing receipt imageâ¦");
+    try {
+      const prepared = await preparePhoto(file);
+      setReceiptImage(prepared.dataUrl);
+      setStatus(`Prepared ${formatImageSize(prepared.originalBytes)} as ${formatImageSize(prepared.compressedBytes)}. Starting local OCRâ¦`);
+      const text = await recognizeReceipt(prepared.dataUrl, (stage, progress) => setStatus(`${stage.replaceAll("_", " ")} Â· ${Math.round(progress * 100)}%`));
+      const fields = extractReceiptFields(text);
+      setOcrText(text);
+      if (fields.vendor) setVendor(fields.vendor);
+      if (fields.date) setDate(fields.date);
+      if (fields.amount) setAmount(fields.amount);
+      setStatus("OCR complete. Review the highlighted fields against the receipt before saving.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "The receipt could not be read. You can enter the expense manually.");
+      setStatus("");
+    } finally { setScanning(false); }
+  }
+
+  function saveExpense(event: React.FormEvent) {
+    event.preventDefault();
+    const numericAmount = Number(amount);
+    if (!selectedEquipment) { setError("Add or choose the equipment item this expense belongs to."); return; }
+    if (!vendor.trim() || !date || !(numericAmount > 0)) { setError("Confirm the vendor, date, and a positive amount."); return; }
+    if (!reviewed) { setError("Compare the extracted fields with the receipt and confirm they were reviewed."); return; }
+    const item: PropertyExpense = { id: Date.now(), equipmentId: selectedEquipment, vendor: vendor.trim(), date, amount: numericAmount, category, businessPurpose: purpose.trim(), receiptImage, ocrText, reviewed: true, createdAt: new Date().toISOString() };
+    const next = [...expenses, item];
+    try { savePropertyExpenses(next); } catch { setError("Not enough browser storage for this receipt. Try a clearer crop or remove older attachments."); return; }
+    setExpenses(next);
+    setVendor(""); setDate(today()); setAmount(""); setPurpose(""); setReceiptImage(""); setOcrText(""); setReviewed(false); setStatus("Expense saved with its reviewed receipt record."); setError("");
+  }
+
+  function exportCsv() {
+    const quote = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
+    const rows = [["Date", "Vendor", "Amount", "Category", "Equipment", "Business purpose", "Reviewed"], ...expenses.map((item) => [item.date, item.vendor, item.amount.toFixed(2), item.category, equipmentById.get(item.equipmentId)?.name ?? "Unknown", item.businessPurpose, item.reviewed ? "Yes" : "No"])];
+    const blob = new Blob([rows.map((row) => row.map(quote).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `property-expenses-${today()}.csv`; link.click(); URL.revokeObjectURL(link.href);
+  }
+
+  return <div className="property-page">
+    <section className="page-title"><div><span className="eyebrow">Property module</span><h1>Equipment & expenses</h1><p>Keep equipment records, receipt images, and reviewed farm expense details together.</p></div><button className="primary" onClick={() => setAddingEquipment(true)}><CirclePlus />Add equipment</button></section>
+    <section className="property-stats"><article><Tractor/><span><small>Equipment items</small><b>{equipment.length}</b></span></article><article><Receipt/><span><small>Recorded expenses</small><b>{expenses.length}</b></span></article><article><FileCheck2/><span><small>Expense total</small><b>{total.toLocaleString("en-US", { style: "currency", currency: "USD" })}</b></span></article></section>
+    <div className="property-layout">
+      <section className="equipment-panel"><div className="property-panel-head"><div><h2>Farm equipment</h2><p>Choose an item to attach a receipt expense.</p></div></div>{equipment.length ? <div className="equipment-list">{equipment.map((item) => <button key={item.id} className={selectedEquipment === item.id ? "selected" : ""} onClick={() => setSelectedEquipment(item.id)}><span><Tractor/></span><div><b>{item.name}</b><small>{item.kind}{item.makeModel ? ` Â· ${item.makeModel}` : ""}</small>{item.serialNumber && <small>Serial: {item.serialNumber}</small>}</div></button>)}</div> : <div className="property-empty"><Tractor/><h3>No equipment yet</h3><p>Add a tractor, implement, vehicle, tool, or building system first.</p><button className="primary" onClick={() => setAddingEquipment(true)}>Add equipment</button></div>}</section>
+      <form className="receipt-panel" onSubmit={saveExpense}><div className="property-panel-head"><div><h2>Record an expense</h2><p>Scan a receipt or enter the details manually.</p></div><Camera/></div><label className={receiptImage ? "receipt-drop ready" : "receipt-drop"}><Camera/><b>{scanning ? "Reading receiptâ¦" : receiptImage ? "Replace receipt" : "Photograph or upload receipt"}</b><small>JPEG, PNG, or WebP Â· compressed and read locally</small><input type="file" accept="image/*" capture="environment" disabled={scanning} onChange={(event) => void scanReceipt(event.target.files?.[0])}/></label>{receiptImage && <img className="receipt-preview" src={receiptImage} alt="Receipt awaiting field review"/>}<div className="expense-fields"><label>Equipment<select value={selectedEquipment} onChange={(event) => setSelectedEquipment(Number(event.target.value))}><option value={0}>Choose equipment</option>{equipment.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label><label>Vendor<input value={vendor} onChange={(event) => { setVendor(event.target.value); setReviewed(false); }} required/></label><label>Date<input type="date" value={date} onChange={(event) => { setDate(event.target.value); setReviewed(false); }} required/></label><label>Amount<input type="number" min="0.01" step="0.01" value={amount} onChange={(event) => { setAmount(event.target.value); setReviewed(false); }} placeholder="0.00" required/></label><label>Category<select value={category} onChange={(event) => setCategory(event.target.value)}>{categories.map((item) => <option key={item}>{item}</option>)}</select></label><label className="wide">Farm business purpose<input value={purpose} onChange={(event) => setPurpose(event.target.value)} placeholder="e.g. Replacement hydraulic hose for loader"/></label></div><label className="review-check"><input type="checkbox" checked={reviewed} onChange={(event) => setReviewed(event.target.checked)}/><span><b>I compared the vendor, date, and amount with the receipt.</b><small>OCR can misread faded printing, decimals, and totals. Review is required before saving.</small></span></label>{status && <p className="property-status">{scanning && <LoaderCircle/>}{status}</p>}{error && <p className="form-error">{error}</p>}<button className="primary save-expense" disabled={scanning || !equipment.length}>{scanning ? "OCR in progressâ¦" : "Save reviewed expense"}</button></form>
+    </div>
+    <section className="expense-history"><div className="property-panel-head"><div><h2>Expense history</h2><p>Reviewed records retained with their equipment item.</p></div><button onClick={exportCsv} disabled={!expenses.length}><Download/>Export CSV</button></div>{expenses.length ? <div>{[...expenses].sort((a,b) => b.date.localeCompare(a.date)).map((item) => <article key={item.id}><span className="expense-icon"><Wrench/></span><div><b>{item.vendor}</b><small>{equipmentById.get(item.equipmentId)?.name ?? "Unknown equipment"} Â· {item.category}</small><small>{item.businessPurpose}</small></div><time>{new Date(`${item.date}T12:00:00`).toLocaleDateString()}</time><strong>{item.amount.toLocaleString("en-US", { style: "currency", currency: "USD" })}</strong>{item.receiptImage && <img src={item.receiptImage} alt={`Receipt from ${item.vendor}`}/>}</article>)}</div> : <div className="property-empty compact"><Receipt/><p>No property expenses recorded yet.</p></div>}</section>
+    <p className="tax-note"><b>Record-keeping aid, not tax advice.</b> Keep original documents when required and consult a qualified tax professional about deductibility, depreciation, and retention periods.</p>
+    {addingEquipment && <div className="modal-backdrop" onMouseDown={() => setAddingEquipment(false)}><form className="modal" onSubmit={addEquipment} onMouseDown={(event) => event.stopPropagation()}><button className="modal-close" type="button" onClick={() => setAddingEquipment(false)}><X/></button><span className="eyebrow">Property inventory</span><h2>Add equipment</h2><label>Name<input autoFocus value={equipmentName} onChange={(event) => setEquipmentName(event.target.value)} placeholder="e.g. Ford 8N" required/></label><label>Type<select value={equipmentKind} onChange={(event) => setEquipmentKind(event.target.value)}><option>Tractor</option><option>Implement</option><option>Vehicle</option><option>Power tool</option><option>Building system</option><option>Other</option></select></label><label>Make / model<input value={makeModel} onChange={(event) => setMakeModel(event.target.value)}/></label><label>Serial number<input value={serialNumber} onChange={(event) => setSerialNumber(event.target.value)}/></label><div className="modal-actions"><button type="button" onClick={() => setAddingEquipment(false)}>Cancel</button><button className="primary">Add equipment</button></div></form></div>}
+  </div>;
+}

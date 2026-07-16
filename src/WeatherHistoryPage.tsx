@@ -1,0 +1,50 @@
+import { useEffect, useMemo, useState } from "react";
+import { CalendarClock, CloudRain, History, Leaf, ThermometerSun, Wind } from "lucide-react";
+import { readWeatherConfig, readCachedForecast, type Forecast } from "./weatherClient";
+import { readWeatherHistory, summarizeWeatherForPlants } from "./weatherHistory";
+import "./weatherHistory.css";
+
+function number(value: number | null) {
+  return value === null ? "—" : Math.round(value).toString();
+}
+
+export function WeatherHistoryPage() {
+  const [history, setHistory] = useState(readWeatherHistory);
+  const [forecast, setForecast] = useState<Forecast | null>(readCachedForecast);
+  const config = readWeatherConfig();
+  useEffect(() => {
+    const update = () => {
+      setHistory(readWeatherHistory());
+      setForecast(readCachedForecast());
+    };
+    window.addEventListener("hearthland-weather-history", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("hearthland-weather-history", update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
+  const summary = useMemo(() => summarizeWeatherForPlants(history), [history]);
+  const unit = history[0]?.unit ?? (config?.temperatureUnit === "celsius" ? "°C" : "°F");
+  return (
+    <div className="weather-history-page">
+      <section className="page-title"><div><span className="eyebrow">Weather intelligence</span><h1>History & work planning</h1><p>Use recent conditions and the upcoming forecast across Garden, Property, Livestock, and Tasks.</p></div></section>
+      <div className="history-stats">
+        <article><ThermometerSun/><span><small>7-day average high</small><b>{number(summary.averageHigh)}{unit}</b></span></article>
+        <article><Leaf/><span><small>Average low</small><b>{number(summary.averageLow)}{unit}</b></span></article>
+        <article><CloudRain/><span><small>Wet observations</small><b>{summary.rainRiskDays}</b></span></article>
+        <article><Wind/><span><small>Windy observations</small><b>{summary.windyDays}</b></span></article>
+      </div>
+      <section className="planning-panel">
+        <div className="planning-head"><CalendarClock/><div><h2>Upcoming work window</h2><p>Forecast guidance shared with other modules.</p></div></div>
+        {forecast?.daily?.length ? <div className="forecast-strip">{forecast.daily.map((day) => <article key={day.date}><time>{new Date(`${day.date}T12:00:00`).toLocaleDateString([], {weekday:"short"})}</time><b>{Math.round(day.high)}° / {Math.round(day.low)}°</b><span>{day.rainChance}% rain</span><small>{day.rainChance >= 60 ? "Plan indoor or sheltered work" : day.windSpeed >= (forecast.windUnit === "mph" ? 20 : 32) ? "Avoid spraying" : day.high >= (forecast.unit === "°F" ? 90 : 32) ? "Water early" : "Good outdoor work window"}</small></article>)}</div> : <p className="empty-history">Refresh weather on the Overview to build the upcoming work plan.</p>}
+      </section>
+      <section className="planning-panel">
+        <div className="planning-head"><History/><div><h2>Recent observations</h2><p>Stored locally for 30 days, at most once per hour.</p></div></div>
+        {history.length ? <div className="history-table">{history.slice(0, 14).map((item) => <article key={`${item.provider}-${item.fetchedAt}`}><time>{new Date(item.fetchedAt).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</time><b>{Math.round(item.temperature)}{item.unit}</b><span>High {Math.round(item.high)}° · Low {Math.round(item.low)}°</span><span>{item.rainChance}% rain · {Math.round(item.windSpeed)} {item.windUnit} wind</span></article>)}</div> : <p className="empty-history">No observations yet. Enable weather and refresh the Overview to begin local history.</p>}
+      </section>
+      <div className="plant-signals"><h2>Plant-management signals</h2><p>{summary.freezingNights ? `${summary.freezingNights} freezing observation${summary.freezingNights === 1 ? "" : "s"}: protect tender plants.` : "No freezing observations in the recent record."}</p><p>{summary.hotDays ? `${summary.hotDays} hot observation${summary.hotDays === 1 ? "" : "s"}: favor early watering and check soil moisture.` : "No extreme-heat observations in the recent record."}</p><small>Planning guidance is informational; check field conditions before acting.</small></div>
+    </div>
+  );
+}
+

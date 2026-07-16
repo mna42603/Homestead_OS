@@ -1,0 +1,16 @@
+
+length:
+  baseUnit: ft
+  units: [{id: in, name: Inches, toBase: 0.0833333333}, {id: ft, name: Feet, toBase: 1}, {id: m, name: Meters, toBase: 3.280839895}]
+area:
+  baseUnit: sqft
+  units: [{id: sqft, name: Square feet, toBase: 1}, {id: sqm, name: Square meters, toBase: 10.7639104}, {id: acre, name: Acres, toBase: 43560}]
+volume:
+  baseUnit: cuft
+  units: [{id: cuft, name: Cubic feet, toBase: 1}, {id: cuyd, name: Cubic yards, toBase: 27}, {id: liter, name: Liters, toBase: 0.0353147}]
+container-volume:
+  baseUnit: gal
+  units: [{id: gal, name: Gallons, toBase: 1}, {id: qt, name: Quarts, toBase: 0.25}, {id: liter, name: Liters, toBase: 0.264172}]
+temperature:
+  baseUnit: F
+  units: [{id: F, name: Fahrenheit}, {id: C, name: Celsius}]

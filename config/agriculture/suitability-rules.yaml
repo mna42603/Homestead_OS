@@ -1,0 +1,34 @@
+
+evaluators:
+  - {id: growingMethodCompatibility, enabled: true, weight: 25}
+  - {id: hardinessZoneForPerennials, enabled: true, weight: 30}
+  - {id: frostWindowForAnnuals, enabled: true, weight: 15}
+  - {id: sunlight, enabled: true, weight: 20}
+  - {id: soilDepth, enabled: true, weight: 20}
+  - {id: containerVolume, enabled: true, weight: 20}
+  - {id: maintainedTemperature, enabled: true, weight: 20}
+  - {id: soilPh, enabled: true, weight: 15}
+tiers:
+  - {id: excellent, name: Excellent fit, minimumScore: 85, phrase: Well suited}
+  - {id: good, name: Good fit, minimumScore: 70, phrase: Likely to perform well}
+  - {id: conditional, name: Conditional, minimumScore: 50, phrase: Possible with adjustments}
+  - {id: difficult, name: Difficult, minimumScore: 25, phrase: May require significant intervention}
+  - {id: unsuitable, name: Unsuitable, minimumScore: 0, phrase: Not recommended for this growing area}
+explanations:
+  method-compatible: "{crop} is compatible with this growing method."
+  method-incompatible: "{crop} is not configured for this growing method."
+  zone-suitable: "The local hardiness zone is within the configured perennial survival range."
+  zone-unsuitable: "The local hardiness zone is outside the configured perennial survival range."
+  frost-window-suitable: "The estimated frost-free season is long enough for this crop."
+  frost-window-short: "The estimated frost-free season may be shorter than this crop needs."
+  sun-preferred: "Recorded direct sun meets the preferred level."
+  sun-low: "This area receives less direct sun than the crop minimum."
+  soil-depth-suitable: "Recorded soil depth meets the crop requirement."
+  soil-depth-low: "The recorded soil depth is shallower than the crop minimum."
+  volume-suitable: "Container capacity meets the configured minimum."
+  volume-low: "Container capacity is below the configured minimum."
+  temperature-suitable: "Maintained temperatures overlap the crop's preferred range."
+  temperature-low: "The maintained minimum temperature is below the crop's configured limit."
+  ph-suitable: "Recorded soil pH is within the preferred range."
+  ph-outside: "Recorded soil pH is outside the preferred range."
+  unknown: "Add more growing-area details to improve this recommendation."

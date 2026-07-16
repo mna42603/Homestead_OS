@@ -1,0 +1,11 @@
+
+schemaVersion: 1
+datasetVersion: 2026.07.13
+files:
+  categories: asset-categories.yaml
+  types: asset-types.yaml
+  fields: fields.yaml
+  ownership: ownership-types.yaml
+  lifecycle: lifecycle-statuses.yaml
+  expenses: expense-categories.yaml
+  maintenance: maintenance-templates.yaml
