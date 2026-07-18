@@ -103,7 +103,7 @@ export function WeatherCard() {
           <b>{forecast.stale ? "Offline forecast" : "Forecast updated"}</b>
           <small>
             {forecast.stale
-              ? "Showing the last saved result"
+              ? forecast.staleReason || "Showing the last saved result"
               : new Date(forecast.fetchedAt).toLocaleTimeString([], {
                   hour: "numeric",
                   minute: "2-digit",

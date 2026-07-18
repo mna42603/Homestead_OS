@@ -15,7 +15,7 @@ import "./weatherProviders.css";
 
 export type WeatherConfig = {
   enabled: boolean;
-  provider: "open_meteo" | "nws" | "visual_crossing" | "home_assistant" | "mqtt" | "personal_station";
+  provider: "open_meteo" | "open_meteo_noaa" | "open_meteo_ecmwf" | "nws" | "visual_crossing" | "home_assistant" | "mqtt" | "personal_station";
   locationMode: "postal" | "address";
   postalCode: string;
   address: string;
@@ -23,6 +23,8 @@ export type WeatherConfig = {
   serviceUrl: string;
   apiKey: string;
   refreshMinutes: 60 | 180 | 360;
+  latitude: number | null;
+  longitude: number | null;
 };
 const defaults: WeatherConfig = {
   enabled: false,
@@ -34,6 +36,8 @@ const defaults: WeatherConfig = {
   serviceUrl: "",
   apiKey: "",
   refreshMinutes: 180,
+  latitude: null,
+  longitude: null,
 };
 const storageKey = "hearthland.weather.config.v1";
 function loadConfig(): WeatherConfig {
@@ -48,7 +52,7 @@ function loadConfig(): WeatherConfig {
 }
 function withHomesteadLocation(config: WeatherConfig): WeatherConfig {
   const profile = loadHomesteadProfile();
-  return { ...config, locationMode: profile.address.trim() ? "address" : "postal", address: profile.address, postalCode: profile.postalCode };
+  return { ...config, locationMode: profile.address.trim() ? "address" : "postal", address: profile.address, postalCode: profile.postalCode, latitude: profile.latitude, longitude: profile.longitude };
 }
 
 export function validateWeatherConfig(config: WeatherConfig): string[] {
@@ -93,7 +97,9 @@ export function WeatherSettings() {
   const [errors, setErrors] = useState<string[]>([]);
   const [showKey, setShowKey] = useState(false);
   const providers = {
-    open_meteo: { name: "Open-Meteo", role: "Development provider" },
+    open_meteo: { name: "Open-Meteo Best Match", role: "Free / no key · automatic multi-model" },
+    open_meteo_noaa: { name: "NOAA GFS & HRRR", role: "Free / no key · Open-Meteo model feed" },
+    open_meteo_ecmwf: { name: "ECMWF Open Data", role: "Free / no key · Open-Meteo model feed" },
     nws: { name: "National Weather Service", role: "U.S. production default" },
     visual_crossing: { name: "Visual Crossing", role: "Global fallback · your API key" },
     home_assistant: { name: "Home Assistant", role: "Local source" },
@@ -260,7 +266,7 @@ export function WeatherSettings() {
                 </button>
               </span>
             </label>}
-            <div className="provider-note">Open-Meteo is reserved for development. NWS is the U.S. production default. Visual Crossing and local sources require customer configuration.</div>
+            <div className="provider-note">Free, no-key choices include NWS observations, Open-Meteo Best Match, NOAA GFS/HRRR, and ECMWF Open Data. Key-based and local sources remain optional.</div>
             <div className="connection-summary">
               <span>
                 <b>Data sent</b>Selected location and forecast request

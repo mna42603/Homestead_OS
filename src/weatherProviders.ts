@@ -180,7 +180,7 @@ export async function fetchConfiguredWeather(
   c: WeatherConfig,
   force = false,
 ): Promise<Forecast> {
-  if (c.provider === "open_meteo") return fetchOpenMeteo(c, force);
+  if (c.provider.startsWith("open_meteo")) return fetchOpenMeteo(c, force);
   let cached: Forecast | null = null;
   try {
     cached = JSON.parse(
@@ -199,15 +199,20 @@ export async function fetchConfiguredWeather(
     let f: Forecast;
     if (["nws", "visual_crossing"].includes(c.provider)) {
       try {
-        const response = await fetch("http://127.0.0.1:4173/api/weather/forecast", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: c.provider, location: q(c), temperature_unit: c.temperatureUnit, force_refresh: force }),
-        });
-        if (!response.ok) throw new Error("Local weather service rejected the request.");
-        const data = await response.json() as Omit<Forecast, "unit" | "windUnit" | "rainChance" | "windSpeed" | "weatherCode" | "apparentTemperature"> & { temperature_unit: "°F" | "°C"; wind_unit: "mph" | "km/h"; rain_chance: number; wind_speed: number; condition: string; apparent_temperature: number };
-        f = { ...data, unit: data.temperature_unit, windUnit: data.wind_unit, rainChance: data.rain_chance, windSpeed: data.wind_speed, apparentTemperature: data.apparent_temperature, weatherCode: code(data.condition) };
-      } catch {
+        type ServiceForecast = Omit<Forecast, "unit" | "windUnit" | "rainChance" | "windSpeed" | "weatherCode" | "apparentTemperature"> & { temperature_unit: "°F" | "°C"; wind_unit: "mph" | "km/h"; rain_chance: number; wind_speed: number; condition: string; apparent_temperature: number };
+        let data: ServiceForecast | null = null;
+        let providerError = "Local weather service rejected every saved location candidate.";
+        for (const location of weatherLocationCandidates(c)) {
+          const response = await fetch("http://127.0.0.1:4173/api/weather/forecast", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ provider: c.provider, location, temperature_unit: c.temperatureUnit, force_refresh: force, latitude:c.latitude, longitude:c.longitude }),
+          });
+          if (response.ok) { data = await response.json() as ServiceForecast; break; }
+          try { providerError = ((await response.json()) as {error?:string}).error ?? providerError; } catch { /* Try the next candidate. */ }
+        }
+        if (!data) throw new Error(providerError);
+        f = { ...data, unit: data.temperature_unit, windUnit: data.wind_unit, rainChance: data.rain_chance, windSpeed: data.wind_speed, apparentTemperature: data.apparent_temperature, weatherCode: code(data.condition) };      } catch {
         f = c.provider === "nws" ? await nws(c) : await visual(c);
       }
     } else f =
@@ -219,7 +224,7 @@ export async function fetchConfiguredWeather(
     localStorage.setItem(cacheKey, JSON.stringify(f));
     return f;
   } catch (e) {
-    if (cached?.provider === c.provider) return { ...cached, stale: true };
+    if (cached?.provider === c.provider) return { ...cached, stale: true, staleReason: e instanceof Error ? e.message : "Weather refresh failed." };
     throw e;
   }
 }
