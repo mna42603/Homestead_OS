@@ -16,10 +16,15 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
-import { loadChores, saveChores } from "./choreStorage";
+import { loadChores } from "./choreStorage";
+import { createTask, setTaskDone } from "./taskRepository";
+import { listEvents, type CalendarEvent } from "./eventRepository";
+import type { Task as Chore } from "./taskDomain";
 import { LivestockPage } from "./LivestockPage";
 import { SalesAdBuilder } from "./SalesAdBuilder";
 import { AnimalProfile } from "./AnimalProfile";
+import { TodoPage } from "./TodoPage";
+import { CalendarPage } from "./CalendarPage";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
 import { PropertyPage } from "./PropertyPage";
@@ -28,49 +33,10 @@ import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
 import { StartupExperience } from "./StartupExperience";
 
-export type Chore = {
-  id: number;
-  title: string;
-  detail: string;
-  time: string;
-  done: boolean;
-  tone: string;
-};
+export type { Task as Chore } from "./taskDomain";
 
-const initialChores: Chore[] = [
-  {
-    id: 1,
-    title: "Open the north coop",
-    detail: "Poultry Ã‚Â· Morning routine",
-    time: "7:00 AM",
-    done: true,
-    tone: "gold",
-  },
-  {
-    id: 2,
-    title: "Move sheep to east pasture",
-    detail: "Livestock Ã‚Â· Cedar flock",
-    time: "9:30 AM",
-    done: false,
-    tone: "sage",
-  },
-  {
-    id: 3,
-    title: "Water greenhouse starts",
-    detail: "Garden Ã‚Â· Greenhouse",
-    time: "Before noon",
-    done: false,
-    tone: "terracotta",
-  },
-  {
-    id: 4,
-    title: "Inspect tractor belt",
-    detail: "Property Ã‚Â· Ford 8N",
-    time: "This afternoon",
-    done: false,
-    tone: "blue",
-  },
-];
+
+const initialChores: Chore[] = [];
 
 const modules = [
   { icon: PawPrint, name: "Livestock", stat: "12 animals", color: "sage" },
@@ -92,7 +58,7 @@ function setupTabForRoute(route: string): SetupTab {
 function isSetupRoute(route: string) {
   return route === "setup" || route.startsWith("setup/") || route === "landmap" || route === "weather-settings";
 }
-export function countRemaining(chores: Chore[]): number {
+export function countRemaining<T extends {done:boolean}>(chores: T[]): number {
   return chores.filter((chore) => !chore.done).length;
 }
 
@@ -100,6 +66,7 @@ export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(true);
   const [chores, setChores] = useState(() => loadChores(initialChores));
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const [menuOpen, setMenuOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -124,9 +91,8 @@ export function App() {
     const timer = window.setTimeout(() => setShowStartup(false), 1600);
     return () => window.clearTimeout(timer);
   }, [firstStart]);
-  useEffect(() => {
-    saveChores(chores);
-  }, [chores]);
+  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); return()=>window.removeEventListener("hearthland-task-change",refreshTasks); }, []);
+  useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
     const previewTheme = (event:Event) => setHomestead((current)=>({...current,...(event as CustomEvent<Partial<HomesteadProfile>>).detail}));
@@ -140,7 +106,8 @@ export function App() {
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
-  const remaining = countRemaining(chores);
+  const activeChores=chores.filter(chore=>!chore.archived);
+  const remaining = countRemaining(activeChores);
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = homestead.applyBrandTheme ? {"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent,"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading} as React.CSSProperties : undefined;
 
@@ -148,17 +115,8 @@ export function App() {
     event.preventDefault();
     const title = newChore.trim();
     if (!title) return;
-    setChores((items) => [
-      ...items,
-      {
-        id: Date.now(),
-        title,
-        detail: "General Ã‚Â· New task",
-        time: "Today",
-        done: false,
-        tone: "sage",
-      },
-    ]);
+    createTask({ id: crypto.randomUUID(), title, detail: "General / New task", time: "Today", done: false, tone: "sage" });
+    setChores(loadChores(initialChores));
     setNewChore("");
     setComposerOpen(false);
   }
@@ -191,11 +149,11 @@ export function App() {
             <Settings />
             Homestead setup
           </a>
-          <a href="#tasks">
+          <a className={route === "tasks" ? "active" : ""} href="#tasks">
             <Check />
             Tasks <b>{remaining}</b>
           </a>
-          <a href="#calendar">
+          <a className={route === "calendar" ? "active" : ""} href="#calendar">
             <CalendarDays />
             Calendar
           </a>
@@ -224,7 +182,7 @@ export function App() {
           <WifiOff />
           <div>
             <strong>Your data stays here</strong>
-            <small>Running locally Ã‚Â· Offline ready</small>
+            <small>Running locally · Offline ready</small>
           </div>
         </div>
         <a
@@ -267,6 +225,10 @@ export function App() {
         <div className="content" id="overview">
           {isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
+          ) : route === "tasks" ? (
+            <TodoPage />
+          ) : route === "calendar" ? (
+            <CalendarPage />
           ) : route === "livestock" ? (
             <LivestockPage />
           ) : route === "animal-profile" ? (
@@ -284,7 +246,7 @@ export function App() {
                 <div>
                   <p>{today || "Today"}</p>
                   <h1>Good morning, Mike.</h1>
-                  <span>HereÃ¢â‚¬â„¢s whatÃ¢â‚¬â„¢s happening around the homestead.</span>
+                  <span>Here’s what’s happening around the homestead.</span>
                 </div>
                 <button
                   className="primary"
@@ -298,7 +260,7 @@ export function App() {
 
               <section className="section-head">
                 <div>
-                  <h2>TodayÃ¢â‚¬â„¢s chores</h2>
+                  <h2>Today’s chores</h2>
                   <p>{remaining} left to finish</p>
                 </div>
                 <a href="#tasks">
@@ -306,22 +268,14 @@ export function App() {
                 </a>
               </section>
               <div className="chores">
-                {chores.map((chore) => (
+                {activeChores.map((chore) => (
                   <article
                     className={chore.done ? "chore done" : "chore"}
                     key={chore.id}
                   >
                     <button
                       aria-label={`${chore.done ? "Reopen" : "Complete"} ${chore.title}`}
-                      onClick={() =>
-                        setChores((items) =>
-                          items.map((item) =>
-                            item.id === chore.id
-                              ? { ...item, done: !item.done }
-                              : item,
-                          ),
-                        )
-                      }
+                      onClick={() => { setTaskDone(chore.id,!chore.done); setChores(loadChores(initialChores)); }}
                     >
                       {chore.done && <Check />}
                     </button>
@@ -335,6 +289,8 @@ export function App() {
                 ))}
               </div>
 
+              <section className="section-head module-head"><div><h2>Upcoming events</h2><p>Standalone calendar events</p></div><a href="#calendar">Open calendar <ChevronRight /></a></section>
+              <div className="chores">{calendarEvents.filter(event=>event.startDate>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
               <section className="section-head module-head">
                 <div>
                   <h2>Around the homestead</h2>
@@ -414,4 +370,5 @@ export function App() {
     </>
   );
 }
+
 

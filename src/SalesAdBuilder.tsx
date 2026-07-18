@@ -14,8 +14,8 @@ function loadAnimals(): Animal[] { try { const data = localStorage.getItem("hear
 function loadImages(id: number): string[] { try { const data = localStorage.getItem(`hearthland.animal.${id}.records.v1`); const records = data ? JSON.parse(data) as AnimalRecord[] : []; return records.filter((record) => record.image).map((record) => record.image as string); } catch { return []; } }
 export function publicAnimalFacts(animal: Animal, options: { tag: boolean; weight: boolean; location: boolean }): string[] { const facts = [`${animal.age} ${animal.sex.toLowerCase()}`, animal.breed]; if (options.weight && animal.weight) facts.push(`${animal.weight} lb`); if (options.tag) facts.push(`Tag ${animal.tag}`); if (options.location) facts.push(animal.location); return facts; }
 export function salesPostText(animal: Animal, options: PostOptions): string {
-  const title = `${options.headline} â ${animal.name}`;
-  const details = [`${animal.species}: ${animal.name}`, ...options.facts, options.price].filter(Boolean).join(" Â· ");
+  const title = `${options.headline} — ${animal.name}`;
+  const details = [`${animal.species}: ${animal.name}`, ...options.facts, options.price].filter(Boolean).join(" · ");
   if (options.channel === "email") return `Hello,\n\n${title}\n\n${details}\n\n${options.description}\n\nContact ${options.farmName} for availability and details.`;
   if (options.channel === "facebook") return `${title}\n\n${details}\n\n${options.description}\n\nMessage ${options.farmName} for availability and details.`;
   return `${title}\n${options.price ? `Price: ${options.price}\n` : ""}\n${details}\n\n${options.description}\n\nContact ${options.farmName} for availability and details.`;
@@ -30,13 +30,13 @@ export function SalesAdBuilder() {
   const farmName = brand.name.trim() || "Your Homestead", facts = publicAnimalFacts(animal, { tag, weight, location });
   const postText = salesPostText(animal, { channel, farmName, headline, description, price, facts });
   async function copyPost() { try { await navigator.clipboard.writeText(postText); setShareMessage(`${channel === "craigslist" ? "Craigslist" : "Facebook"} post copied. Paste it into a new listing and attach the selected photo.`); } catch { setShareMessage("Copy was blocked. Select the generated text and copy it manually."); } }
-  const emailSubject = `${headline} â ${animal.name}`;
+  const emailSubject = `${headline} — ${animal.name}`;
   return <div className="sales-builder">
     <a className="sales-back" href="#livestock"><ArrowLeft />Back to livestock</a>
-    <section className="page-title"><div><span className="eyebrow">Livestock Â· Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
     <div className="sales-layout"><section className="ad-controls"><h2>Ad details</h2>
       <div className="inherited-brand">{brand.logoDataUrl ? <img src={brand.logoDataUrl} alt={`${farmName} logo`} /> : <span>{farmName.slice(0, 1).toUpperCase()}</span>}<div><b>{farmName}</b><small>Inherited from Homestead Setup</small></div><a href="#setup">Edit branding</a></div>
-      <label>Animal<select value={id} onChange={(event) => { setId(Number(event.target.value)); setImage(0); }}>{animals.map((item) => <option value={item.id} key={item.id}>{item.name} Â· {item.tag}</option>)}</select></label>
+      <label>Animal<select value={id} onChange={(event) => { setId(Number(event.target.value)); setImage(0); }}>{animals.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.tag}</option>)}</select></label>
       <label>Headline<input value={headline} onChange={(event) => setHeadline(event.target.value)} /></label><label>Price<input value={price} onChange={(event) => setPrice(event.target.value)} placeholder="$350" /></label><label>Description<textarea value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       <fieldset><legend>Public details</legend><label><input type="checkbox" checked={weight} onChange={(event) => setWeight(event.target.checked)} /> Weight</label><label><input type="checkbox" checked={tag} onChange={(event) => setTag(event.target.checked)} /> Tag number</label><label><input type="checkbox" checked={location} onChange={(event) => setLocation(event.target.checked)} /> Current location</label></fieldset>
       <div className="privacy-lock"><ShieldCheck /><span><b>Private by default</b><small>No health notes, FAMACHA scores, parasites, or treatment history.</small></span></div>
