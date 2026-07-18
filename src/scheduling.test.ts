@@ -1,0 +1,1 @@
+import {describe,expect,it} from "vitest";import {nextOccurrence} from "./scheduling";describe("schedule recurrence",()=>{it("moves a weekly occurrence forward exactly seven days",()=>expect(nextOccurrence("2026-07-18","weekly")).toBe("2026-07-25"));it("keeps monthly recurrence calendar-aware",()=>expect(nextOccurrence("2026-01-15","monthly")).toBe("2026-02-15"))});
