@@ -33,6 +33,7 @@ import { PropertyPage } from "./PropertyPage";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
+import { fontThemeFor } from "./brandTheme";
 import { StartupExperience } from "./StartupExperience";
 
 export type { Task as Chore } from "./taskDomain";
@@ -47,7 +48,6 @@ const modules = [
   { icon: Tractor, name: "Property", stat: "2 tasks due", color: "blue" },
 ];
 
-const siteFonts:Record<HomesteadProfile["brandFont"],{body:string;heading:string}>={hearthland:{body:"DM Sans, sans-serif",heading:"Newsreader, Georgia, serif"},modern:{body:"system-ui, sans-serif",heading:"system-ui, sans-serif"},classic:{body:"Georgia, serif",heading:"Georgia, serif"},friendly:{body:"Trebuchet MS, sans-serif",heading:"Trebuchet MS, sans-serif"},clean:{body:"Arial, Helvetica, sans-serif",heading:"Arial, Helvetica, sans-serif"}};
 
 function setupTabForRoute(route: string): SetupTab {
   if (route === "landmap" || route === "setup/land") return "land";
@@ -111,7 +111,7 @@ export function App() {
   }, []);
   const activeChores=chores.filter(chore=>!chore.archived);
   const remaining = countRemaining(activeChores);
-  const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
+  const selectedFonts=fontThemeFor(homestead.brandFont);
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
 
   function addChore(event: React.FormEvent) {
