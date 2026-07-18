@@ -1,4 +1,5 @@
 import type { WeatherConfig } from "./WeatherSettings";
+import {loadHomesteadProfile} from "./homesteadProfile";
 
 export type Forecast = {
   provider: WeatherConfig["provider"];
@@ -14,6 +15,7 @@ export type Forecast = {
   windUnit: "mph" | "km/h";
   fetchedAt: string;
   stale: boolean;
+  staleReason?: string;
   daily?: ForecastDay[];
 };
 export type ForecastDay = {
@@ -50,16 +52,18 @@ type ForecastResponse = {
 };
 const cacheKey = "hearthland.weather.forecast.v1";
 
+const stateCodes:Record<string,string>={alabama:"AL",alaska:"AK",arizona:"AZ",arkansas:"AR",california:"CA",colorado:"CO",connecticut:"CT",delaware:"DE",florida:"FL",georgia:"GA",hawaii:"HI",idaho:"ID",illinois:"IL",indiana:"IN",iowa:"IA",kansas:"KS",kentucky:"KY",louisiana:"LA",maine:"ME",maryland:"MD",massachusetts:"MA",michigan:"MI",minnesota:"MN",mississippi:"MS",missouri:"MO",montana:"MT",nebraska:"NE",nevada:"NV","new hampshire":"NH","new jersey":"NJ","new mexico":"NM","new york":"NY","north carolina":"NC","north dakota":"ND",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","rhode island":"RI","south carolina":"SC","south dakota":"SD",tennessee:"TN",texas:"TX",utah:"UT",vermont:"VT",virginia:"VA",washington:"WA","west virginia":"WV",wisconsin:"WI",wyoming:"WY"};
 export function weatherLocationCandidates(config: WeatherConfig): string[] {
   if (config.locationMode === "postal") return [config.postalCode.trim()];
   const address = config.address.trim();
   const zip = address.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? "";
   const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
   const city = parts.length >= 2 ? parts[parts.length - 2] : "";
-  const state = parts.at(-1)?.match(/\b[A-Za-z]{2}\b/)?.[0].toUpperCase() ?? "";
+  const statePart=(parts.at(-1)??"").replace(zip,"").trim();
+  const state=/^[A-Za-z]{2}$/.test(statePart)?statePart.toUpperCase():stateCodes[statePart.toLowerCase()]??"";
   const broad = city && state ? `${city}, ${state}` : "";
   const nonStreetPlace = /^\d+\s/.test(address) ? "" : address;
-  return [...new Set([broad, zip, nonStreetPlace].filter(Boolean))];
+  return [...new Set([broad, zip, city, nonStreetPlace].filter(Boolean))];
 }
 
 export function weatherDescription(code: number): string {
@@ -75,7 +79,10 @@ export function weatherDescription(code: number): string {
 export function readWeatherConfig(): WeatherConfig | null {
   try {
     const value = localStorage.getItem("hearthland.weather.config.v1");
-    return value ? (JSON.parse(value) as WeatherConfig) : null;
+    if(!value)return null;
+    const saved=JSON.parse(value) as WeatherConfig;
+    const profile=loadHomesteadProfile();
+    return {...saved,address:saved.address||profile.address,postalCode:saved.postalCode||profile.postalCode,latitude:saved.latitude??profile.latitude,longitude:saved.longitude??profile.longitude};
   } catch {
     return null;
   }
@@ -104,10 +111,11 @@ export async function fetchOpenMeteo(
   const age = cached
     ? Date.now() - Date.parse(cached.fetchedAt)
     : Number.POSITIVE_INFINITY;
-  if (!force && cached?.provider === "open_meteo" && age < config.refreshMinutes * 60_000)
+  if (!force && cached?.provider === config.provider && age < config.refreshMinutes * 60_000)
     return { ...cached, stale: false };
   try {
     let place: GeocodeResponse["results"] extends Array<infer P> | undefined ? P | undefined : never;
+    if(Number.isFinite(config.latitude)&&Number.isFinite(config.longitude)) place={name:config.address.trim()||config.postalCode.trim()||"Saved homestead",latitude:config.latitude!,longitude:config.longitude!};
     for (const locationQuery of weatherLocationCandidates(config)) {
       const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
       geoUrl.searchParams.set("name", locationQuery);
@@ -125,7 +133,8 @@ export async function fetchOpenMeteo(
     }
     if (!place) throw new Error("Location not found. Include a city and state or a 5-digit ZIP code.");
     const fahrenheit = config.temperatureUnit === "fahrenheit";
-    const forecastUrl = new URL("https://api.open-meteo.com/v1/forecast");
+    const endpoint=config.provider==="open_meteo_noaa"?"https://api.open-meteo.com/v1/gfs":config.provider==="open_meteo_ecmwf"?"https://api.open-meteo.com/v1/ecmwf":"https://api.open-meteo.com/v1/forecast";
+    const forecastUrl = new URL(endpoint);
     forecastUrl.searchParams.set("latitude", String(place.latitude));
     forecastUrl.searchParams.set("longitude", String(place.longitude));
     forecastUrl.searchParams.set(
@@ -153,7 +162,7 @@ export async function fetchOpenMeteo(
     )
       throw new Error("Weather service returned incomplete data.");
     const result: Forecast = {
-      provider: "open_meteo",
+      provider: config.provider,
       location: [place.name, place.admin1].filter(Boolean).join(", "),
       temperature: data.current.temperature_2m,
       apparentTemperature: data.current.apparent_temperature,
@@ -178,7 +187,7 @@ export async function fetchOpenMeteo(
     localStorage.setItem(cacheKey, JSON.stringify(result));
     return result;
   } catch (error) {
-    if (cached) return { ...cached, stale: true };
+    if (cached) return { ...cached, stale: true, staleReason: error instanceof Error ? error.message : "Weather refresh failed." };
     throw error;
   }
 }
