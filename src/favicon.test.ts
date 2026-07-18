@@ -8,10 +8,8 @@ describe("dynamic favicon", () => {
     document.head.innerHTML = "";
   });
 
-  it("uses a branded H when no logo is selected", () => {
-    const href = faviconHref(emptyHomesteadProfile());
-    expect(href).toMatch(/^data:image\/svg\+xml,/);
-    expect(decodeURIComponent(href)).toContain("M16 13h10v14h12V13h10v38");
+  it("uses the static H favicon when no logo is selected", () => {
+    expect(faviconHref(emptyHomesteadProfile())).toBe("/favicon.svg");
   });
 
   it("uses the selected logo as the favicon", () => {
@@ -19,16 +17,22 @@ describe("dynamic favicon", () => {
     expect(faviconHref({ ...emptyHomesteadProfile(), logoDataUrl })).toBe(logoDataUrl);
   });
 
-  it("creates and updates the favicon link", () => {
-    const profile = emptyHomesteadProfile();
-    const fallbackLink = updateFavicon(profile);
-    expect(fallbackLink.rel).toBe("icon");
-    expect(fallbackLink.type).toBe("image/svg+xml");
+  it("replaces the favicon link so Chrome notices logo changes", () => {
+    const original = document.createElement("link");
+    original.rel = "icon";
+    original.href = "/favicon.svg";
+    document.head.appendChild(original);
+
+    const fallbackLink = updateFavicon(emptyHomesteadProfile());
+    expect(fallbackLink).not.toBe(original);
+    expect(fallbackLink.id).toBe("homestead-favicon");
+    expect(fallbackLink.getAttribute("href")).toBe("/favicon.svg");
 
     const logoDataUrl = "data:image/webp;base64,aG9tZXN0ZWFk";
-    const logoLink = updateFavicon({ ...profile, logoDataUrl });
-    expect(logoLink).toBe(fallbackLink);
+    const logoLink = updateFavicon({ ...emptyHomesteadProfile(), logoDataUrl });
+    expect(logoLink).not.toBe(fallbackLink);
     expect(logoLink.getAttribute("href")).toBe(logoDataUrl);
     expect(logoLink.type).toBe("image/webp");
+    expect(document.querySelectorAll('link[rel~="icon"]')).toHaveLength(1);
   });
 });
