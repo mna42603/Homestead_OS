@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { DemoExperience } from "./DemoExperience";
+import { createAppRuntime } from "./appMode";
+import { installDemoNetworkIsolation, DemoNetworkBlockedError } from "./demoNetwork";
+import { demoCapabilityRegistry, demoRouteFor, normalizeDemoRoute } from "./demoRegistry";
+import { createDemoSeed, DEMO_NATIVE_STORAGE_KEY } from "./demoSeed";
+import { installDemoStorage, migrateDemoDataset, type DemoStorageRuntime } from "./demoStorage";
+import { getDemoRuntimeContext } from "./demoRuntimeContext";
+
+let active: DemoStorageRuntime | null = null;
+afterEach(() => {
+  active?.destroy();
+  active = null;
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("demo mode authority", () => {
+  it("defaults production and enables demo only from the dedicated build flag", () => {
+    expect(createAppRuntime({}).mode).toBe("production");
+    expect(createAppRuntime({ VITE_APP_MODE: "demo" }, "abc").isDemo).toBe(true);
+  });
+});
+
+describe("browser-local demo storage", () => {
+  it("seeds deterministic synthetic records inside one isolated native key", () => {
+    const now = new Date("2026-07-18T12:00:00.000Z");
+    const first = createDemoSeed(now);
+    const second = createDemoSeed(now);
+    expect(second).toEqual(first);
+    window.localStorage.setItem("production.keep", "untouched");
+    active = installDemoStorage(window, () => now);
+    expect(localStorage.getItem("homestead.chores.v1")).toContain("demo-seed-task");
+    active.destroy();
+    active = null;
+    expect(window.localStorage.getItem("production.keep")).toBe("untouched");
+    expect(window.localStorage.getItem("homestead.chores.v1")).toBeNull();
+    expect(window.localStorage.getItem(DEMO_NATIVE_STORAGE_KEY)).toBeTruthy();
+  });
+
+  it("preserves tester changes across reinstall and reset restores the seed", () => {
+    active = installDemoStorage(window, () => new Date("2026-07-18T12:00:00.000Z"));
+    localStorage.setItem("tester.change", "kept");
+    active.destroy();
+    active = null;
+    active = installDemoStorage(window, () => new Date("2026-07-19T12:00:00.000Z"));
+    expect(localStorage.getItem("tester.change")).toBe("kept");
+    active.reset();
+    expect(localStorage.getItem("tester.change")).toBeNull();
+    expect(localStorage.getItem("homestead.chores.v1")).toContain("demo-seed-task");
+  });
+
+  it("versions acknowledgements and requires a new acknowledgement when the version changes", () => {
+    active = installDemoStorage(window, () => new Date("2026-07-18T12:00:00.000Z"));
+    expect(active.acknowledgementCurrent()).toBe(false);
+    const acknowledgement = active.acknowledge();
+    expect(acknowledgement.version).toMatch(/^\d{4}\.\d{2}\.\d{2}/);
+    expect(active.acknowledgementCurrent()).toBe(true);
+  });
+
+  it("migrates old datasets and refuses future schemas without deleting them", () => {
+    const migrated = migrateDemoDataset({ kind: "homestead-demo-dataset", schemaVersion: 0, records: {}, meta: {} });
+    expect(migrated.schemaVersion).toBe(1);
+    const raw = JSON.stringify({ kind: "homestead-demo-dataset", schemaVersion: 999, records: {}, meta: {} });
+    window.localStorage.setItem(DEMO_NATIVE_STORAGE_KEY, raw);
+    active = installDemoStorage(window);
+    expect(active.state.state).toBe("incompatible");
+    active.destroy();
+    active = null;
+    expect(window.localStorage.getItem(DEMO_NATIVE_STORAGE_KEY)).toBe(raw);
+  });
+
+  it("exports allowlisted demo records without secrets or production storage", () => {
+    window.localStorage.setItem("production.secret", "do-not-export");
+    active = installDemoStorage(window);
+    localStorage.setItem("unlisted.apiToken", JSON.stringify({ token: "hidden" }));
+    const exported = active.createExport();
+    const json = JSON.stringify(exported);
+    expect(exported.conversionPackage).toBe(false);
+    expect(json).not.toContain("do-not-export");
+    expect(json).not.toContain("hidden");
+    expect(json).toContain("homestead.chores.v1");
+  });
+});
+
+describe("demo disclosure experience", () => {
+  it("requires acknowledgement while keeping the warning visible afterward", async () => {
+    active = installDemoStorage(window);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
+    expect(host.textContent).toContain("Know what this preview is before you begin");
+    const enter = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("enter the demo"))!;
+    await act(async () => enter.click());
+    expect(active!.acknowledgementCurrent()).toBe(true);
+    expect(host.textContent).not.toContain("Know what this preview is before you begin");
+    expect(host.textContent).toContain("Demo / Preview — unstable browser-local data");
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});
+
+describe("demo capability and isolation contracts", () => {
+  it("registers unique stable pages, aliases, targets, and restrictions", () => {
+    expect(normalizeDemoRoute("poultry")).toBe("livestock");
+    expect(demoRouteFor("setup")?.pageId).toBe("page.setup.profile");
+    expect(new Set(demoCapabilityRegistry.routes.map((route) => route.pageId)).size).toBe(demoCapabilityRegistry.routes.length);
+    expect(demoCapabilityRegistry.routes.every((route) => route.feedbackTargets.length >= 5)).toBe(true);
+    expect(demoCapabilityRegistry.blockedCapabilities).toContain("production-api");
+    expect(demoCapabilityRegistry.accessSession).toEqual({ state: "not-configured", testerAlias: "LOCAL", suppliedBy: "#110" });
+  });
+
+  it("blocks every browser transport in demo and leaves production untouched", async () => {
+    const productionFetch = vi.fn();
+    const productionTarget = { fetch: productionFetch };
+    const restoreProduction = installDemoNetworkIsolation(productionTarget, false);
+    expect(productionTarget.fetch).toBe(productionFetch);
+    restoreProduction();
+
+    const target = { fetch: productionFetch, XMLHttpRequest: class {}, WebSocket: class {}, EventSource: class {} };
+    const restore = installDemoNetworkIsolation(target, true);
+    await expect((target.fetch as typeof fetch)("https://production.invalid")).rejects.toBeInstanceOf(DemoNetworkBlockedError);
+    expect(() => new (target.WebSocket as new () => unknown)()).toThrow(DemoNetworkBlockedError);
+    restore();
+    expect(target.fetch).toBe(productionFetch);
+  });
+
+  it("provides privacy-safe runtime context with stable selected targets", async () => {
+    active = installDemoStorage(window);
+    window.location.hash = "livestock";
+    const target = document.createElement("button");
+    target.dataset.feedbackId = "livestock.primary-action";
+    target.dataset.entityType = "animal";
+    target.dataset.demoRecordId = "demo-animal-juniper";
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1440 });
+    const desktop = await getDemoRuntimeContext(active, { target }, window);
+    expect(desktop.pageId).toBe("page.livestock");
+    expect(desktop.selectedFeedbackTargetId).toBe("livestock.primary-action");
+    expect(desktop.device.class).toBe("desktop");
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+    const mobile = await getDemoRuntimeContext(active, { target }, window);
+    expect(mobile.device.class).toBe("mobile");
+    expect(JSON.stringify(mobile)).not.toMatch(/password|cookie|production\.secret/i);
+  });
+});

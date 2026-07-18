@@ -34,6 +34,9 @@ import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
 import { StartupExperience } from "./StartupExperience";
+import { appRuntime } from "./demo/appMode";
+import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
+import { DemoUnavailable } from "./demo/DemoExperience";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -41,10 +44,9 @@ export type { Task as Chore } from "./taskDomain";
 const initialChores: Chore[] = [];
 
 const modules = [
-  { icon: PawPrint, name: "Livestock", stat: "12 animals", color: "sage" },
-  { icon: Egg, name: "Poultry", stat: "8 eggs today", color: "gold" },
-  { icon: Leaf, name: "Garden", stat: "4 active beds", color: "terracotta" },
-  { icon: Tractor, name: "Property", stat: "2 tasks due", color: "blue" },
+  { icon: PawPrint, name: "Livestock & Poultry", route: "livestock", stat: "View local records", color: "sage" },
+  { icon: Leaf, name: "Garden", route: "garden", stat: "View local plans", color: "terracotta" },
+  { icon: Tractor, name: "Property", route: "property", stat: "View local assets", color: "blue" },
 ];
 
 const siteFonts:Record<HomesteadProfile["brandFont"],{body:string;heading:string}>={hearthland:{body:"DM Sans, sans-serif",heading:"Newsreader, Georgia, serif"},modern:{body:"system-ui, sans-serif",heading:"system-ui, sans-serif"},classic:{body:"Georgia, serif",heading:"Georgia, serif"},friendly:{body:"Trebuchet MS, sans-serif",heading:"Trebuchet MS, sans-serif"},clean:{body:"Arial, Helvetica, sans-serif",heading:"Arial, Helvetica, sans-serif"}};
@@ -76,7 +78,7 @@ export function App() {
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [route, setRoute] = useState(
-    () => window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"),
+    () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
   );
   useEffect(
     () =>
@@ -104,8 +106,12 @@ export function App() {
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
   }, []);
   useEffect(() => {
-    const updateRoute = () =>
-      setRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"));
+    const updateRoute = () => {
+      const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
+      const next = normalizeDemoRoute(raw);
+      if (raw !== next) window.history.replaceState(null, "", `#${next}`);
+      setRoute(next);
+    };
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
@@ -113,6 +119,9 @@ export function App() {
   const remaining = countRemaining(activeChores);
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
+  const routeMetadata = demoRouteFor(route);
+  const homesteadName = homestead.name.trim() || "your homestead";
+  const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
 
   function addChore(event: React.FormEvent) {
     event.preventDefault();
@@ -128,7 +137,7 @@ export function App() {
   return (
     <>
       {showStartup && <StartupExperience firstStart={firstStart} homestead={homestead} onContinue={() => { window.location.hash = "setup/profile"; setShowStartup(false); }} />}
-    <div className="shell" style={siteTheme}>
+    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} style={siteTheme} data-feedback-id="app.shell">
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand">
           {homestead.logoDataUrl ? <img className="brand-logo" src={homestead.logoDataUrl} alt={(homestead.name || "Homestead") + " logo"} /> : <span className="brand-mark">{(homestead.name.trim() || "H").slice(0, 1).toUpperCase()}</span>}
@@ -169,9 +178,9 @@ export function App() {
             <PawPrint />
             Livestock
           </a>
-          <a href="#poultry">
+          <a className={route === "livestock" ? "active" : ""} href="#livestock">
             <Egg />
-            Poultry
+            Poultry records
           </a>
           <a className={route === "garden" ? "active" : ""} href="#garden">
             <Leaf />
@@ -185,8 +194,8 @@ export function App() {
         <div className="local-card">
           <WifiOff />
           <div>
-            <strong>Your data stays here</strong>
-            <small>Running locally · Offline ready</small>
+            <strong>{appRuntime.isDemo ? "Demo data stays in this browser" : "Browser storage in use"}</strong>
+            <small>{appRuntime.isDemo ? "Not backed up or synchronized" : "Backend migration in progress"}</small>
           </div>
         </div>
         <a
@@ -216,17 +225,13 @@ export function App() {
           >
             <Menu />
           </button>
-          <label className="search">
-            <Search />
-            <input aria-label="Search" placeholder="Search your homestead" />
-          </label>
-          <button className="icon-button" aria-label="Notifications">
-            <Bell />
-            <i />
-          </button>
-          <div className="avatar">MH</div>
+          {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : <>
+            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" /></label>
+            <button className="icon-button" aria-label="Notifications"><Bell /><i /></button>
+          </>}
+          <div className="avatar">{avatar}</div>
         </header>
-        <div className="content" id="overview">
+        <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"}>
           {isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
           ) : route === "tasks" ? (
@@ -249,18 +254,19 @@ export function App() {
               <section className="welcome">
                 <div>
                   <p>{today || "Today"}</p>
-                  <h1>Good morning, Mike.</h1>
+                  <h1>Welcome to {homesteadName}.</h1>
                   <span>Here’s what’s happening around the homestead.</span>
                 </div>
                 <button
                   className="primary"
+                  data-feedback-id="page.overview.primary-action"
                   onClick={() => setComposerOpen(true)}
                 >
                   <CirclePlus />
                   Add a task
                 </button>
               </section>
-              <WeatherCard />
+              {appRuntime.isDemo ? <DemoUnavailable title="Live weather is unavailable in preview">No external weather provider is contacted. The dedicated demo build blocks all network connections.</DemoUnavailable> : <WeatherCard />}
 
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               <section className="section-head">
@@ -277,6 +283,9 @@ export function App() {
                   <article
                     className={chore.done ? "chore done" : "chore"}
                     key={chore.id}
+                    data-feedback-id="overview.tasks"
+                    data-entity-type="task"
+                    data-demo-record-id={String(chore.id)}
                   >
                     <button
                       aria-label={`${chore.done ? "Reopen" : "Complete"} ${chore.title}`}
@@ -303,11 +312,12 @@ export function App() {
                 </div>
               </section>
               <div className="module-grid">
-                {modules.map(({ icon: Icon, name, stat, color }) => (
+                {modules.map(({ icon: Icon, name, route: moduleRoute, stat, color }) => (
                   <a
-                    href={`#${name.toLowerCase()}`}
+                    href={`#${moduleRoute}`}
                     className="module-card"
                     key={name}
+                    data-feedback-id="overview.modules"
                   >
                     <span className={`module-icon ${color}`}>
                       <Icon />
