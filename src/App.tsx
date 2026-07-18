@@ -105,8 +105,8 @@ export function App() {
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
   }, []);
   useEffect(() => {
-    updateFavicon(homestead);
-  }, [homestead.logoDataUrl, homestead.brandPrimary, homestead.brandBackground]);
+    void updateFavicon(homestead);
+  }, [homestead.logoDataUrl]);
   useEffect(() => {
     const updateRoute = () =>
       setRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"));
