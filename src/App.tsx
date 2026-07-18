@@ -17,7 +17,9 @@ import {
   X,
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
-import { createTask, setTaskDone } from "./taskRepository";
+import { createTask } from "./taskRepository";
+import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
+import { ensureTaskSchedule } from "./taskScheduleSync";
 import { listEvents, type CalendarEvent } from "./eventRepository";
 import type { Task as Chore } from "./taskDomain";
 import { LivestockPage } from "./LivestockPage";
@@ -72,6 +74,7 @@ export function App() {
   const [composerOpen, setComposerOpen] = useState(false);
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
+  const [overviewError, setOverviewError] = useState("");
   const [route, setRoute] = useState(
     () => window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"),
   );
@@ -109,13 +112,14 @@ export function App() {
   const activeChores=chores.filter(chore=>!chore.archived);
   const remaining = countRemaining(activeChores);
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
-  const siteTheme = homestead.applyBrandTheme ? {"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent,"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading} as React.CSSProperties : undefined;
+  const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
 
   function addChore(event: React.FormEvent) {
     event.preventDefault();
     const title = newChore.trim();
     if (!title) return;
-    createTask({ id: crypto.randomUUID(), title, detail: "General / New task", time: "Today", done: false, tone: "sage" });
+    const task=createTask({ id: crypto.randomUUID(), occurrenceId:crypto.randomUUID(), title, detail: "General / New task", dueDate:new Date().toISOString().slice(0,10), time: "Today", done: false, tone: "sage", source:"manual" });
+    ensureTaskSchedule(task);
     setChores(loadChores(initialChores));
     setNewChore("");
     setComposerOpen(false);
@@ -258,6 +262,7 @@ export function App() {
               </section>
               <WeatherCard />
 
+              {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               <section className="section-head">
                 <div>
                   <h2>Today’s chores</h2>
@@ -275,7 +280,7 @@ export function App() {
                   >
                     <button
                       aria-label={`${chore.done ? "Reopen" : "Complete"} ${chore.title}`}
-                      onClick={() => { setTaskDone(chore.id,!chore.done); setChores(loadChores(initialChores)); }}
+                      onClick={() => { const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); setChores(loadChores(initialChores)); }}
                     >
                       {chore.done && <Check />}
                     </button>

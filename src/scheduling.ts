@@ -1,8 +1,204 @@
-import {loadAssets,type FarmAsset} from "./assetStorage";import {loadGrowingAreas,type GrowingArea} from "./growingAreaStorage";
-export type RecurrenceRule="none"|"daily"|"weekly"|"monthly";export type ScheduleSource="manual"|"livestock"|"garden"|"property"|"poultry";export type ScheduleItem={id:string;source:ScheduleSource;sourceRecordId:string|null;title:string;description:string;category:string;dueDate:string;time:string;recurrence:RecurrenceRule;reminderMinutes:number|null;points:number;assigneeIds:string[];householdVisible:boolean;completedAt:string|null;completedById:string|null;generated:boolean;seriesId:string|null;createdAt:string;updatedAt:string};export type ScheduledRoutine={title:string;dueDate:string;time?:string;recurrence?:RecurrenceRule;category?:string;reminderMinutes?:number};
-const key="hearthland.schedule.v2";const today=()=>new Date().toISOString().slice(0,10);const date=(value:string)=>new Date(value+"T12:00:00");const iso=(value:Date)=>value.toISOString().slice(0,10);function read(){try{const data=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(data)?data as ScheduleItem[]:[]}catch{return[]}}function write(items:ScheduleItem[]){localStorage.setItem(key,JSON.stringify(items));window.dispatchEvent(new Event("hearthland-schedule-change"))}export function loadSchedule(){return read()}export function saveSchedule(items:ScheduleItem[]){write(items)}
-export function createSchedule(input:Omit<ScheduleItem,"id"|"completedAt"|"completedById"|"createdAt"|"updatedAt"|"seriesId">){const items=read(),now=new Date().toISOString();if(input.generated&&input.sourceRecordId){const prior=items.find(item=>item.generated&&item.source===input.source&&item.sourceRecordId===input.sourceRecordId&&item.category===input.category&&item.dueDate===input.dueDate&&!item.completedAt);if(prior)return prior}const next:{id:string;completedAt:null;completedById:null;createdAt:string;updatedAt:string;seriesId:string|null}&typeof input={...input,id:crypto.randomUUID(),completedAt:null,completedById:null,createdAt:now,updatedAt:now,seriesId:null};next.seriesId=input.recurrence==="none"?null:next.id;write([...items,next]);return next}
-export function updateSchedule(id:string,patch:Partial<Omit<ScheduleItem,"id"|"createdAt"|"completedAt"|"completedById">>){const now=new Date().toISOString();const next=read().map(item=>item.id===id?{...item,...patch,updatedAt:now}:item);write(next);return next.find(item=>item.id===id)??null}export function deleteSchedule(id:string){write(read().filter(item=>item.id!==id))}
-export function nextOccurrence(value:string,rule:RecurrenceRule){const next=date(value);if(rule==="daily")next.setDate(next.getDate()+1);if(rule==="weekly")next.setDate(next.getDate()+7);if(rule==="monthly")next.setMonth(next.getMonth()+1);return iso(next)}export function completeSchedule(id:string,memberId:string|null){const items=read(),current=items.find(item=>item.id===id);if(!current||current.completedAt)return current??null;const now=new Date().toISOString(),completed={...current,completedAt:now,completedById:memberId,updatedAt:now};const next=items.map(item=>item.id===id?completed:item);if(current.recurrence!=="none"){const future:{id:string;createdAt:string;updatedAt:string;completedAt:null;completedById:null}&ScheduleItem={...current,id:crypto.randomUUID(),dueDate:nextOccurrence(current.dueDate,current.recurrence),completedAt:null,completedById:null,createdAt:now,updatedAt:now,seriesId:current.seriesId??current.id};if(!next.some(item=>item.seriesId===future.seriesId&&!item.completedAt&&item.dueDate===future.dueDate))next.push(future)}write(next);return completed}
-function routinesFrom(value:unknown):ScheduledRoutine[]{return Array.isArray(value)?value.filter(item=>item&&typeof item==="object"&&typeof (item as ScheduledRoutine).title==="string"&&(item as ScheduledRoutine).dueDate):[]}function generated(source:ScheduleSource,id:string,routines:ScheduledRoutine[]):ScheduleItem[]{return routines.map((routine,index)=>({id:`generated:${source}:${id}:${index}`,source,sourceRecordId:id,title:routine.title,description:"",category:routine.category??"routine",dueDate:routine.dueDate,time:routine.time??"",recurrence:routine.recurrence??"none",reminderMinutes:routine.reminderMinutes??null,points:8,assigneeIds:[],householdVisible:true,completedAt:null,completedById:null,generated:true,seriesId:null,createdAt:"",updatedAt:""}))}export function moduleScheduleItems(animals:unknown[]=[],areas:GrowingArea[]=loadGrowingAreas(),assets:FarmAsset[]=loadAssets()){const livestock=animals.flatMap(animal=>{const record=animal as {id?:string;careRoutines?:unknown};return record.id?generated("livestock",record.id,routinesFrom(record.careRoutines)):[]});const garden=areas.flatMap(area=>generated("garden",area.id,routinesFrom(area.userOverrides?.routines)));const property=assets.flatMap(asset=>generated("property",asset.id,routinesFrom(asset.attributes?.maintenanceRoutines)));return [...livestock,...garden,...property]}
-export function activeSchedules(items=loadSchedule()){return items.filter(item=>!item.completedAt).sort((a,b)=>a.dueDate.localeCompare(b.dueDate)||a.time.localeCompare(b.time))}
+import { loadAssets, type FarmAsset } from "./assetStorage";
+import { loadGrowingAreas, type GrowingArea } from "./growingAreaStorage";
+
+export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "interval";
+export type ScheduleSource = "manual" | "livestock" | "garden" | "property" | "poultry";
+export type ScheduleState = "open" | "awaiting_verification" | "completed" | "needs_rework" | "archived";
+export type ScheduleItem = {
+  id: string;
+  taskId: string | null;
+  occurrenceId: string;
+  occurrenceNumber: number;
+  source: ScheduleSource;
+  sourceRecordId: string | null;
+  sourceRoutineId: string | null;
+  dedupKey: string | null;
+  sourceEnabled: boolean;
+  title: string;
+  description: string;
+  category: string;
+  dueDate: string;
+  time: string;
+  recurrence: RecurrenceRule;
+  recurrenceAnchorDay: number | null;
+  intervalDays: number | null;
+  recurrenceEndDate: string | null;
+  recurrenceCount: number | null;
+  reminderMinutes: number | null;
+  points: number;
+  assigneeIds: string[];
+  householdVisible: boolean;
+  state: ScheduleState;
+  archived: boolean;
+  completedAt: string | null;
+  completedById: string | null;
+  generated: boolean;
+  seriesId: string | null;
+  userOverriddenFields: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+export type ScheduledRoutine = {
+  id?: string;
+  title: string;
+  dueDate: string;
+  time?: string;
+  recurrence?: RecurrenceRule;
+  category?: string;
+  reminderMinutes?: number;
+  enabled?: boolean;
+  outputType?: "actionable" | "informational" | "both";
+};
+
+const key = "hearthland.schedule.v2";
+const noon = (value: string) => new Date(value + "T12:00:00");
+const iso = (value: Date) => value.toISOString().slice(0, 10);
+const anchorFor = (value: string) => Number(value.slice(8, 10)) || null;
+const stamp = () => new Date().toISOString();
+
+function migrate(value: Partial<ScheduleItem> & { id: string; title: string; dueDate: string }): ScheduleItem {
+  const recurrence = value.recurrence ?? "none";
+  return {
+    id: value.id,
+    taskId: value.taskId ?? null,
+    occurrenceId: value.occurrenceId ?? value.id,
+    occurrenceNumber: value.occurrenceNumber ?? 1,
+    source: value.source ?? "manual",
+    sourceRecordId: value.sourceRecordId ?? null,
+    sourceRoutineId: value.sourceRoutineId ?? null,
+    dedupKey: value.dedupKey ?? null,
+    sourceEnabled: value.sourceEnabled ?? true,
+    title: value.title,
+    description: value.description ?? "",
+    category: value.category ?? "general",
+    dueDate: value.dueDate,
+    time: value.time ?? "",
+    recurrence,
+    recurrenceAnchorDay: value.recurrenceAnchorDay ?? anchorFor(value.dueDate),
+    intervalDays: value.intervalDays ?? null,
+    recurrenceEndDate: value.recurrenceEndDate ?? null,
+    recurrenceCount: value.recurrenceCount ?? null,
+    reminderMinutes: value.reminderMinutes ?? null,
+    points: value.points ?? 0,
+    assigneeIds: value.assigneeIds ?? [],
+    householdVisible: value.householdVisible ?? true,
+    state: value.state ?? (value.completedAt ? "completed" : value.archived ? "archived" : "open"),
+    archived: value.archived ?? false,
+    completedAt: value.completedAt ?? null,
+    completedById: value.completedById ?? null,
+    generated: value.generated ?? false,
+    seriesId: value.seriesId ?? (recurrence === "none" ? null : value.id),
+    userOverriddenFields: value.userOverriddenFields ?? [],
+    createdAt: value.createdAt ?? stamp(),
+    updatedAt: value.updatedAt ?? value.createdAt ?? stamp(),
+  };
+}
+function read() {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<ScheduleItem> & { id: string; title: string; dueDate: string }>;
+    return Array.isArray(data) ? data.map(migrate) : [];
+  } catch {
+    return [];
+  }
+}
+function write(items: ScheduleItem[]) {
+  localStorage.setItem(key, JSON.stringify(items));
+  window.dispatchEvent(new Event("hearthland-schedule-change"));
+}
+export const loadSchedule = () => read();
+export const saveSchedule = (items: ScheduleItem[]) => write(items.map(migrate));
+export const getSchedule = (id: string) => read().find(item => item.id === id) ?? null;
+export const getScheduleByTask = (taskId: string) => read().find(item => item.taskId === taskId) ?? null;
+
+type CreateSchedule = Pick<ScheduleItem, "title" | "dueDate"> & Partial<Omit<ScheduleItem, "id" | "title" | "dueDate" | "createdAt" | "updatedAt">> & { id?: string };
+export function createSchedule(input: CreateSchedule) {
+  const items = read();
+  const existing = input.taskId ? items.find(item => item.taskId === input.taskId) : input.dedupKey ? items.find(item => item.dedupKey === input.dedupKey) : null;
+  if (existing) return existing;
+  const now = stamp();
+  const id = input.id ?? crypto.randomUUID();
+  const next = migrate({ ...input, id, title: input.title, dueDate: input.dueDate, createdAt: now, updatedAt: now });
+  if (next.recurrence !== "none" && !next.seriesId) next.seriesId = next.id;
+  write([...items, next]);
+  return next;
+}
+export function updateSchedule(id: string, patch: Partial<Omit<ScheduleItem, "id" | "createdAt">>) {
+  const next = read().map(item => item.id === id ? migrate({ ...item, ...patch, id: item.id, createdAt: item.createdAt, updatedAt: stamp() }) : item);
+  write(next);
+  return next.find(item => item.id === id) ?? null;
+}
+export function archiveSchedule(id: string) {
+  return updateSchedule(id, { archived: true, state: "archived" });
+}
+export function restoreSchedule(id: string) {
+  return updateSchedule(id, { archived: false, state: "open" });
+}
+export function deleteSchedule(id: string) {
+  write(read().filter(item => item.id !== id));
+}
+export function nextOccurrence(value: string, rule: RecurrenceRule, anchorDay = anchorFor(value), intervalDays = 1) {
+  if (rule === "none") return value;
+  const current = noon(value);
+  if (Number.isNaN(current.getTime())) throw new Error("Malformed recurrence date.");
+  if (rule === "daily") current.setDate(current.getDate() + 1);
+  if (rule === "weekly") current.setDate(current.getDate() + 7);
+  if (rule === "interval") current.setDate(current.getDate() + Math.max(1, intervalDays));
+  if (rule === "monthly") {
+    const targetYear = current.getFullYear() + (current.getMonth() === 11 ? 1 : 0);
+    const targetMonth = (current.getMonth() + 1) % 12;
+    const lastDay = new Date(targetYear, targetMonth + 1, 0, 12).getDate();
+    current.setFullYear(targetYear, targetMonth, Math.min(anchorDay ?? current.getDate(), lastDay));
+  }
+  return iso(current);
+}
+export function markScheduleCompleted(id: string, memberId: string, awaitingVerification = false) {
+  return updateSchedule(id, { state: awaitingVerification ? "awaiting_verification" : "completed", completedAt: stamp(), completedById: memberId });
+}
+export function reopenSchedule(id: string) {
+  return updateSchedule(id, { state: "open", completedAt: null, completedById: null, archived: false });
+}
+export function archiveSeries(seriesId: string, fromDate = "") {
+  const next = read().map(item => item.seriesId === seriesId && !item.completedAt && (!fromDate || item.dueDate >= fromDate) ? { ...item, archived: true, state: "archived" as const, updatedAt: stamp() } : item);
+  write(next);
+  return next.filter(item => item.seriesId === seriesId);
+}
+export function activeSchedules(items = loadSchedule()) {
+  return items.filter(item => !item.archived && item.state !== "completed").sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.time.localeCompare(b.time));
+}
+
+function routinesFrom(value: unknown): ScheduledRoutine[] {
+  return Array.isArray(value) ? value.filter(item => item && typeof item === "object" && typeof (item as ScheduledRoutine).title === "string" && Boolean((item as ScheduledRoutine).dueDate)) : [];
+}
+function generated(source: ScheduleSource, id: string, routines: ScheduledRoutine[]): ScheduleItem[] {
+  return routines.filter(routine => routine.enabled !== false).map((routine, index) => migrate({
+    id: `generated:${source}:${id}:${routine.id ?? index}`,
+    occurrenceId: `generated:${source}:${id}:${routine.id ?? index}`,
+    source,
+    sourceRecordId: id,
+    sourceRoutineId: routine.id ?? String(index),
+    dedupKey: `${source}:${id}:${routine.id ?? index}:${routine.outputType ?? "informational"}`,
+    sourceEnabled: true,
+    title: routine.title,
+    description: "",
+    category: routine.category ?? "routine",
+    dueDate: routine.dueDate,
+    time: routine.time ?? "",
+    recurrence: routine.recurrence ?? "none",
+    reminderMinutes: routine.reminderMinutes ?? null,
+    generated: true,
+    createdAt: "",
+    updatedAt: "",
+  }));
+}
+export function moduleScheduleItems(animals: unknown[] = [], areas: GrowingArea[] = loadGrowingAreas(), assets: FarmAsset[] = loadAssets()) {
+  const livestock = animals.flatMap(animal => {
+    const record = animal as { id?: string; careRoutines?: unknown };
+    return record.id ? generated("livestock", record.id, routinesFrom(record.careRoutines)).filter(item => {
+      const routine = routinesFrom(record.careRoutines).find((routine, index) => (routine.id ?? String(index)) === item.sourceRoutineId) ?? null;
+      return routine?.outputType !== "actionable";
+    }) : [];
+  });
+  const garden = areas.flatMap(area => generated("garden", area.id, routinesFrom(area.userOverrides?.routines)));
+  const property = assets.flatMap(asset => generated("property", asset.id, routinesFrom(asset.attributes?.maintenanceRoutines)));
+  return [...livestock, ...garden, ...property];
+}

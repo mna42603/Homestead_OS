@@ -1,0 +1,258 @@
+import { cachedParticipants, type Participant } from "./participants";
+import { loadSessionAccount } from "./userAccounts";
+import { ensureTaskSchedule } from "./taskScheduleSync";
+import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence } from "./scheduling";
+import { getTask, listTasks, replaceTasks } from "./taskRepository";
+import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
+
+export type OperationCode =
+  | "actor-unavailable" | "inactive-actor" | "not-visible" | "unauthorized" | "missing-task"
+  | "invalid-occurrence" | "duplicate-completion" | "invalid-state" | "self-verification"
+  | "duplicate-verification" | "invalid-reopen" | "recurrence-conflict" | "archived-series"
+  | "disabled-source" | "sync-failed";
+export type OperationFailure = { ok: false; code: OperationCode; message: string };
+export type OperationSuccess = { ok: true; task: Task; schedule: ReturnType<typeof getSchedule>; nextOccurrence: Task | null };
+export type OperationResult = OperationFailure | OperationSuccess;
+type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; reason?: string };
+const now = () => new Date().toISOString();
+const audit = (action: string, actorId: string | null, detail = ""): TaskAudit => ({ id: crypto.randomUUID(), action, actorId, at: now(), detail });
+
+function participantContext(context: Context) {
+  const account = loadSessionAccount();
+  const members = [...(context.participants ?? cachedParticipants())];
+  if (account && !members.some(member => member.id === account.id)) members.push({
+    id: account.id,
+    accountId: account.id,
+    displayName: account.display_name,
+    color: account.color,
+    type: account.role === "owner" ? "owner" : account.role === "parent" ? "adult" : account.role === "child" ? "dependent" : account.role,
+    active: account.active,
+    updatedAt: account.updated_at,
+    inactiveLabel: account.display_name,
+  });
+  const actorId = context.actorId ?? account?.id ?? null;
+  const actor = actorId ? members.find(member => member.id === actorId) ?? null : null;
+  return { actorId, actor, members };
+}
+function fail(code: OperationCode, message: string): OperationFailure { return { ok: false, code, message }; }
+function canView(task: Task, actor: Participant) {
+  if (actor.type === "owner" || actor.type === "adult") return true;
+  if (task.visibility === "household" || task.visibility === "workforce") return true;
+  return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
+}
+function isManager(actor: Participant) { return actor.type === "owner" || actor.type === "adult"; }
+function authorize(task: Task, context: Context, action: "complete" | "verify" | "reopen" | "edit" | "archive") {
+  const { actorId, actor } = participantContext(context);
+  if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to perform this action.");
+  if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
+  if (!canView(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
+  if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
+  if (action === "verify") {
+    const completion = task.completionHistory.at(-1);
+    if (completion?.completedById === actor.id && !isManager(actor)) return fail("self-verification", "Dependents and workforce participants cannot verify their own work.");
+    if (!isManager(actor)) return fail("unauthorized", "Only an owner or adult manager can verify completed work.");
+  }
+  if ((action === "reopen" || action === "edit" || action === "archive") && !(isManager(actor) || task.assigneeIds.includes(actor.id))) return fail("unauthorized", "You do not have permission to change this occurrence.");
+  return { ok: true as const, actor };
+}
+function result(task: Task, next: Task | null): OperationSuccess {
+  return { ok: true, task, schedule: task.scheduleId ? getSchedule(task.scheduleId) : null, nextOccurrence: next };
+}
+function nextRecurringTask(task: Task, actorId: string): { tasks: Task[]; current: Task; next: Task | null } | OperationFailure {
+  const all = listTasks({});
+  const withCurrent = all.map(item => item.id === task.id ? task : item);
+  if (task.recurrence === "none" || task.seriesArchived || !task.sourceEnabled) return { tasks: withCurrent, current: task, next: null };
+  const seriesId = task.seriesId ?? task.id;
+  const existing = all.find(item => item.seriesId === seriesId && item.occurrenceNumber === task.occurrenceNumber + 1);
+  if (existing) {
+    const current = { ...task, recurrenceGenerated: true };
+    return { tasks: all.map(item => item.id === task.id ? current : item), current, next: existing };
+  }
+  if (task.recurrenceCount !== null && task.occurrenceNumber >= task.recurrenceCount) return { tasks: withCurrent, current: task, next: null };
+  let dueDate: string;
+  try {
+    dueDate = nextOccurrence(task.dueDate, task.recurrence, task.recurrenceAnchorDay, task.recurrenceIntervalDays ?? 1);
+  } catch {
+    return fail("recurrence-conflict", "The recurrence rule is malformed.");
+  }
+  if (task.recurrenceEndDate && dueDate > task.recurrenceEndDate) return { tasks: withCurrent, current: task, next: null };
+  const stamp = now();
+  const next: Task = {
+    ...task,
+    id: crypto.randomUUID(),
+    occurrenceId: crypto.randomUUID(),
+    seriesId,
+    occurrenceNumber: task.occurrenceNumber + 1,
+    dueDate,
+    done: false,
+    status: "open",
+    archived: false,
+    recurrenceGenerated: false,
+    scheduleId: null,
+    completedAt: null,
+    completedById: null,
+    completionHistory: [],
+    verificationState: task.verificationRequired ? "not_required" : "not_required",
+    verificationHistory: [],
+    auditHistory: [audit("occurrence-generated", actorId, `Generated from ${task.occurrenceId}`)],
+    createdAt: stamp,
+    updatedAt: stamp,
+    generated: true,
+  };
+  const current = { ...task, recurrenceGenerated: true, seriesId, updatedAt: stamp };
+  return { tasks: all.map(item => item.id === task.id ? current : item).concat(next), current, next };
+}
+function persistWithSchedule(tasks: Task[], task: Task, next: Task | null): OperationResult {
+  const previous = listTasks({});
+  replaceTasks(tasks);
+  const linked = ensureTaskSchedule(task.id);
+  if (!linked.ok) {
+    replaceTasks(previous);
+    return fail("sync-failed", linked.message);
+  }
+  if (next) {
+    const nextLinked = ensureTaskSchedule(next.id);
+    if (!nextLinked.ok) {
+      replaceTasks(previous);
+      return fail("sync-failed", nextLinked.message);
+    }
+  }
+  const saved = getTask(task.id) ?? task;
+  return result(saved, next ? getTask(next.id) : null);
+}
+
+export function completeTaskOccurrence(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  const permission = authorize(task, context, "complete");
+  if (!permission.ok) return permission;
+  if (task.archived || task.status === "archived" || task.status === "cancelled") return fail("invalid-state", "Archived or cancelled work cannot be completed.");
+  if (task.done || task.status === "completed" || task.status === "awaiting_verification") return fail("duplicate-completion", "This occurrence has already been completed or submitted.");
+  const stamp = now();
+  const resultingState: TaskStatus = task.verificationRequired ? "awaiting_verification" : "completed";
+  const completion: TaskCompletion = {
+    id: crypto.randomUUID(),
+    taskId: task.id,
+    occurrenceId: task.occurrenceId,
+    seriesId: task.seriesId,
+    completedAt: stamp,
+    completedById: permission.actor.id,
+    previousState: task.status,
+    resultingState,
+    source: context.surface,
+    notes: context.notes?.trim() ?? "",
+    actualDurationMinutes: context.actualDurationMinutes ?? null,
+    verificationState: task.verificationRequired ? "awaiting" : "not_required",
+    audit: { createdAt: stamp },
+  };
+  let completed: Task = {
+    ...task,
+    done: !task.verificationRequired,
+    status: resultingState,
+    verificationState: task.verificationRequired ? "awaiting" : "not_required",
+    completedAt: stamp,
+    completedById: permission.actor.id,
+    completionHistory: [...task.completionHistory, completion],
+    auditHistory: [...task.auditHistory, audit("completed", permission.actor.id, context.surface)],
+    updatedAt: stamp,
+  };
+  if (task.verificationRequired) {
+    const tasks = listTasks({}).map(item => item.id === task.id ? completed : item);
+    return persistWithSchedule(tasks, completed, null);
+  }
+  const advanced = nextRecurringTask(completed, permission.actor.id);
+  if ("ok" in advanced) return advanced;
+  completed = advanced.current;
+  return persistWithSchedule(advanced.tasks, completed, advanced.next);
+}
+
+export function approveTaskCompletion(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  const permission = authorize(task, context, "verify");
+  if (!permission.ok) return permission;
+  if (task.status !== "awaiting_verification" || task.verificationState !== "awaiting") return fail("duplicate-verification", "This completion is not awaiting approval.");
+  const completion = task.completionHistory.at(-1);
+  if (!completion) return fail("invalid-state", "No completion submission is available to verify.");
+  const stamp = now();
+  const verification: TaskVerification = { id: crypto.randomUUID(), completionId: completion.id, taskId: task.id, occurrenceId: task.occurrenceId, decision: "approved", decidedById: permission.actor.id, decidedAt: stamp, reason: context.reason?.trim() ?? "", previousState: task.status, resultingState: "completed" };
+  let approved: Task = { ...task, done: true, status: "completed", verificationState: "approved", verificationHistory: [...task.verificationHistory, verification], auditHistory: [...task.auditHistory, audit("verification-approved", permission.actor.id)], updatedAt: stamp };
+  const advanced = nextRecurringTask(approved, permission.actor.id);
+  if ("ok" in advanced) return advanced;
+  approved = advanced.current;
+  return persistWithSchedule(advanced.tasks, approved, advanced.next);
+}
+
+export function rejectTaskCompletion(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  const permission = authorize(task, context, "verify");
+  if (!permission.ok) return permission;
+  if (task.status !== "awaiting_verification" || task.verificationState !== "awaiting") return fail("duplicate-verification", "This completion is not awaiting a verification decision.");
+  const completion = task.completionHistory.at(-1);
+  if (!completion) return fail("invalid-state", "No completion submission is available to reject.");
+  const stamp = now();
+  const verification: TaskVerification = { id: crypto.randomUUID(), completionId: completion.id, taskId: task.id, occurrenceId: task.occurrenceId, decision: "rejected", decidedById: permission.actor.id, decidedAt: stamp, reason: context.reason?.trim() ?? "", previousState: task.status, resultingState: "needs_rework" };
+  const rejected: Task = { ...task, done: false, status: "needs_rework", verificationState: "rejected", completedAt: null, completedById: null, verificationHistory: [...task.verificationHistory, verification], auditHistory: [...task.auditHistory, audit("verification-rejected", permission.actor.id, verification.reason)], updatedAt: stamp };
+  return persistWithSchedule(listTasks({}).map(item => item.id === task.id ? rejected : item), rejected, null);
+}
+
+export function reopenTaskOccurrence(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  const permission = authorize(task, context, "reopen");
+  if (!permission.ok) return permission;
+  if (!task.done && task.status !== "awaiting_verification") return fail("invalid-reopen", "This occurrence is already actionable.");
+  const all = listTasks({});
+  const future = task.seriesId ? all.find(item => item.seriesId === task.seriesId && item.occurrenceNumber === task.occurrenceNumber + 1 && !item.archived) : null;
+  if (future && !future.done && (future.userOverriddenFields.length > 0 || !future.generated)) return fail("recurrence-conflict", "The next occurrence was manually modified. Resolve it before reopening this occurrence.");
+  const stamp = now();
+  const reopened: Task = { ...task, done: false, status: "open", verificationState: "not_required", completedAt: null, completedById: null, recurrenceGenerated: future?.done ? task.recurrenceGenerated : false, auditHistory: [...task.auditHistory, audit("reopened", permission.actor.id, context.reason?.trim() ?? "")], updatedAt: stamp };
+  const next = all.map(item => item.id === task.id ? reopened : future && item.id === future.id && !future.done ? { ...item, archived: true, status: "archived" as const, auditHistory: [...item.auditHistory, audit("archived-after-reopen", permission.actor.id)] } : item);
+  return persistWithSchedule(next, reopened, null);
+}
+
+export function editTaskOccurrence(taskId: string, patch: Partial<Task>, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected occurrence could not be found.");
+  const permission = authorize(task, context, "edit");
+  if (!permission.ok) return permission;
+  const changed = Object.keys(patch);
+  const edited = { ...task, ...patch, id: task.id, occurrenceId: task.occurrenceId, completionHistory: task.completionHistory, verificationHistory: task.verificationHistory, userOverriddenFields: [...new Set([...task.userOverriddenFields, ...changed])], auditHistory: [...task.auditHistory, audit("occurrence-edited", permission.actor.id, changed.join(","))], updatedAt: now() };
+  return persistWithSchedule(listTasks({}).map(item => item.id === task.id ? edited : item), edited, null);
+}
+export function editTaskFuture(taskId: string, patch: Partial<Task>, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected occurrence could not be found.");
+  const permission = authorize(task, context, "edit");
+  if (!permission.ok) return permission;
+  const all = listTasks({});
+  const changed = Object.keys(patch);
+  const next = all.map(item => item.seriesId === task.seriesId && item.occurrenceNumber >= task.occurrenceNumber && !item.done && !item.archived ? {
+    ...item, ...Object.fromEntries(Object.entries(patch).filter(([key]) => !item.userOverriddenFields.includes(key))), completionHistory: item.completionHistory, verificationHistory: item.verificationHistory, auditHistory: [...item.auditHistory, audit("future-series-edited", permission.actor.id, changed.join(","))], updatedAt: now()
+  } as Task : item);
+  const edited = next.find(item => item.id === task.id)!;
+  replaceTasks(next);
+  next.filter(item => item.seriesId === task.seriesId && !item.archived).forEach(item => ensureTaskSchedule(item));
+  return result(edited, null);
+}
+export function deleteTaskOccurrence(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected occurrence could not be found.");
+  const permission = authorize(task, context, "archive");
+  if (!permission.ok) return permission;
+  if (task.done) return fail("invalid-state", "Completed occurrences are preserved as history.");
+  const archived = { ...task, archived: true, status: "archived" as const, auditHistory: [...task.auditHistory, audit("occurrence-deleted", permission.actor.id)], updatedAt: now() };
+  return persistWithSchedule(listTasks({}).map(item => item.id === task.id ? archived : item), archived, null);
+}
+export function archiveTaskSeries(taskId: string, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected occurrence could not be found.");
+  const permission = authorize(task, context, "archive");
+  if (!permission.ok) return permission;
+  if (!task.seriesId) return deleteTaskOccurrence(taskId, context);
+  const next = listTasks({}).map(item => item.seriesId === task.seriesId && !item.done && item.occurrenceNumber >= task.occurrenceNumber ? { ...item, archived: true, status: "archived" as const, seriesArchived: true, auditHistory: [...item.auditHistory, audit("series-archived", permission.actor.id)], updatedAt: now() } : item);
+  replaceTasks(next);
+  archiveScheduleSeries(task.seriesId, task.dueDate);
+  return result(next.find(item => item.id === task.id)!, null);
+}
