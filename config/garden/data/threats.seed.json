@@ -1,0 +1,231 @@
+{
+  "version": "0.1.0",
+  "records": [
+    {
+      "id": "threat_deer_browse",
+      "class": "vertebrate",
+      "common_name": "deer browsing",
+      "identity_status": "contextual_group",
+      "symptoms": [
+        "browsed_shoots",
+        "ragged_or_torn_damage",
+        "missing_foliage"
+      ],
+      "diagnosis_notes": [
+        "confirm tracks/scat/browse height; distinguish rabbits and livestock"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_aphids",
+      "class": "insect",
+      "common_name": "aphids",
+      "identity_status": "group",
+      "life_stages": [
+        "nymph",
+        "adult"
+      ],
+      "symptoms": [
+        "curling",
+        "distortion",
+        "honeydew",
+        "sooty_mold_secondary"
+      ],
+      "roles": [
+        "direct_feeding",
+        "possible_vector_species_dependent"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_spider_mites",
+      "class": "mite",
+      "common_name": "spider mites",
+      "identity_status": "group",
+      "symptoms": [
+        "stippling",
+        "bronzing",
+        "webbing"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_slugs",
+      "class": "mollusk",
+      "common_name": "slugs",
+      "identity_status": "group",
+      "symptoms": [
+        "irregular_holes",
+        "surface_scraping",
+        "slime_trails"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_root_knot_nematodes",
+      "class": "nematode",
+      "common_name": "root-knot nematodes",
+      "identity_status": "group",
+      "symptoms": [
+        "root_galls",
+        "stunting",
+        "wilting"
+      ],
+      "confirmation": [
+        "root_inspection",
+        "diagnostic_lab_species_if_needed"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_powdery_mildew",
+      "class": "fungal_disease_group",
+      "common_name": "powdery mildew",
+      "identity_status": "syndrome_group",
+      "symptoms": [
+        "powdery_growth",
+        "leaf_distortion",
+        "premature_senescence"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_damping_off_oomycete",
+      "class": "oomycete_or_complex",
+      "common_name": "damping-off",
+      "identity_status": "syndrome_not_single_pathogen",
+      "symptoms": [
+        "seedling_collapse",
+        "stem_constriction",
+        "poor_emergence"
+      ],
+      "diagnosis_notes": [
+        "may involve oomycetes, fungi, environment, or a complex; do not infer treatment without diagnosis"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_bacterial_spot_group",
+      "class": "bacterial_disease_group",
+      "common_name": "bacterial spot",
+      "identity_status": "group",
+      "symptoms": [
+        "water_soaked_spots",
+        "necrotic_spots",
+        "fruit_lesions"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_mosaic_virus_group",
+      "class": "virus_disease_group",
+      "common_name": "mosaic virus symptoms",
+      "identity_status": "symptom_group",
+      "symptoms": [
+        "mosaic",
+        "mottling",
+        "distortion",
+        "stunting"
+      ],
+      "diagnosis_notes": [
+        "multiple viruses and abiotic mimics; vector depends on actual virus"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_nitrogen_deficiency",
+      "class": "abiotic",
+      "common_name": "nitrogen deficiency",
+      "identity_status": "disorder",
+      "symptoms": [
+        "general_chlorosis_often_older_leaves",
+        "reduced_growth"
+      ],
+      "diagnosis_notes": [
+        "confirm soil, fertility, root, moisture, and pH context"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    },
+    {
+      "id": "threat_overwatering",
+      "class": "abiotic",
+      "common_name": "overwatering or poor aeration",
+      "identity_status": "disorder",
+      "symptoms": [
+        "wilting_despite_wet_media",
+        "chlorosis",
+        "root_decline"
+      ],
+      "diagnosis_notes": [
+        "distinguish pathogens and drainage failures"
+      ],
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "seed_only": true
+    }
+  ]
+}

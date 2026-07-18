@@ -1,0 +1,30 @@
+{
+  "version": "1.0.0",
+  "grades": [
+    {
+      "code": "A",
+      "label": "authoritative_or_repeated_field_evidence",
+      "description": "Official regulation/current label, repeated field evidence, or authoritative consensus for the asserted purpose."
+    },
+    {
+      "code": "B",
+      "label": "limited_field_or_consistent_regional_guidance",
+      "description": "Limited field evidence or consistent guidance from applicable regional authorities."
+    },
+    {
+      "code": "C",
+      "label": "indirect_or_nonregional_evidence",
+      "description": "Greenhouse, laboratory, indirect, or geographically non-applicable evidence."
+    },
+    {
+      "code": "D",
+      "label": "traditional_supplier_or_observational",
+      "description": "Traditional practice, supplier guidance, or observational report."
+    },
+    {
+      "code": "E",
+      "label": "unsupported_conflicting_or_unknown",
+      "description": "Unsupported, contradictory, anecdotal, or unknown."
+    }
+  ]
+}

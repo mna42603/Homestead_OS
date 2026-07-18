@@ -1,0 +1,175 @@
+{
+  "version": "0.1.0",
+  "records": [
+    {
+      "id": "cover_cereal_rye",
+      "taxon_scientific_name": "Secale cereale",
+      "common_name": "cereal rye",
+      "functional_groups": [
+        "cool_season_grass",
+        "cereal_grain"
+      ],
+      "goals": [
+        "winter_soil_protection",
+        "erosion_control",
+        "nitrogen_scavenging",
+        "weed_suppression",
+        "biomass"
+      ],
+      "winter_behavior": "overwintering_region_dependent",
+      "termination_methods": [
+        "mowing",
+        "roller_crimping",
+        "tillage",
+        "labeled_chemical_where_eligible"
+      ],
+      "risks": [
+        "high_carbon_residue",
+        "volunteer_or_reseeding",
+        "moisture_use",
+        "following_crop_timing"
+      ],
+      "sources": [
+        {
+          "source_id": "sare_cover_crops",
+          "evidence_grade": "B"
+        }
+      ],
+      "needs_regional_review": true
+    },
+    {
+      "id": "cover_oats",
+      "taxon_scientific_name": "Avena sativa",
+      "common_name": "oats",
+      "functional_groups": [
+        "cool_season_grass",
+        "cereal_grain"
+      ],
+      "goals": [
+        "soil_cover",
+        "erosion_control",
+        "nutrient_scavenging",
+        "biomass"
+      ],
+      "winter_behavior": "winterkill_region_dependent",
+      "termination_methods": [
+        "winterkill",
+        "mowing",
+        "tillage",
+        "labeled_chemical_where_eligible"
+      ],
+      "risks": [
+        "residue",
+        "winterkill_not_guaranteed",
+        "moisture_use"
+      ],
+      "sources": [
+        {
+          "source_id": "sare_cover_crops",
+          "evidence_grade": "B"
+        }
+      ],
+      "needs_regional_review": true
+    },
+    {
+      "id": "cover_crimson_clover",
+      "taxon_scientific_name": "Trifolium incarnatum",
+      "common_name": "crimson clover",
+      "functional_groups": [
+        "cool_season_legume"
+      ],
+      "goals": [
+        "nitrogen_fixation",
+        "pollinator_forage",
+        "soil_cover"
+      ],
+      "winter_behavior": "winter_hardiness_region_dependent",
+      "termination_methods": [
+        "mowing",
+        "tillage",
+        "roller_crimping_stage_dependent",
+        "labeled_chemical_where_eligible"
+      ],
+      "risks": [
+        "inoculant_requirement",
+        "late_termination",
+        "reseeding",
+        "bloat_or_grazing_review"
+      ],
+      "sources": [
+        {
+          "source_id": "sare_cover_crops",
+          "evidence_grade": "B"
+        }
+      ],
+      "needs_regional_review": true
+    },
+    {
+      "id": "cover_buckwheat",
+      "taxon_scientific_name": "Fagopyrum esculentum",
+      "common_name": "buckwheat",
+      "functional_groups": [
+        "warm_season_broadleaf_nonlegume",
+        "flowering_insectary"
+      ],
+      "goals": [
+        "rapid_soil_cover",
+        "weed_suppression",
+        "pollinator_forage",
+        "summer_fallow"
+      ],
+      "winter_behavior": "frost_sensitive",
+      "termination_methods": [
+        "mowing_before_seed",
+        "tillage",
+        "frost"
+      ],
+      "risks": [
+        "rapid_seed_set",
+        "volunteer_risk",
+        "frost_sensitivity"
+      ],
+      "sources": [
+        {
+          "source_id": "sare_cover_crops",
+          "evidence_grade": "B"
+        }
+      ],
+      "needs_regional_review": true
+    },
+    {
+      "id": "cover_sorghum_sudangrass",
+      "taxon_scientific_name": "Sorghum \u00d7 drummondii",
+      "common_name": "sorghum-sudangrass",
+      "functional_groups": [
+        "warm_season_grass"
+      ],
+      "goals": [
+        "biomass",
+        "compaction_reduction",
+        "weed_suppression",
+        "summer_soil_protection"
+      ],
+      "winter_behavior": "frost_sensitive",
+      "termination_methods": [
+        "mowing",
+        "tillage",
+        "frost",
+        "labeled_chemical_where_eligible"
+      ],
+      "risks": [
+        "livestock_prussic_acid_and_nitrate_review",
+        "large_biomass",
+        "moisture_use",
+        "termination_capacity"
+      ],
+      "sources": [
+        {
+          "source_id": "sare_cover_crops",
+          "evidence_grade": "B"
+        }
+      ],
+      "needs_regional_review": true
+    }
+  ]
+}

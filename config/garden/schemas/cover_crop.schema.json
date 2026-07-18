@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cover Crop Seed",
+  "type": "object",
+  "required": [
+    "id",
+    "taxon_scientific_name",
+    "functional_groups",
+    "goals",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "taxon_scientific_name": {
+      "type": "string"
+    },
+    "functional_groups": {
+      "type": "array"
+    },
+    "goals": {
+      "type": "array"
+    },
+    "sources": {
+      "type": "array"
+    },
+    "needs_regional_review": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": true
+}

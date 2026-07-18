@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Crop Threat Seed",
+  "type": "object",
+  "required": [
+    "id",
+    "class",
+    "common_name",
+    "identity_status",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "class": {
+      "type": "string"
+    },
+    "common_name": {
+      "type": "string"
+    },
+    "identity_status": {
+      "type": "string"
+    },
+    "sources": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,139 @@
+{
+  "version": "0.1.0",
+  "records": [
+    {
+      "id": "mitigation_scouting",
+      "strategy_type": "monitoring",
+      "name": "structured scouting",
+      "targets": [
+        "multiple"
+      ],
+      "production_profiles": [
+        "all"
+      ],
+      "requires_exact_product_label": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ]
+    },
+    {
+      "id": "mitigation_exclusion_netting",
+      "strategy_type": "physical",
+      "name": "exclusion netting or barrier",
+      "targets": [
+        "vertebrates",
+        "birds",
+        "insects_context_dependent"
+      ],
+      "production_profiles": [
+        "all"
+      ],
+      "warnings": [
+        "non_target_entanglement",
+        "pollination_access",
+        "wildlife_legality"
+      ],
+      "requires_exact_product_label": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ]
+    },
+    {
+      "id": "mitigation_sanitation",
+      "strategy_type": "cultural",
+      "name": "sanitation and infected-material management",
+      "targets": [
+        "diseases",
+        "pests",
+        "weeds"
+      ],
+      "production_profiles": [
+        "all"
+      ],
+      "warnings": [
+        "disposal_and_quarantine_requirements_depend_on_diagnosis"
+      ],
+      "requires_exact_product_label": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ]
+    },
+    {
+      "id": "mitigation_beneficial_release",
+      "strategy_type": "biological",
+      "name": "beneficial organism release",
+      "targets": [
+        "arthropods_context_dependent"
+      ],
+      "production_profiles": [
+        "conventional",
+        "organic_practices",
+        "certified_organic",
+        "regenerative"
+      ],
+      "warnings": [
+        "agent_species_strain_region_and_pesticide_compatibility_required"
+      ],
+      "requires_exact_product_label": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ]
+    },
+    {
+      "id": "mitigation_regulated_product_application",
+      "strategy_type": "chemical_or_biochemical",
+      "name": "registered control product application",
+      "targets": [
+        "label_defined_only"
+      ],
+      "production_profiles": [
+        "eligibility_must_be_calculated"
+      ],
+      "requires_exact_product_label": true,
+      "required_checks": [
+        "jurisdiction",
+        "registration_status",
+        "label_version",
+        "crop_or_site",
+        "target_pest",
+        "method",
+        "rate",
+        "max_applications",
+        "retreatment_interval",
+        "preharvest_interval",
+        "restricted_entry",
+        "grazing",
+        "PPE",
+        "weather",
+        "organic_rule_pack",
+        "certifier_approval"
+      ],
+      "sources": [
+        {
+          "source_id": "epa_ppls",
+          "evidence_grade": "A"
+        },
+        {
+          "source_id": "epa_ppis",
+          "evidence_grade": "A"
+        },
+        {
+          "source_id": "usda_nop_national_list",
+          "evidence_grade": "A"
+        }
+      ]
+    }
+  ]
+}

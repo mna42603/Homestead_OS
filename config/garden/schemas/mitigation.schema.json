@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mitigation Seed",
+  "type": "object",
+  "required": [
+    "id",
+    "strategy_type",
+    "name",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "strategy_type": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "requires_exact_product_label": {
+      "type": "boolean"
+    },
+    "sources": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

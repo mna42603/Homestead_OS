@@ -1,0 +1,430 @@
+## Garden Seed-Starting and Planting-Date Scheduling
+
+Extend Garden scheduling so crop plans can calculate and generate seed-starting, transplanting, direct-sowing, and harvest windows from the farm profile and selected growing environment.
+
+Do not use USDA hardiness zone alone as the planting-date authority.
+
+Use the farm profile and land-management data, including available:
+
+* USDA hardiness zone
+* farm location
+* expected last spring frost date
+* expected first fall frost date
+* local growing-season length
+* growing-area type
+* growing-area location
+* structure protection level
+* heating capability
+* crop and variety requirements
+* planting method
+* days to maturity
+* days from seeding to transplant
+* cold and heat tolerance
+* succession-planting configuration
+
+Where frost dates are not already stored, derive or request them through the existing farm-profile configuration rather than hardcoding national averages inside Garden components.
+
+### Growing environments
+
+Support at least these growing environments:
+
+* open-ground planting
+* raised bed
+* container
+* unheated greenhouse
+* heated greenhouse
+* high tunnel
+* low tunnel
+* cold frame
+* row cover or protected outdoor planting
+* indoor seed-starting area
+* hydroponic or controlled indoor growing where already supported
+
+Use the repository’s existing growing-method configuration when possible.
+
+Do not create a second competing taxonomy.
+
+Each growing area should expose scheduling-relevant capabilities such as:
+
+* indoor or outdoor
+* heated or unheated
+* frost protected
+* minimum supported temperature
+* season-extension days before last frost
+* season-extension days after first frost
+* transplant destination
+* supplemental lighting where supported
+* year-round growing capability
+* active months
+* protection reliability
+
+Do not assume every greenhouse is frost-free.
+
+An unheated greenhouse, protected bed, high tunnel, and heated greenhouse must produce different scheduling results.
+
+### Crop propagation methods
+
+Each crop or crop variety should identify supported propagation methods:
+
+* direct sow only
+* indoor seed start and transplant
+* either direct sow or transplant
+* vegetative propagation
+* purchased transplant
+* perennial establishment
+* succession sowing
+
+The crop plan must explicitly select the intended method.
+
+Do not generate indoor seed-starting Tasks for direct-sow-only crops.
+
+### Crop scheduling inputs
+
+A crop plan should support:
+
+* crop ID
+* variety ID
+* growing-area ID
+* growing environment
+* planting method
+* target planting or transplant date
+* target harvest window where used
+* expected last frost date
+* expected first frost date
+* seed-start lead time
+* germination duration
+* seedling growth duration
+* hardening-off duration
+* days to maturity
+* transplant shock allowance where configured
+* temperature requirements
+* frost tolerance
+* heat tolerance
+* succession interval
+* succession count or end date
+* fall-crop scheduling mode
+* overwintering status
+* user override metadata
+
+Use crop-catalog configuration as the default source of agronomic timing values.
+
+Allow crop-plan overrides without modifying the global crop definition.
+
+### Calculated schedule stages
+
+Depending on propagation method and growing environment, calculate applicable dates or windows for:
+
+* order or verify seed inventory
+* prepare seed-starting supplies
+* start seeds indoors
+* start seeds in heated greenhouse
+* start seeds in unheated greenhouse
+* start seeds in cold frame or protected structure
+* pot up or thin seedlings
+* begin hardening off
+* prepare growing area
+* direct sow
+* transplant
+* install protection
+* remove or vent protection
+* succession sow
+* expected emergence
+* recurring care
+* expected harvest start
+* expected harvest end
+* final fall planting date
+* frost protection
+* seasonal shutdown
+
+Generate only stages applicable to the selected crop and planting method.
+
+### Seed-start calculation
+
+For transplanted crops, calculate the initial seed-start target from the transplant target.
+
+Use structured crop timing values:
+
+* seedling growth duration
+* expected germination duration
+* hardening-off duration
+* optional transplant buffer
+
+Conceptually:
+
+`seed start = target transplant date - germination duration - seedling growth duration - hardening-off duration - configured buffer`
+
+Do not implement this formula independently inside React components.
+
+Place the calculation in a reusable Garden scheduling service.
+
+If the crop catalog already stores a combined “weeks before transplant” value, use it without double-counting germination or hardening time.
+
+### Open planting
+
+For open-ground or unprotected planting:
+
+* base spring timing on the crop’s frost tolerance and the farm’s expected last spring frost
+* base fall timing on days to maturity, harvest buffer, and expected first fall frost
+* prevent obviously frost-sensitive transplant dates before the safe outdoor window unless the user explicitly overrides them
+* support cold-hardy crops before the last frost where crop configuration permits it
+* support direct-sow soil-temperature requirements where existing data permits it
+
+### Protected planting
+
+For row covers, low tunnels, cold frames, high tunnels, and similar protection:
+
+* apply the configured season-extension capability of the actual growing area
+* adjust planting and transplant windows by protection level
+* generate Tasks to install, inspect, vent, remove, or replace protection where appropriate
+* do not treat protection as equivalent to a heated greenhouse
+* warn when the calculated planting window requires protection that is not configured on the selected area
+
+### Unheated greenhouse
+
+For an unheated greenhouse:
+
+* use the structure’s configured frost protection and minimum-temperature behavior
+* support earlier starts than open planting only to the degree supported by the structure configuration
+* calculate seed-start and transplant dates separately
+* generate cold-night protection or monitoring Tasks where applicable
+* do not assume year-round production
+* flag dates that depend on supplemental heat when none is configured
+
+### Heated greenhouse
+
+For a heated greenhouse:
+
+* use configured minimum temperature
+* use heating availability
+* use supplemental-lighting configuration where supported
+* permit earlier or year-round schedules only when crop requirements can be met
+* generate recurring monitoring Tasks for temperature, irrigation, ventilation, and heating systems where configured
+* distinguish sowing inside the greenhouse from indoor seed starting for later outdoor transplant
+
+Do not assume the greenhouse remains heated merely because it is categorized as heated.
+
+Use enabled heating schedules or growing-area configuration.
+
+### Indoor seed starting
+
+Indoor seed-starting records should support:
+
+* seed-starting location
+* tray or container count
+* expected plant count
+* sowing depth where crop data supports it
+* heat-mat requirement
+* lighting requirement
+* germination temperature
+* expected germination date
+* pot-up date
+* hardening-off start
+* intended destination growing area
+
+Seed-start Tasks should link to both:
+
+* the crop plan
+* the destination growing area
+
+### Fall planting
+
+Support backward scheduling for fall crops.
+
+Calculate:
+
+* expected harvest deadline
+* days to maturity
+* slower-growth or fall buffer where configured
+* transplant age
+* germination duration
+* first-frost constraint
+* protection-extension capability
+
+Produce applicable dates for:
+
+* fall seed starting
+* fall direct sowing
+* transplanting
+* protection installation
+* expected harvest
+
+Do not assume the spring schedule can simply be reused for fall.
+
+### Succession planting
+
+Support succession schedules based on:
+
+* interval in days or weeks
+* number of successions
+* final sowing date
+* final safe harvest date
+* available growing-area capacity
+
+Each succession should receive a stable occurrence ID.
+
+Changing the succession interval should update eligible future occurrences while preserving completed planting and harvest history.
+
+Repeated synchronization must not duplicate succession Tasks.
+
+### Calendar and Task outputs
+
+The Garden scheduling service must classify each generated output as either:
+
+* informational Calendar event
+* actionable Task visible in Calendar
+
+Examples:
+
+* recommended seed-starting window: informational Calendar event
+* start tomato seeds: actionable Task
+* expected germination window: informational event
+* pot up tomato seedlings: actionable Task
+* begin hardening off: actionable Task
+* recommended transplant window: informational event
+* transplant tomatoes into Greenhouse 1: actionable Task
+* expected harvest window: informational event
+* inspect row cover: recurring actionable Task
+
+Each output must include:
+
+* source module: garden
+* crop-plan ID
+* growing-area ID
+* crop or variety ID
+* schedule-stage ID
+* succession occurrence ID where applicable
+* deterministic deduplication key
+* generated status
+* calculation inputs or calculation-version metadata
+* user override metadata
+
+### Recalculation behavior
+
+Recalculate eligible future Garden schedules when any of these change:
+
+* farm frost dates
+* growing-area type
+* protection level
+* greenhouse heating configuration
+* target transplant date
+* target harvest date
+* planting method
+* crop variety
+* days to maturity
+* seed-start lead time
+* hardening-off duration
+* succession settings
+* selected growing area
+
+Required behavior:
+
+* completed Tasks remain historical
+* past events remain historical
+* future unmodified generated records update
+* manually overridden dates remain unchanged
+* changes display a warning when an override now falls outside the recommended window
+* repeated recalculation creates no duplicates
+* stable record IDs remain unchanged where the stage still represents the same work
+* obsolete future stages are archived rather than silently retained
+
+### Recommendation versus commitment
+
+Keep recommended windows separate from committed work dates.
+
+A crop plan may show:
+
+* recommended seed-start window
+* selected seed-start date
+* recommended transplant window
+* selected transplant date
+* recommended harvest window
+
+The user must be able to accept or override a recommendation.
+
+Once accepted as actionable work, create the linked Task and Calendar schedule.
+
+Do not silently convert every recommendation into an active Task.
+
+### Explanations
+
+Display a concise explanation for calculated recommendations.
+
+Example:
+
+“Start indoors February 12–19 for transplanting into the unheated greenhouse around March 30. This uses a six-week seedling period, seven-day hardening period, and the greenhouse’s configured 21-day spring extension.”
+
+The explanation must be derived from the actual calculation inputs.
+
+Do not generate unsupported agronomic claims.
+
+### Validation and warnings
+
+Validate or warn when:
+
+* crop is incompatible with the selected propagation method
+* a direct-sow-only crop is configured for indoor transplanting
+* a frost-sensitive crop is scheduled outdoors too early
+* the selected greenhouse lacks required heat
+* expected crop temperature exceeds growing-area capability
+* transplant date occurs before seedling development is feasible
+* harvest date occurs after the safe season without protection
+* succession dates exceed the growing season
+* target dates conflict with a user override
+* required farm frost-date data is missing
+* source crop timing values are unavailable
+
+When calculation inputs are incomplete:
+
+* do not invent precise dates
+* show which values are missing
+* allow manual scheduling
+* preserve the crop plan
+* avoid creating misleading generated Tasks
+
+### Tests
+
+Add focused tests for:
+
+* direct-sow crop producing no indoor seed-start Task
+* transplant crop seed-start calculation
+* open-ground spring schedule
+* protected planting extension
+* unheated greenhouse schedule
+* heated greenhouse schedule
+* heated greenhouse disabled-heating warning
+* cold-frame schedule
+* indoor seed start linked to destination area
+* cold-hardy crop before last frost
+* frost-sensitive crop warning
+* fall backward scheduling
+* succession occurrence generation
+* succession duplicate prevention
+* changing target transplant date
+* changing growing-area type
+* changing protection level
+* changing farm frost date
+* preserving completed stages during recalculation
+* preserving manual date overrides
+* archiving obsolete future stages
+* missing crop timing data
+* missing frost-date data
+* actionable versus informational output classification
+* deterministic source deduplication
+
+## Additional Garden completion criteria
+
+Garden scheduling is complete only when:
+
+* crop plans can calculate seed-start dates where seed starting is appropriate
+* direct-sow crops do not receive invalid seed-start Tasks
+* open, protected, unheated greenhouse, and heated greenhouse schedules differ according to configuration
+* the farm profile and frost dates inform recommendations
+* crop and variety timing values inform recommendations
+* spring and fall schedules are calculated appropriately
+* succession planting produces stable future occurrences
+* recommended windows remain separate from selected work dates
+* accepted work creates linked Tasks and Calendar schedules
+* recalculation updates future generated work without rewriting history
+* user overrides are preserved
+* missing inputs produce warnings rather than invented dates
+* generated Garden work uses the shared Task, Calendar, recurrence, and source-synchronization services

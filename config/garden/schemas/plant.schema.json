@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Garden-ready Plant Seed",
+  "type": "object",
+  "required": [
+    "id",
+    "taxon",
+    "common_names",
+    "uses",
+    "garden_ready",
+    "sources"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "taxon": {
+      "type": "object",
+      "required": [
+        "scientific_name"
+      ],
+      "properties": {
+        "scientific_name": {
+          "type": "string"
+        },
+        "family": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "common_names": {
+      "type": "array"
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "garden_ready": {
+      "type": "boolean"
+    },
+    "sources": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Source Manifest",
+  "type": "object",
+  "required": [
+    "manifest_version",
+    "sources"
+  ],
+  "properties": {
+    "manifest_version": {
+      "type": "string"
+    },
+    "prepared_on": {
+      "type": "string",
+      "format": "date"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "name",
+          "provider",
+          "source_type",
+          "license",
+          "redistribution_status"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "source_type": {
+            "type": "string"
+          },
+          "license": {
+            "type": "string"
+          },
+          "redistribution_status": {
+            "type": "string"
+          },
+          "access_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": true
+}

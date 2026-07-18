@@ -87,7 +87,7 @@
   requiredDimensions: [length, width]
   quantitySupport: true
   requiredFields: [covering-material, operating-months]
-  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, animal-protection, notes]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, animal-protection, protection-reliability, spring-extension-days, fall-extension-days, notes]
   compatibilityTags: [soil, outdoor, covered, season-extension]
 - id: high-tunnel
   name: High tunnel
@@ -97,7 +97,7 @@
   requiredDimensions: [length, width, height]
   quantitySupport: true
   requiredFields: [covering-material, ventilation-method]
-  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, minimum-temperature, cooling-method, operating-months, trellis-support, notes]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, heating-schedule, minimum-temperature, cooling-method, operating-months, protection-reliability, spring-extension-days, fall-extension-days, trellis-support, notes]
   compatibilityTags: [soil, covered, season-extension, high-tunnel]
 - id: freestanding-greenhouse
   name: Freestanding greenhouse
@@ -107,7 +107,7 @@
   requiredDimensions: [length, width, height]
   quantitySupport: true
   requiredFields: [covering-material, ventilation-method]
-  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, minimum-temperature, maximum-temperature, cooling-method, artificial-lighting, operating-months, trellis-support, notes]
+  optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, heated, heating-method, heating-schedule, minimum-temperature, maximum-temperature, cooling-method, artificial-lighting, operating-months, protection-reliability, spring-extension-days, fall-extension-days, year-round-capability, trellis-support, notes]
   compatibilityTags: [soil, covered, greenhouse]
 - id: passive-solar-greenhouse
   name: Passive solar greenhouse
@@ -129,6 +129,26 @@
   requiredFields: [covering-material, ventilation-method]
   optionalFields: [sun-exposure, irrigation-method, minimum-temperature, maximum-temperature, drainage, notes]
   compatibilityTags: [soil, covered, greenhouse, earth-sheltered]
+- id: cold-frame
+  name: Cold frame
+  categoryId: season-extension
+  measurementModel: rectangle
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [covering-material]
+  optionalFields: [sun-exposure, irrigation-method, minimum-temperature, operating-months, protection-reliability, spring-extension-days, fall-extension-days, notes]
+  compatibilityTags: [soil, outdoor, covered, season-extension, cold-frame]
+- id: row-cover-protected-bed
+  name: Row cover or protected outdoor bed
+  categoryId: season-extension
+  measurementModel: rectangle
+  supportedShapes: [rectangle, rows]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [covering-material]
+  optionalFields: [sun-exposure, irrigation-method, animal-protection, protection-reliability, spring-extension-days, fall-extension-days, notes]
+  compatibilityTags: [soil, outdoor, covered, season-extension, row-cover]
 - id: orchard
   name: Orchard
   categoryId: perennial-areas

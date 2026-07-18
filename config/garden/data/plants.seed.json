@@ -1,0 +1,206 @@
+{
+  "version": "0.1.0",
+  "records": [
+    {
+      "id": "plant_tomato",
+      "taxon": {
+        "scientific_name": "Solanum lycopersicum",
+        "family": "Solanaceae"
+      },
+      "common_names": [
+        {
+          "name": "tomato",
+          "language": "en"
+        }
+      ],
+      "uses": [
+        "vegetable",
+        "fruit"
+      ],
+      "life_cycle": "annual_cultivated",
+      "propagation_methods": [
+        "indoor_seed_start_transplant",
+        "direct_sow"
+      ],
+      "garden_ready": true,
+      "timing": {
+        "germination_days": {
+          "min": 5,
+          "max": 14
+        },
+        "seedling_growth_days": {
+          "min": 35,
+          "max": 49
+        },
+        "hardening_days": {
+          "min": 7,
+          "max": 10
+        },
+        "maturity_basis": "transplant",
+        "days_to_maturity": null
+      },
+      "tolerances": {
+        "frost": "sensitive",
+        "season": "warm"
+      },
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "data_status": "representative_seed_requires_variety_and_regional_review"
+    },
+    {
+      "id": "plant_carrot",
+      "taxon": {
+        "scientific_name": "Daucus carota subsp. sativus",
+        "family": "Apiaceae"
+      },
+      "common_names": [
+        {
+          "name": "carrot",
+          "language": "en"
+        }
+      ],
+      "uses": [
+        "vegetable"
+      ],
+      "life_cycle": "biennial_grown_annual",
+      "propagation_methods": [
+        "direct_sow_only",
+        "succession_sowing"
+      ],
+      "garden_ready": true,
+      "timing": {
+        "germination_days": {
+          "min": 7,
+          "max": 21
+        },
+        "maturity_basis": "direct_sow",
+        "days_to_maturity": null
+      },
+      "tolerances": {
+        "frost": "moderately_tolerant",
+        "season": "cool"
+      },
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "data_status": "representative_seed_requires_variety_and_regional_review"
+    },
+    {
+      "id": "plant_basil",
+      "taxon": {
+        "scientific_name": "Ocimum basilicum",
+        "family": "Lamiaceae"
+      },
+      "common_names": [
+        {
+          "name": "basil",
+          "language": "en"
+        }
+      ],
+      "uses": [
+        "herb",
+        "spice"
+      ],
+      "life_cycle": "annual_cultivated",
+      "propagation_methods": [
+        "indoor_seed_start_transplant",
+        "direct_sow"
+      ],
+      "garden_ready": true,
+      "timing": {
+        "germination_days": {
+          "min": 5,
+          "max": 14
+        },
+        "seedling_growth_days": {
+          "min": 28,
+          "max": 42
+        },
+        "hardening_days": {
+          "min": 7,
+          "max": 10
+        }
+      },
+      "tolerances": {
+        "frost": "sensitive",
+        "season": "warm"
+      },
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "data_status": "representative_seed_requires_regional_review"
+    },
+    {
+      "id": "plant_marigold",
+      "taxon": {
+        "scientific_name": "Tagetes spp.",
+        "family": "Asteraceae"
+      },
+      "common_names": [
+        {
+          "name": "marigold",
+          "language": "en"
+        }
+      ],
+      "uses": [
+        "flower",
+        "ornamental",
+        "beneficial_insect_habitat"
+      ],
+      "life_cycle": "annual_cultivated",
+      "propagation_methods": [
+        "indoor_seed_start_transplant",
+        "direct_sow"
+      ],
+      "garden_ready": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "data_status": "genus_level_placeholder_do_not_use_for_specific_companion_claims"
+    },
+    {
+      "id": "plant_apple",
+      "taxon": {
+        "scientific_name": "Malus domestica",
+        "family": "Rosaceae"
+      },
+      "common_names": [
+        {
+          "name": "apple",
+          "language": "en"
+        }
+      ],
+      "uses": [
+        "fruit",
+        "orchard"
+      ],
+      "life_cycle": "perennial_tree",
+      "propagation_methods": [
+        "purchased_transplant",
+        "grafting",
+        "perennial_establishment"
+      ],
+      "garden_ready": false,
+      "sources": [
+        {
+          "source_id": "homestead_internal_garden_spec",
+          "evidence_grade": "requirements"
+        }
+      ],
+      "data_status": "requires_cultivar_rootstock_chill_pollination_data"
+    }
+  ]
+}

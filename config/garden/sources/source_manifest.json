@@ -1,0 +1,200 @@
+{
+  "manifest_version": "1.0.0",
+  "prepared_on": "2026-07-18",
+  "sources": [
+    {
+      "source_id": "wfo_taxonomic_backbone",
+      "name": "World Flora Online Taxonomic Backbone",
+      "provider": "World Flora Online Consortium",
+      "source_type": "botanical_authority",
+      "purpose": [
+        "accepted_names",
+        "synonyms",
+        "classification"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://www.worldfloraonline.org/downloadData",
+      "version_policy": "pin exact static release DOI and release month",
+      "license": "CC0-1.0 for downloadable taxonomic backbone",
+      "attribution": "WFO ([Year]): World Flora Online. Version [Year].[Month]. Published on the Internet; http://www.worldfloraonline.org. Accessed on: [Date].",
+      "redistribution_status": "approved_with_attribution",
+      "notes": "Do not assume all WFO website images/content share the backbone CC0 license; media licensing is separate."
+    },
+    {
+      "source_id": "usda_plants_checklist",
+      "name": "USDA PLANTS Complete Checklist",
+      "provider": "USDA Natural Resources Conservation Service",
+      "source_type": "government_botanical_database",
+      "purpose": [
+        "us_territory_names",
+        "symbols",
+        "scientific_names",
+        "common_names",
+        "families"
+      ],
+      "canonical_candidate": false,
+      "access_url": "https://plants.sc.egov.usda.gov/downloads",
+      "version_policy": "record retrieval date and checksum",
+      "license": "US federal government data; verify any third-party media separately",
+      "attribution": "USDA, NRCS. The PLANTS Database.",
+      "redistribution_status": "review_notice",
+      "notes": "Useful regional crosswalk, not sufficient alone for agronomic scheduling."
+    },
+    {
+      "source_id": "fao_ecocrop",
+      "name": "FAO ECOCROP",
+      "provider": "Food and Agriculture Organization of the United Nations",
+      "source_type": "crop_environment_database",
+      "purpose": [
+        "environmental_ranges",
+        "life_form",
+        "growth_habit",
+        "uses"
+      ],
+      "canonical_candidate": false,
+      "access_url": "https://www.fao.org/geospatial/data-and-tools/data-portals/ecocrop/en",
+      "version_policy": "mark as legacy/bootstrap; record dataset release",
+      "license": "requires dataset-specific terms verification before redistribution",
+      "attribution": "Food and Agriculture Organization of the United Nations (FAO), ECOCROP.",
+      "redistribution_status": "requires_legal_review",
+      "notes": "FAO states ECOCROP was discontinued around 2015; use as bootstrap evidence, not current regional recommendation authority."
+    },
+    {
+      "source_id": "sare_cover_crops",
+      "name": "Managing Cover Crops Profitably, 3rd Edition",
+      "provider": "Sustainable Agriculture Research and Education (SARE)",
+      "source_type": "agricultural_reference",
+      "purpose": [
+        "cover_crop_profiles",
+        "management",
+        "rotation",
+        "soil_health",
+        "pest_interactions"
+      ],
+      "canonical_candidate": false,
+      "access_url": "https://www.sare.org/resources/managing-cover-crops-profitably-3rd-edition/",
+      "version_policy": "cite edition and chapter; regional review required",
+      "license": "copyrighted publication; summarize/structure facts with attribution; do not redistribute book text",
+      "attribution": "SARE Outreach, Managing Cover Crops Profitably, 3rd Edition.",
+      "redistribution_status": "facts_with_attribution_no_text_republication",
+      "notes": "Seed records in this package use only broad categorical examples and are flagged for regional review."
+    },
+    {
+      "source_id": "epa_ppls",
+      "name": "EPA Pesticide Product Label System API",
+      "provider": "United States Environmental Protection Agency",
+      "source_type": "government_regulatory_label",
+      "purpose": [
+        "product_labels",
+        "label_versions",
+        "registration_numbers"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://www.epa.gov/pesticide-labels/pesticide-product-label-system-ppls-application-program-interface-api",
+      "version_policy": "preserve exact registration number, stamped label date, retrieval date, checksum",
+      "license": "US government regulatory data; label documents may contain registrant content; preserve source and notices",
+      "attribution": "U.S. Environmental Protection Agency, Pesticide Product Label System.",
+      "redistribution_status": "link_and_metadata_preferred",
+      "notes": "Exact product label controls legal use; active ingredient alone is insufficient."
+    },
+    {
+      "source_id": "epa_ppis",
+      "name": "EPA Pesticide Product Information System",
+      "provider": "United States Environmental Protection Agency",
+      "source_type": "government_regulatory_product_data",
+      "purpose": [
+        "registered_products",
+        "ingredients",
+        "registration_status",
+        "site_pest_uses"
+      ],
+      "canonical_candidate": false,
+      "access_url": "https://www.epa.gov/ingredients-used-pesticide-products/pesticide-product-information-system-ppis",
+      "version_policy": "pin download set and retrieval date",
+      "license": "US government data; preserve notices",
+      "attribution": "U.S. Environmental Protection Agency, Pesticide Product Information System.",
+      "redistribution_status": "review_notice",
+      "notes": "Use with PPLS; current exact label remains controlling."
+    },
+    {
+      "source_id": "usda_nop_national_list",
+      "name": "USDA National List of Allowed and Prohibited Substances",
+      "provider": "USDA Agricultural Marketing Service, National Organic Program",
+      "source_type": "organic_regulation",
+      "purpose": [
+        "organic_substance_rules",
+        "annotations",
+        "certifier_review_requirements"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://www.ams.usda.gov/rules-regulations/organic/national-list",
+      "version_policy": "version by effective regulation/rule pack and retrieval date",
+      "license": "US government regulatory text",
+      "attribution": "USDA Agricultural Marketing Service, National Organic Program.",
+      "redistribution_status": "approved_with_source",
+      "notes": "All substances used by certified operations require certifying-agent approval; exact use restrictions and annotations matter."
+    },
+    {
+      "source_id": "irac_moa",
+      "name": "IRAC Mode of Action Classification",
+      "provider": "Insecticide Resistance Action Committee",
+      "source_type": "resistance_classification",
+      "purpose": [
+        "insecticide_moa_groups"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://irac-online.org/mode-of-action/classification-online/",
+      "version_policy": "pin published classification version",
+      "license": "verify current reuse terms; attribution required",
+      "attribution": "Insecticide Resistance Action Committee (IRAC).",
+      "redistribution_status": "requires_terms_review"
+    },
+    {
+      "source_id": "frac_moa",
+      "name": "FRAC Code List",
+      "provider": "Fungicide Resistance Action Committee",
+      "source_type": "resistance_classification",
+      "purpose": [
+        "fungicide_moa_groups"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://www.frac.info/",
+      "version_policy": "pin published code-list version",
+      "license": "verify current reuse terms; attribution required",
+      "attribution": "Fungicide Resistance Action Committee (FRAC).",
+      "redistribution_status": "requires_terms_review"
+    },
+    {
+      "source_id": "hrac_moa",
+      "name": "HRAC Mode of Action Classification",
+      "provider": "Herbicide Resistance Action Committee",
+      "source_type": "resistance_classification",
+      "purpose": [
+        "herbicide_moa_groups"
+      ],
+      "canonical_candidate": true,
+      "access_url": "https://hracglobal.com/",
+      "version_policy": "pin published classification version",
+      "license": "verify current reuse terms; attribution required",
+      "attribution": "Herbicide Resistance Action Committee (HRAC).",
+      "redistribution_status": "requires_terms_review"
+    },
+    {
+      "source_id": "homestead_internal_garden_spec",
+      "name": "Garden Seed-Starting and Planting-Date Scheduling",
+      "provider": "Homestead OS project specification",
+      "source_type": "internal_product_specification",
+      "purpose": [
+        "requirements",
+        "acceptance_criteria",
+        "tests"
+      ],
+      "canonical_candidate": true,
+      "access_url": null,
+      "version_policy": "preserve supplied file and checksum",
+      "license": "internal project material",
+      "attribution": "Homestead OS internal specification supplied by project owner.",
+      "redistribution_status": "internal_only"
+    }
+  ]
+}

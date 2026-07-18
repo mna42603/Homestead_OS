@@ -98,3 +98,27 @@
 - id: notes
   name: Notes
   type: text
+- id: protection-reliability
+  name: Protection reliability
+  type: select
+  options: [{id: low, name: Low}, {id: moderate, name: Moderate}, {id: high, name: High}]
+- id: spring-extension-days
+  name: Spring season extension
+  type: number
+  minimum: 0
+  maximum: 120
+  suffix: days
+- id: fall-extension-days
+  name: Fall season extension
+  type: number
+  minimum: 0
+  maximum: 120
+  suffix: days
+- id: heating-schedule
+  name: Heating schedule
+  type: text
+  visibleWhen: {fieldId: heated, equals: true}
+- id: year-round-capability
+  name: Configured for year-round growing
+  type: boolean
+  default: false

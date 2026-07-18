@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "records": [
+    {
+      "id": "companion_placeholder_marigold_tomato",
+      "source_plant_id": "plant_marigold",
+      "target_plant_id": "plant_tomato",
+      "direction": "source_to_target",
+      "effect": "insufficient_evidence",
+      "mechanisms": [
+        "nematode_management_species_cultivar_and_system_dependent"
+      ],
+      "conditions": [
+        "requires_specific_Tagetes_taxon",
+        "requires_defined_nematode_target",
+        "requires_cultivation_protocol"
+      ],
+      "evidence_grade": "E",
+      "sources": [],
+      "status": "placeholder_requires_curated_research_sources",
+      "warning": "Do not display as a universal beneficial companion claim."
+    }
+  ]
+}
