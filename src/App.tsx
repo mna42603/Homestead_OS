@@ -34,6 +34,7 @@ import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
 import { fontThemeFor } from "./brandTheme";
+import { updateFavicon } from "./favicon";
 import { StartupExperience } from "./StartupExperience";
 
 export type { Task as Chore } from "./taskDomain";
@@ -103,6 +104,9 @@ export function App() {
     window.addEventListener("hearthland-theme-preview", previewTheme);
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
   }, []);
+  useEffect(() => {
+    updateFavicon(homestead);
+  }, [homestead.logoDataUrl, homestead.brandPrimary, homestead.brandBackground]);
   useEffect(() => {
     const updateRoute = () =>
       setRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"));
