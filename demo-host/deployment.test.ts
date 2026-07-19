@@ -14,6 +14,8 @@ describe("NAS demo deployment contract",()=>{
     expect(compose.services.tunnel.command).not.toContain("--token ");
     expect(compose.services.tunnel.secrets).toEqual(["cloudflare_tunnel_token"]);
     expect(JSON.stringify(compose)).not.toMatch(/5173|4173|core-api|sqlite|smb|ssh/i);
+    expect(compose.services.gateway.environment.DEMO_FEEDBACK_PATH).toBe("/data/feedback");
+    expect(compose.services.gateway.volumes).toContain("./data:/data");
   });
   it("contains no committed tunnel secret and uses the dedicated origin",async()=>{
     const example=await readFile("deploy/demo/.env.example","utf8");
@@ -38,5 +40,11 @@ describe("NAS demo deployment contract",()=>{
     expect(disclosure.dataSent).toContain("tester email address used for Access authentication");
     expect(disclosure.dataNotSent.join(" ")).toContain("browser-local Homestead");
     expect(disclosure.costAndLimits.pricingMustBeRecheckedBeforeDeployment).toBe(true);
+    expect(disclosure.disclosureVersion).toBe("2026.07.19.2");
+    expect(disclosure.dataSent.join(" ")).toContain("explicitly previewed and confirmed feedback");
+    expect(disclosure.storageAndRetention.feedbackInbox).toContain("owner-exportable");
+    expect(disclosure.dataNotSent.join(" ")).toContain("unrelated");
+    const phase3=await readFile("docs/DEMO_PHASE_3.md","utf8");
+    expect(phase3).toContain("#112 GitHub issue publishing and automation are intentionally not implemented");
   });
 });

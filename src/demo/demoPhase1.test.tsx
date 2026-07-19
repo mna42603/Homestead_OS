@@ -119,6 +119,23 @@ describe("demo capability and isolation contracts", () => {
   it("blocks every browser transport in demo and leaves production untouched", async () => {
     const productionFetch = vi.fn();
     const productionTarget = { fetch: productionFetch };
+    const hostedFetch = vi.fn().mockResolvedValue(new Response("{}", { status: 201 }));
+    const hostedTarget = {
+      fetch: hostedFetch,
+      location: { origin: "https://demo.invalid" },
+      XMLHttpRequest: class {},
+      WebSocket: class {},
+      EventSource: class {},
+    };
+    const restoreHosted = installDemoNetworkIsolation(
+      hostedTarget as unknown as Parameters<typeof installDemoNetworkIsolation>[0],
+      true,
+      ["/__demo/access/session", "/__demo/feedback"],
+    );
+    await (hostedTarget.fetch as typeof fetch)("/__demo/feedback", { method: "POST" });
+    expect(hostedFetch).toHaveBeenCalledTimes(1);
+    await expect((hostedTarget.fetch as typeof fetch)("https://production.invalid")).rejects.toBeInstanceOf(DemoNetworkBlockedError);
+    restoreHosted();
     const restoreProduction = installDemoNetworkIsolation(productionTarget, false);
     expect(productionTarget.fetch).toBe(productionFetch);
     restoreProduction();

@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "disclosureVersion": "2026.07.19.1",
+  "disclosureVersion": "2026.07.19.2",
   "providerId": "cloudflare-tunnel-access",
   "provider": "Cloudflare",
   "services": ["Cloudflare Tunnel", "Cloudflare Access", "email one-time PIN"],
-  "feature": "Private invited-tester access to the browser-local demo",
+  "feature": "Private invited-tester access and explicitly confirmed feedback intake for the browser-local demo",
   "approved": true,
-  "approvalContext": "Owner approval for GitHub issue #110",
+  "approvalContext": "Owner approval for GitHub issues #110 and #111",
   "connection": {
     "type": "Outbound-established HTTPS tunnel from the NAS",
     "inboundPortsRequired": false,
@@ -17,10 +17,11 @@
     "tester email address used for Access authentication",
     "ordinary IP and network metadata",
     "demo hostname and requested static/access path",
-    "Cloudflare Access session and policy metadata"
+    "Cloudflare Access session and policy metadata",
+    "explicitly previewed and confirmed feedback fields and selected screenshot, if any, transiting to the NAS demo inbox"
   ],
   "dataNotSent": [
-    "browser-local Homestead task, calendar, livestock, garden, property, or profile records",
+    "browser-local Homestead task, calendar, livestock, garden, property, or profile records unrelated to the explicitly selected feedback target",
     "production Homestead OS records or credentials",
     "NAS administration, file-share, SSH, or production API traffic"
   ],
@@ -33,6 +34,7 @@
   "storageAndRetention": {
     "browserLocalRecords": "remain in each tester browser profile",
     "gatewaySecurityLog": "local stable tester ID, action, result, safe path, timestamp; owner-deletable",
+    "feedbackInbox": "versioned allowlisted reports and optional selected images on the NAS demo volume; owner-exportable and owner-deletable with per-round retention purge",
     "cloudflareFreePlanLogs": "up to 24 hours according to the provider pricing page at approval time"
   },
   "costAndLimits": {
@@ -42,8 +44,8 @@
     "domainRegistrationSeparate": true,
     "pricingMustBeRecheckedBeforeDeployment": true
   },
-  "offlineBehavior": "Hosted demo loading and active editing require a current Access session; cached browser records remain exportable when policy permits.",
-  "failureBehavior": "Tunnel outage, policy denial, expiry, revocation, or session-check failure locks active editing without uploading or deleting browser records.",
+  "offlineBehavior": "Hosted demo loading and active editing require a current Access session; cached browser records remain exportable when policy permits, and unsent feedback remains downloadable.",
+  "failureBehavior": "Tunnel outage, policy denial, expiry, revocation, session-check failure, or feedback rejection does not upload or delete browser records; the composer preserves an enriched local-download fallback.",
   "revocation": "Remove tester email from Access, revoke Cloudflare session, and revoke the local tester-access record.",
   "termsReferences": [
     "https://developers.cloudflare.com/tunnel/",

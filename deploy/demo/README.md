@@ -45,6 +45,21 @@ docker compose run --rm gateway node access-admin.mjs delete --id T-XXXXXXXX
 docker compose run --rm gateway node access-admin.mjs purge-logs
 ```
 
+Feedback is a separate owner-controlled inbox. These commands never read tester
+browser-local operational records or production Homestead OS data:
+
+```sh
+docker compose run --rm gateway node feedback-admin.mjs list
+docker compose run --rm gateway node feedback-admin.mjs export --to /data/feedback-export
+docker compose run --rm gateway node feedback-admin.mjs delete --id FB-YYYYMMDD-XXXXXXXXXX
+docker compose run --rm gateway node feedback-admin.mjs purge-before --date 2026-10-01T00:00:00Z
+```
+
+Export and review during each test round. Keep exports permission-restricted, delete
+resolved reports when no longer needed, and purge before the agreed retention cutoff.
+Each report and its optional embedded screenshot are removed together. Do not copy
+the inbox into production data, shared tester storage, or a public location.
+
 Add an invited email to the exact-email Cloudflare Access policy before sending the
 single-use local invitation URL. On revoke, remove the email from Access, revoke the
 Access user session, and run the local revoke command.
@@ -73,3 +88,9 @@ From a network outside the farm:
 - `www.havencreekfamilyfarm.com` and NAS services are unchanged;
 - index is no-store, hashed assets are immutable, and robots directives are noindex;
 - tunnel reconnect, outage, rollback, mobile browser, and emergency disable pass.
+- tester can select a target by pointer/touch and by keyboard target list without
+  activating the underlying control;
+- the complete feedback preview requires explicit confirmation before upload;
+- accepted feedback returns an `FB-...` receipt visible in the owner `list` command;
+- tunnel outage, invalid input, and rate limit retain the enriched JSON download path;
+- owner export, single-record delete, and retention purge operate only on `/data/feedback`.

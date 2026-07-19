@@ -153,7 +153,7 @@ export function App() {
         >
           <X />
         </button>
-        <nav aria-label="Main navigation">
+        <nav aria-label="Main navigation" data-feedback-id="app.navigation" data-feedback-type="section" data-feedback-label="Main navigation">
           <p className="nav-label">Homestead</p>
           <a className={route === "overview" ? "active" : ""} href="#overview">
 <Home />Overview
@@ -231,7 +231,7 @@ export function App() {
           </>}
           <div className="avatar">{avatar}</div>
         </header>
-        <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"}>
+        <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
           ) : route === "tasks" ? (
