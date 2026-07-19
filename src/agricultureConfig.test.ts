@@ -3,8 +3,8 @@ import { agricultureRegistry, agricultureSource, buildAgricultureRegistry } from
 
 describe("Garden Phase 1 catalog authority", () => {
   it("exposes stable, versioned plant, variety, environment, propagation, cover-crop, and region catalogs", () => {
-    expect(agricultureRegistry.schemaVersion).toBe(2);
-    expect(agricultureRegistry.datasetVersion).toBe("2026.07.19");
+    expect(agricultureRegistry.schemaVersion).toBe(3);
+    expect(agricultureRegistry.datasetVersion).toBe("2026.07.19.1");
     expect(new Set(agricultureRegistry.plants.map((item) => item.id)).size).toBe(agricultureRegistry.plants.length);
     expect(new Set(agricultureRegistry.varieties.map((item) => item.id)).size).toBe(agricultureRegistry.varieties.length);
     expect(new Set(agricultureRegistry.types.map((item) => item.id)).size).toBe(agricultureRegistry.types.length);

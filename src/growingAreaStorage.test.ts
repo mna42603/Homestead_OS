@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { measurement, type DimensionMap } from "./agricultureMeasurements";
+import { agricultureRegistry } from "./agricultureConfig";
 import {
   GROWING_AREA_STORAGE_KEY,
   LEGACY_GROWING_AREA_STORAGE_KEY,
@@ -32,7 +33,7 @@ describe("growing-area repository and migration", () => {
     expect(second).toEqual(first);
     expect(localStorage.getItem(GROWING_AREA_STORAGE_KEY)).toBe(serialized);
     expect(localStorage.getItem(LEGACY_GROWING_AREA_STORAGE_KEY)).toBeNull();
-    expect(first.areas[0]).toMatchObject({ id: "legacy-area", configurationSchemaVersion: 2 });
+    expect(first.areas[0]).toMatchObject({ id: "legacy-area", configurationSchemaVersion: agricultureRegistry.schemaVersion });
     expect(first.areas[0].dimensions.depth).toMatchObject({ value: 12, unit: "in" });
     expect(first.areas[0].dimensions.depth.normalized).toBeCloseTo(1);
   });

@@ -1,0 +1,51 @@
+version: 2026.07.19.1
+dateSemantics: local-date-only
+environmentProfiles:
+  - id: open
+    name: Open air
+    springExtensionDays: [0, 0]
+    fallExtensionDays: [0, 0]
+    frostIndependent: false
+  - id: protected
+    name: Protected row or cloche
+    springExtensionDays: [3, 10]
+    fallExtensionDays: [3, 10]
+    frostIndependent: false
+  - id: cold-frame
+    name: Cold frame
+    springExtensionDays: [7, 21]
+    fallExtensionDays: [7, 21]
+    frostIndependent: false
+  - id: tunnel
+    name: High tunnel
+    springExtensionDays: [14, 28]
+    fallExtensionDays: [14, 28]
+    frostIndependent: false
+  - id: unheated-greenhouse
+    name: Unheated greenhouse
+    springExtensionDays: [21, 42]
+    fallExtensionDays: [21, 42]
+    frostIndependent: false
+  - id: heated-greenhouse
+    name: Heated greenhouse
+    springExtensionDays: [30, 60]
+    fallExtensionDays: [30, 60]
+    frostIndependent: true
+  - id: indoor
+    name: Indoor controlled environment
+    springExtensionDays: [0, 0]
+    fallExtensionDays: [0, 0]
+    frostIndependent: true
+frostToleranceProfiles:
+  - id: tender
+    springOffsetDays: [0, 14]
+    fallToleranceDays: [0, 0]
+  - id: light
+    springOffsetDays: [-14, 7]
+    fallToleranceDays: [0, 14]
+  - id: moderate
+    springOffsetDays: [-21, 0]
+    fallToleranceDays: [7, 21]
+  - id: hardy
+    springOffsetDays: [-28, -7]
+    fallToleranceDays: [14, 35]

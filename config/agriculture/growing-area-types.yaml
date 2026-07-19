@@ -89,6 +89,16 @@
   requiredFields: [covering-material, operating-months]
   optionalFields: [sun-exposure, direct-sun-hours, irrigation-method, animal-protection, notes]
   compatibilityTags: [soil, outdoor, covered, season-extension]
+- id: cold-frame
+  name: Cold frame
+  categoryId: season-extension
+  measurementModel: rectangle
+  supportedShapes: [rectangle]
+  requiredDimensions: [length, width]
+  quantitySupport: true
+  requiredFields: [covering-material]
+  optionalFields: [sun-exposure, direct-sun-hours, ventilation-method, irrigation-method, operating-months, notes]
+  compatibilityTags: [soil, outdoor, covered, season-extension, cold-frame]
 - id: high-tunnel
   name: High tunnel
   categoryId: season-extension

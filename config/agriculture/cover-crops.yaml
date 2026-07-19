@@ -5,6 +5,13 @@
   goals: [nitrogen-fixation, erosion-control, pollinator-support]
   propagationMethodIds: [direct-sow]
   applicabilityRegionIds: [north-america, south-america]
+  germinationDays: [7, 15]
+  emergenceDays: [9, 18]
+  establishmentDays: [28, 42]
+  sowingLeadBeforeFirstFrostDays: [30, 60]
+  germinationTemperature: {minimum: 45, maximum: 85, unit: F}
+  winterBehavior: winter-hardy
+  terminationMethods: [mechanical, chemical, planting-green]
 - id: cereal-rye
   name: Cereal rye
   scientificName: Secale cereale
@@ -12,6 +19,13 @@
   goals: [erosion-control, biomass, weed-suppression]
   propagationMethodIds: [direct-sow]
   applicabilityRegionIds: [north-america, south-america]
+  germinationDays: [5, 10]
+  emergenceDays: [7, 14]
+  establishmentDays: [28, 45]
+  sowingLeadBeforeFirstFrostDays: [30, 60]
+  germinationTemperature: {minimum: 34, maximum: 85, unit: F}
+  winterBehavior: winter-hardy
+  terminationMethods: [mechanical, chemical, planting-green]
 - id: buckwheat
   name: Buckwheat
   scientificName: Fagopyrum esculentum
@@ -19,6 +33,14 @@
   goals: [weed-suppression, pollinator-support, biomass]
   propagationMethodIds: [direct-sow]
   applicabilityRegionIds: [north-america, south-america]
+  germinationDays: [3, 7]
+  emergenceDays: [5, 10]
+  establishmentDays: [21, 35]
+  sowingLeadBeforeFirstFrostDays: [35, 70]
+  germinationTemperature: {minimum: 50, maximum: 95, unit: F}
+  winterBehavior: winter-kill
+  winterKillAfterFrostDays: [0, 21]
+  terminationMethods: [winter-kill, mechanical, chemical]
 - id: tillage-radish
   name: Tillage radish
   scientificName: Raphanus sativus var. longipinnatus
@@ -26,3 +48,11 @@
   goals: [compaction-reduction, nutrient-scavenging, soil-cover]
   propagationMethodIds: [direct-sow]
   applicabilityRegionIds: [north-america, south-america]
+  germinationDays: [3, 10]
+  emergenceDays: [5, 14]
+  establishmentDays: [21, 35]
+  sowingLeadBeforeFirstFrostDays: [35, 70]
+  germinationTemperature: {minimum: 40, maximum: 85, unit: F}
+  winterBehavior: winter-kill
+  winterKillAfterFrostDays: [0, 21]
+  terminationMethods: [winter-kill, mechanical, chemical]
