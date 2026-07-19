@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "disclosureVersion": "2026.07.19.1",
+  "providerId": "cloudflare-tunnel-access",
+  "provider": "Cloudflare",
+  "services": ["Cloudflare Tunnel", "Cloudflare Access", "email one-time PIN"],
+  "feature": "Private invited-tester access to the browser-local demo",
+  "approved": true,
+  "approvalContext": "Owner approval for GitHub issue #110",
+  "connection": {
+    "type": "Outbound-established HTTPS tunnel from the NAS",
+    "inboundPortsRequired": false,
+    "publicHomeIpRequired": false,
+    "dedicatedOrigin": "https://demo.havencreekfamilyfarm.com"
+  },
+  "dataSent": [
+    "tester email address used for Access authentication",
+    "ordinary IP and network metadata",
+    "demo hostname and requested static/access path",
+    "Cloudflare Access session and policy metadata"
+  ],
+  "dataNotSent": [
+    "browser-local Homestead task, calendar, livestock, garden, property, or profile records",
+    "production Homestead OS records or credentials",
+    "NAS administration, file-share, SSH, or production API traffic"
+  ],
+  "credentials": {
+    "ownerAccountRequired": true,
+    "testerGithubAccountRequired": false,
+    "tunnelTokenLocation": "NAS secret manager only",
+    "browserReceivesProviderCredential": false
+  },
+  "storageAndRetention": {
+    "browserLocalRecords": "remain in each tester browser profile",
+    "gatewaySecurityLog": "local stable tester ID, action, result, safe path, timestamp; owner-deletable",
+    "cloudflareFreePlanLogs": "up to 24 hours according to the provider pricing page at approval time"
+  },
+  "costAndLimits": {
+    "expectedPlan": "Cloudflare Zero Trust Free",
+    "expectedTesterLimit": 50,
+    "expectedMonthlyProviderCostUsd": 0,
+    "domainRegistrationSeparate": true,
+    "pricingMustBeRecheckedBeforeDeployment": true
+  },
+  "offlineBehavior": "Hosted demo loading and active editing require a current Access session; cached browser records remain exportable when policy permits.",
+  "failureBehavior": "Tunnel outage, policy denial, expiry, revocation, or session-check failure locks active editing without uploading or deleting browser records.",
+  "revocation": "Remove tester email from Access, revoke Cloudflare session, and revoke the local tester-access record.",
+  "termsReferences": [
+    "https://developers.cloudflare.com/tunnel/",
+    "https://developers.cloudflare.com/cloudflare-one/access-controls/",
+    "https://www.cloudflare.com/plans/zero-trust-services/"
+  ]
+}

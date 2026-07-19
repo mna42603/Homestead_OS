@@ -1,5 +1,8 @@
 node_modules/
 dist/
+dist-demo/
+dist-demo-hosted/
+demo-host/data/
 target/
 *.tsbuildinfo
 .env

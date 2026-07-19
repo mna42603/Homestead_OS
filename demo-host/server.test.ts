@@ -1,0 +1,54 @@
+// @ts-nocheck
+import { afterEach, describe, expect, it } from "vitest";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInvitation, emptyAccessState, redeemInvitation, revokeTester, writeAccessState } from "./access-store.mjs";
+
+let directory="";
+let server;
+afterEach(async()=>{ if(server) await new Promise((resolve)=>server.close(resolve)); server=null; if(directory) await rm(directory,{recursive:true,force:true}); directory=""; });
+describe("protected static demo gateway",()=>{
+  it("denies direct traffic and serves only active testers with safe headers",async()=>{
+    directory=await mkdtemp(join(tmpdir(),"homestead-demo-gateway-"));
+    const staticRoot=join(directory,"static"), dataRoot=join(directory,"data");
+    await mkdir(join(staticRoot,"assets"),{recursive:true}); await mkdir(dataRoot,{recursive:true});
+    await writeFile(join(staticRoot,"index.html"),"<html>demo</html>");
+    await writeFile(join(staticRoot,"assets","app.js"),"console.log('demo')");
+    const state=emptyAccessState();
+    const invitation=createInvitation(state,{alias:"TESTER-01",email:"tester@example.com"});
+    redeemInvitation(state,invitation.token,"tester@example.com");
+    const statePath=join(dataRoot,"access-state.json");
+    await writeAccessState(statePath,state);
+    process.env.DEMO_STATIC_ROOT=staticRoot;
+    process.env.DEMO_ACCESS_STATE_PATH=statePath;
+    process.env.DEMO_ACCESS_LOG_PATH=join(dataRoot,"access.log");
+    process.env.DEMO_MAX_DEVICES="2";
+    process.env.DEMO_SESSION_MINUTES="60";
+    const {createDemoGateway}=await import("./server.mjs");
+    server=createDemoGateway();
+    await new Promise((resolve)=>server.listen(0,"127.0.0.1",resolve));
+    const base=`http://127.0.0.1:${server.address().port}`;
+    expect((await fetch(base+"/")).status).toBe(401);
+    const headers={"cf-access-authenticated-user-email":"tester@example.com","cf-access-jwt-assertion":"synthetic-signed-assertion-for-test"};
+    const page=await fetch(base+"/",{headers});
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-security-policy")).toContain("connect-src 'self'");
+    expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    expect(page.headers.get("cache-control")).toContain("no-store");
+    expect(page.headers.get("x-robots-tag")).toContain("noindex");
+    const cookie=page.headers.get("set-cookie").split(";")[0];
+    expect(cookie).toContain("__Host-homestead_demo_device");
+    const asset=await fetch(base+"/assets/app.js",{headers:{...headers,cookie}});
+    expect(asset.headers.get("cache-control")).toContain("immutable");
+    const sessionResponse=await fetch(base+"/__demo/access/session",{headers:{...headers,cookie}});
+    const session=await sessionResponse.json();
+    expect(session).toMatchObject({state:"authenticated",alias:"TESTER-01"});
+    expect(JSON.stringify(session)).not.toContain("tester@example.com");
+    revokeTester(state,invitation.tester.id);
+    await writeAccessState(statePath,state);
+    const revoked=await fetch(base+"/__demo/access/session",{headers:{...headers,cookie}});
+    expect(revoked.status).toBe(403);
+    expect((await revoked.json()).state).toBe("revoked");
+  });
+});

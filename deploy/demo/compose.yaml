@@ -1,0 +1,39 @@
+services:
+  gateway:
+    build:
+      context: ../..
+      dockerfile: demo-host/Dockerfile
+    restart: unless-stopped
+    environment:
+      DEMO_PUBLIC_ORIGIN: ${DEMO_PUBLIC_ORIGIN:?set DEMO_PUBLIC_ORIGIN}
+      DEMO_ACCESS_STATE_PATH: /data/access-state.json
+      DEMO_ACCESS_LOG_PATH: /data/access.log
+      DEMO_MAX_DEVICES: ${DEMO_MAX_DEVICES:-2}
+      DEMO_SESSION_MINUTES: ${DEMO_SESSION_MINUTES:-60}
+      DEMO_BUILD_ID: ${DEMO_BUILD_ID:-local}
+    volumes:
+      - ./data:/data
+    networks: [demo_origin]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+
+  tunnel:
+    image: ${CLOUDFLARED_IMAGE:?pin CLOUDFLARED_IMAGE}
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token-file /run/secrets/cloudflare_tunnel_token
+    secrets:
+      - cloudflare_tunnel_token
+    depends_on: [gateway]
+    networks: [demo_origin, tunnel_egress]
+    read_only: true
+    security_opt: [no-new-privileges:true]
+
+networks:
+  demo_origin:
+    internal: true
+  tunnel_egress:
+
+secrets:
+  cloudflare_tunnel_token:
+    file: ${CLOUDFLARE_TUNNEL_TOKEN_FILE:?set CLOUDFLARE_TUNNEL_TOKEN_FILE}
