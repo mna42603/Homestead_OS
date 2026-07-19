@@ -1,0 +1,21 @@
+- id: direct-sow
+  name: Direct sow
+  description: Seed is placed in its final growing area.
+- id: indoor-seed-start
+  name: Indoor seed start
+  description: Seedlings begin indoors before hardening and transplant.
+- id: transplant
+  name: Transplant
+  description: A locally started seedling moves to its final area.
+- id: purchased-transplant
+  name: Purchased transplant
+  description: A purchased plant is established in its final area.
+- id: vegetative
+  name: Vegetative propagation
+  description: A cutting, division, tuber, runner, or graft establishes the plant.
+- id: perennial-establishment
+  name: Perennial establishment
+  description: A perennial specimen is established for multi-year growth.
+- id: succession
+  name: Succession sowing
+  description: Repeated sowings are planned as separate future occurrences.

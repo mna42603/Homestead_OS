@@ -56,6 +56,26 @@ function recordStrings(value: unknown): Record<string, string> {
   return result;
 }
 
+function migrateGardenRecords(records: Record<string, string>, stamp: string) {
+  const legacyKey = "hearthland.garden.growing-areas.v1";
+  const nextKey = "hearthland.garden.growing-areas.v2";
+  if (records[nextKey]) return records;
+  let legacy: unknown[] = [];
+  try { const parsed = JSON.parse(records[legacyKey] ?? "[]"); legacy = Array.isArray(parsed) ? parsed : []; } catch { legacy = []; }
+  const areas = legacy.filter(isRecord).map((area) => {
+    const dimensions = isRecord(area.dimensions) ? Object.fromEntries(Object.entries(area.dimensions).map(([id, raw]) => {
+      if (isRecord(raw)) return [id, raw];
+      const value = Number(raw) || 0, unit = id === "depth" ? "in" : id === "containerVolume" ? "gal" : ["siteCount", "levelCount"].includes(id) ? "count" : "ft";
+      return [id, { value, unit, normalized: id === "depth" ? value / 12 : value }];
+    })) : {};
+    const status = area.status === "archived" ? "archived" : typeof area.status === "string" ? area.status : "active";
+    return { ...area, description: typeof area.description === "string" ? area.description : "", configurationSchemaVersion: 2, status, shape: typeof area.shape === "string" ? area.shape : "rectangle", dimensions, capacity: area.capacity ?? null, parentAreaId: area.parentAreaId ?? null, mapLocationId: area.mapLocationId ?? null, tags: Array.isArray(area.tags) ? area.tags : [], archivedAt: status === "archived" ? area.archivedAt ?? stamp : null, source: isRecord(area.source) ? area.source : { kind: "migration", sourceId: null } };
+  });
+  const next: Record<string, string> = { ...records, [nextKey]: JSON.stringify({ schemaVersion: 2, catalogVersion: "2026.07.19", areas, catalogOverrides: [], migratedAt: stamp }) };
+  delete next[legacyKey];
+  return next;
+}
+
 export function migrateDemoDataset(value: unknown, now: Clock = () => new Date()): DemoDataset {
   if (!isRecord(value) || value.kind !== "homestead-demo-dataset") {
     throw new DemoDataIncompatibleError("This browser contains an unrecognized demo dataset.");
@@ -87,6 +107,12 @@ export function migrateDemoDataset(value: unknown, now: Clock = () => new Date()
           : { starterRecordIds: {} },
       };
       version = 1;
+      continue;
+    }
+    if (version === 1) {
+      const stamp = now().toISOString();
+      working = { ...working, schemaVersion: 2, updatedAt: stamp, records: migrateGardenRecords(recordStrings(working.records), stamp) };
+      version = 2;
       continue;
     }
     throw new DemoDataIncompatibleError(`No compatible migration exists for demo schema ${version}.`);

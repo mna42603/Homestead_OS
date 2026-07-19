@@ -1,6 +1,6 @@
 
-schemaVersion: 1
-datasetVersion: 2026.07.13
+schemaVersion: 2
+datasetVersion: 2026.07.19
 files:
   categories: growing-area-categories.yaml
   types: growing-area-types.yaml
@@ -13,6 +13,10 @@ files:
   irrigation: irrigation-methods.yaml
   protection: protection-methods.yaml
   crops: crops.yaml
+  varieties: plant-varieties.yaml
+  propagationMethods: propagation-methods.yaml
+  coverCrops: cover-crops.yaml
+  applicabilityRegions: applicability-regions.yaml
   suitabilityRules: suitability-rules.yaml
   climateRules: climate-rules.yaml
   units: units.yaml

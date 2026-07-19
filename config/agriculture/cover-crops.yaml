@@ -1,0 +1,28 @@
+- id: crimson-clover
+  name: Crimson clover
+  scientificName: Trifolium incarnatum
+  functionalGroups: [legume]
+  goals: [nitrogen-fixation, erosion-control, pollinator-support]
+  propagationMethodIds: [direct-sow]
+  applicabilityRegionIds: [north-america, south-america]
+- id: cereal-rye
+  name: Cereal rye
+  scientificName: Secale cereale
+  functionalGroups: [grass]
+  goals: [erosion-control, biomass, weed-suppression]
+  propagationMethodIds: [direct-sow]
+  applicabilityRegionIds: [north-america, south-america]
+- id: buckwheat
+  name: Buckwheat
+  scientificName: Fagopyrum esculentum
+  functionalGroups: [broadleaf]
+  goals: [weed-suppression, pollinator-support, biomass]
+  propagationMethodIds: [direct-sow]
+  applicabilityRegionIds: [north-america, south-america]
+- id: tillage-radish
+  name: Tillage radish
+  scientificName: Raphanus sativus var. longipinnatus
+  functionalGroups: [brassica]
+  goals: [compaction-reduction, nutrient-scavenging, soil-cover]
+  propagationMethodIds: [direct-sow]
+  applicabilityRegionIds: [north-america, south-america]

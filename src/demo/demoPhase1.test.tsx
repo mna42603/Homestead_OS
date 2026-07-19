@@ -65,7 +65,7 @@ describe("browser-local demo storage", () => {
 
   it("migrates old datasets and refuses future schemas without deleting them", () => {
     const migrated = migrateDemoDataset({ kind: "homestead-demo-dataset", schemaVersion: 0, records: {}, meta: {} });
-    expect(migrated.schemaVersion).toBe(1);
+    expect(migrated.schemaVersion).toBe(2);
     const raw = JSON.stringify({ kind: "homestead-demo-dataset", schemaVersion: 999, records: {}, meta: {} });
     window.localStorage.setItem(DEMO_NATIVE_STORAGE_KEY, raw);
     active = installDemoStorage(window);
@@ -73,6 +73,28 @@ describe("browser-local demo storage", () => {
     active.destroy();
     active = null;
     expect(window.localStorage.getItem(DEMO_NATIVE_STORAGE_KEY)).toBe(raw);
+  });
+
+  it("migrates Garden lifecycle records once and reset/export use the Phase 1 schema", () => {
+    const stamp = "2026-07-18T12:00:00.000Z";
+    const migrated = migrateDemoDataset({
+      kind: "homestead-demo-dataset",
+      schemaVersion: 1,
+      seedVersion: "legacy",
+      initializedAt: stamp,
+      updatedAt: stamp,
+      records: { "hearthland.garden.growing-areas.v1": JSON.stringify([{ id: "legacy-area", name: "Legacy", typeId: "wood-raised-bed", dimensions: { length: 8, width: 4, depth: 12 } }]) },
+      meta: { starterRecordIds: { "growing-area": ["legacy-area"] } },
+    }, () => new Date(stamp));
+    expect(migrated.records["hearthland.garden.growing-areas.v1"]).toBeUndefined();
+    const garden = JSON.parse(migrated.records["hearthland.garden.growing-areas.v2"]);
+    expect(garden).toMatchObject({ schemaVersion: 2, areas: [{ id: "legacy-area", dimensions: { depth: { unit: "in", normalized: 1 } } }] });
+    expect(migrateDemoDataset(migrated, () => new Date(stamp))).toEqual(migrated);
+    active = installDemoStorage(window, () => new Date(stamp));
+    expect(localStorage.getItem("hearthland.garden.growing-areas.v2")).toContain("demo-seed-growing-area");
+    expect(active.createExport().records).toHaveProperty("hearthland.garden.growing-areas.v2");
+    active.reset();
+    expect(active.datasetSnapshot()?.schemaVersion).toBe(2);
   });
 
   it("exports allowlisted demo records without secrets or production storage", () => {
