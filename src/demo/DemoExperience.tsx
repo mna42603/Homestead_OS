@@ -16,6 +16,7 @@ const disclosure = [
   "Private-preview access is personal. Do not forward invitations, share credentials or the demo URL, or distribute screenshots or recordings without permission.",
   "Access may be revoked at any time. Revocation prevents future use but cannot erase files or screenshots already viewed or saved.",
   "Only feedback you preview and explicitly confirm is sent to the private NAS inbox. Browser-local operational records are not uploaded.",
+  "An authorized owner may review, redact, merge, reject, defer, and publish approved feedback to the public project issue tracker. Contact details and screenshots are private by default and are never published automatically.",
 ];
 
 export function DemoUnavailable({ title, children }: { title: string; children: ReactNode }) {

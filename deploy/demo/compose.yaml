@@ -12,9 +12,14 @@ services:
       DEMO_MAX_DEVICES: ${DEMO_MAX_DEVICES:-2}
       DEMO_SESSION_MINUTES: ${DEMO_SESSION_MINUTES:-60}
       DEMO_BUILD_ID: ${DEMO_BUILD_ID:-local}
+      DEMO_OWNER_ALLOWLIST_PATH: /run/secrets/owner_identity_digests
+      DEMO_OWNER_AUDIT_PATH: /data/owner-audit.log
+      DEMO_GITHUB_TOKEN_PATH: /run/secrets/github_issue_token
+      DEMO_GITHUB_LABELS: ${DEMO_GITHUB_LABELS:-demo-feedback,needs-triage}
     volumes:
       - ./data:/data
-    networks: [demo_origin]
+    secrets: [owner_identity_digests, github_issue_token]
+    networks: [demo_origin, github_egress]
     read_only: true
     tmpfs: [/tmp]
     security_opt: [no-new-privileges:true]
@@ -33,8 +38,13 @@ services:
 networks:
   demo_origin:
     internal: true
+  github_egress:
   tunnel_egress:
 
 secrets:
   cloudflare_tunnel_token:
     file: ${CLOUDFLARE_TUNNEL_TOKEN_FILE:?set CLOUDFLARE_TUNNEL_TOKEN_FILE}
+  owner_identity_digests:
+    file: ${DEMO_OWNER_ALLOWLIST_FILE:?set DEMO_OWNER_ALLOWLIST_FILE}
+  github_issue_token:
+    file: ${DEMO_GITHUB_TOKEN_FILE:?set DEMO_GITHUB_TOKEN_FILE}

@@ -1,0 +1,11 @@
+.git
+.github
+node_modules
+dist
+dist-demo
+dist-demo-hosted
+demo-host/data
+deploy/demo/data
+deploy/demo/.env
+*.log
+*.tmp

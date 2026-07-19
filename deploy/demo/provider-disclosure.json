@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "disclosureVersion": "2026.07.19.2",
+  "disclosureVersion": "2026.07.19.3",
   "providerId": "cloudflare-tunnel-access",
   "provider": "Cloudflare",
   "services": ["Cloudflare Tunnel", "Cloudflare Access", "email one-time PIN"],
-  "feature": "Private invited-tester access and explicitly confirmed feedback intake for the browser-local demo",
+  "feature": "Private invited-tester access, explicitly confirmed feedback intake, and owner-approved GitHub issue publishing",
   "approved": true,
-  "approvalContext": "Owner approval for GitHub issues #110 and #111",
+  "approvalContext": "Owner approval for GitHub issues #110, #111, and #112",
   "connection": {
     "type": "Outbound-established HTTPS tunnel from the NAS",
     "inboundPortsRequired": false,
@@ -18,24 +18,28 @@
     "ordinary IP and network metadata",
     "demo hostname and requested static/access path",
     "Cloudflare Access session and policy metadata",
-    "explicitly previewed and confirmed feedback fields and selected screenshot, if any, transiting to the NAS demo inbox"
+    "explicitly previewed and confirmed feedback fields and selected screenshot, if any, transiting to the NAS demo inbox",
+    "only owner-reviewed and sanitized title, body, approved labels, and source feedback IDs sent to the fixed GitHub repository"
   ],
   "dataNotSent": [
     "browser-local Homestead task, calendar, livestock, garden, property, or profile records unrelated to the explicitly selected feedback target",
     "production Homestead OS records or credentials",
-    "NAS administration, file-share, SSH, or production API traffic"
+    "NAS administration, file-share, SSH, or production API traffic",
+    "tester contact details and screenshots are not sent to GitHub by default"
   ],
   "credentials": {
     "ownerAccountRequired": true,
     "testerGithubAccountRequired": false,
     "tunnelTokenLocation": "NAS secret manager only",
-    "browserReceivesProviderCredential": false
+    "browserReceivesProviderCredential": false,
+    "githubTokenLocation": "NAS secret file; fixed repository; Issues read/write and Metadata read only"
   },
   "storageAndRetention": {
     "browserLocalRecords": "remain in each tester browser profile",
     "gatewaySecurityLog": "local stable tester ID, action, result, safe path, timestamp; owner-deletable",
     "feedbackInbox": "versioned allowlisted reports and optional selected images on the NAS demo volume; owner-exportable and owner-deletable with per-round retention purge",
-    "cloudflareFreePlanLogs": "up to 24 hours according to the provider pricing page at approval time"
+    "cloudflareFreePlanLogs": "up to 24 hours according to the provider pricing page at approval time",
+    "ownerAudit": "stable owner actor ID and mutation result only; no owner email or token"
   },
   "costAndLimits": {
     "expectedPlan": "Cloudflare Zero Trust Free",
@@ -50,6 +54,7 @@
   "termsReferences": [
     "https://developers.cloudflare.com/tunnel/",
     "https://developers.cloudflare.com/cloudflare-one/access-controls/",
-    "https://www.cloudflare.com/plans/zero-trust-services/"
+    "https://www.cloudflare.com/plans/zero-trust-services/",
+    "https://docs.github.com/en/rest/issues/issues"
   ]
 }
