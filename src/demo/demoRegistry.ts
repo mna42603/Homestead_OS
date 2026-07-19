@@ -1,8 +1,8 @@
 import { appRuntime } from "./appMode";
 
 export const DEMO_BUILD_VERSION = "phase-4.0.0";
-export const DEMO_SCHEMA_VERSION = 1;
-export const DEMO_SEED_VERSION = "2026.07.18.1";
+export const DEMO_SCHEMA_VERSION = 2;
+export const DEMO_SEED_VERSION = "2026.07.19.2";
 export const DEMO_DISCLOSURE_VERSION = "2026.07.19.3";
 export const DEMO_REGISTRY_VERSION = 2;
 
@@ -121,9 +121,9 @@ export const demoRoutes: DemoRoute[] = [
     capabilityId: "capability.growing-areas",
     state: "local-only",
     pageTitle: "Garden",
-    actions: ["create-area", "edit-area", "view-recommendations"],
+    actions: ["create-area", "edit-area", "archive-area", "restore-area", "delete-unused-area", "reassign-future-records", "view-recommendations"],
     unavailableIntegrations: ["live-zone-lookup", "weather-provider"],
-    feedbackTargets: [...commonTargets("page.garden"), "garden.area-list", "garden.area-card", "garden.recommendations", "garden.form"],
+    feedbackTargets: [...commonTargets("page.garden"), "garden.area-list", "garden.area-card", "garden.area-detail", "garden.recommendations", "garden.catalog", "garden.form", "garden.form-error", "garden.change-preview", "garden.area-edit", "garden.area-remove", "garden.area-restore", "garden.area-delete", "garden.dependency-dialog", "garden.success-state"],
     exportRecordTypes: ["growing-area", "climate-profile"],
     conversionStatus: "not-yet-supported",
   },

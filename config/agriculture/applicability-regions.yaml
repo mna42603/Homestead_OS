@@ -1,0 +1,6 @@
+- id: north-america
+  name: North America
+  hemispheres: [north]
+- id: south-america
+  name: South America
+  hemispheres: [north, south]

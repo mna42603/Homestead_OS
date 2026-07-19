@@ -161,3 +161,35 @@
   preferredTemperatureF: [50, 75]
   absoluteTemperatureF: [-30, 90]
   hardinessZones: [3, 8]
+- id: basil
+  name: Basil
+  scientificName: Ocimum basilicum
+  lifecycle: annual
+  cropGroup: herb-spice
+  compatibleTags: [soil, container, greenhouse, high-tunnel, hydroponic, indoor]
+  minimumSoilDepthIn: 6
+  preferredSoilDepthIn: 10
+  minimumContainerGallons: 1
+  sunlightMinimumHours: 5
+  sunlightPreferredHours: 7
+  preferredPh: [6.0, 7.5]
+  frostTolerance: tender
+  preferredTemperatureF: [65, 85]
+  absoluteTemperatureF: [45, 95]
+  daysToMaturity: [50, 75]
+- id: marigold
+  name: Marigold
+  scientificName: Tagetes spp.
+  lifecycle: annual
+  cropGroup: flower
+  compatibleTags: [soil, container, greenhouse, high-tunnel]
+  minimumSoilDepthIn: 6
+  preferredSoilDepthIn: 10
+  minimumContainerGallons: 1
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.5]
+  frostTolerance: tender
+  preferredTemperatureF: [60, 80]
+  absoluteTemperatureF: [35, 95]
+  daysToMaturity: [50, 70]

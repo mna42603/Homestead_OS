@@ -205,21 +205,41 @@ export function createDemoSeed(now = new Date()): DemoDataset {
       id: "demo-seed-growing-area",
       homesteadId: "demo",
       name: "Example Kitchen Beds",
-      typeId: "raised-bed",
-      configurationSchemaVersion: 1,
+      description: "Synthetic raised beds for lifecycle and dependency feedback.",
+      typeId: "wood-raised-bed",
+      configurationSchemaVersion: 2,
       status: "active",
-      dimensions: { length: 24, width: 4, height: 1 },
+      shape: "rectangle",
+      dimensions: {
+        length: { value: 24, unit: "ft", normalized: 24 },
+        width: { value: 4, unit: "ft", normalized: 4 },
+        depth: { value: 12, unit: "in", normalized: 1 },
+      },
       quantity: 3,
+      capacity: null,
+      parentAreaId: null,
+      mapLocationId: null,
       attributes: {
         "growing-medium": "soil",
         "irrigation-method": "drip",
         "sun-exposure": "full-sun",
       },
       userOverrides: {},
+      tags: ["synthetic", "kitchen-garden"],
       createdAt,
       updatedAt: createdAt,
+      archivedAt: null,
+      source: { kind: "user", sourceId: null },
     },
   ];
+
+  const growingAreaDocument = {
+    schemaVersion: 2,
+    catalogVersion: "2026.07.19",
+    areas: growingAreas,
+    catalogOverrides: [],
+    migratedAt: createdAt,
+  };
 
   const assets = [
     {
@@ -291,7 +311,7 @@ export function createDemoSeed(now = new Date()): DemoDataset {
     "homestead.livestock.animals.full": JSON.stringify(animals),
     "homestead.livestock.history.v1": JSON.stringify([]),
     "hearthland.animals.v1": JSON.stringify(salesAnimals),
-    "hearthland.garden.growing-areas.v1": JSON.stringify(growingAreas),
+    "hearthland.garden.growing-areas.v2": JSON.stringify(growingAreaDocument),
     "hearthland.garden.climate.v1": JSON.stringify(climate),
     "hearthland.assets.v1": JSON.stringify(assets),
     "hearthland.receipts.v1": JSON.stringify([]),
@@ -330,7 +350,7 @@ export const DEMO_EXPORTABLE_RECORD_KEYS = Object.freeze([
   "homestead.livestock.animals.full",
   "homestead.livestock.history.v1",
   "hearthland.animals.v1",
-  "hearthland.garden.growing-areas.v1",
+  "hearthland.garden.growing-areas.v2",
   "hearthland.garden.climate.v1",
   "hearthland.assets.v1",
   "hearthland.receipts.v1",

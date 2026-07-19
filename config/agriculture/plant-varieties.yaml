@@ -1,0 +1,24 @@
+- id: tomato-generic-garden
+  plantId: tomato
+  name: Garden tomato (unspecified variety)
+  propagationMethodIds: [indoor-seed-start, transplant, purchased-transplant]
+  applicabilityRegionIds: [north-america, south-america]
+  schedulingOverrides: {}
+- id: lettuce-generic-leaf
+  plantId: lettuce
+  name: Leaf lettuce (unspecified variety)
+  propagationMethodIds: [direct-sow, indoor-seed-start, transplant, succession]
+  applicabilityRegionIds: [north-america, south-america]
+  schedulingOverrides: {}
+- id: blueberry-generic-highbush
+  plantId: blueberry
+  name: Highbush blueberry (unspecified variety)
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+  applicabilityRegionIds: [north-america, south-america]
+  schedulingOverrides: {}
+- id: asparagus-generic
+  plantId: asparagus
+  name: Garden asparagus (unspecified variety)
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+  applicabilityRegionIds: [north-america, south-america]
+  schedulingOverrides: {}
