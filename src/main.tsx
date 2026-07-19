@@ -11,7 +11,7 @@ const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
 if (appRuntime.isDemo) installDemoNetworkIsolation(
   window as unknown as Record<string, unknown>,
   true,
-  appRuntime.isHostedDemo ? ["/__demo/access/session"] : [],
+  appRuntime.isHostedDemo ? ["/__demo/access/session", "/__demo/feedback"] : [],
 );
 
 createRoot(document.getElementById("root")!).render(

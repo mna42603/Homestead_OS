@@ -5,6 +5,7 @@ import type { DemoStorageRuntime } from "./demoStorage";
 import "./demo.css";
 import { appRuntime } from "./appMode";
 import { fetchDemoAccessSession, type DemoAccessSession } from "./demoAccess";
+import { FeedbackExperience } from "./FeedbackExperience";
 
 const disclosure = [
   "This is an unstable preview, not the production Homestead OS.",
@@ -14,10 +15,11 @@ const disclosure = [
   "The local export is for troubleshooting and preservation only; it is not a supported full-install conversion package.",
   "Private-preview access is personal. Do not forward invitations, share credentials or the demo URL, or distribute screenshots or recordings without permission.",
   "Access may be revoked at any time. Revocation prevents future use but cannot erase files or screenshots already viewed or saved.",
+  "Only feedback you preview and explicitly confirm is sent to the private NAS inbox. Browser-local operational records are not uploaded.",
 ];
 
 export function DemoUnavailable({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="demo-unavailable" data-feedback-id="demo.unavailable-integration">
+  return <section className="demo-unavailable" data-feedback-id="demo.unavailable-integration" data-feedback-type="message" data-feedback-label={title}>
     <Info aria-hidden="true" /><div><strong>{title}</strong><p>{children}</p></div>
   </section>;
 }
@@ -89,6 +91,7 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
       </div>
     </aside>
     {children}
+    <FeedbackExperience storage={storage} />
     {(!acknowledged || detailsOpen) && <div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
       <section className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" data-feedback-id="demo.disclosure-dialog">
         <p className="eyebrow">DEMO / PREVIEW</p>
