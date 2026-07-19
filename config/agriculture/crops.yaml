@@ -15,6 +15,11 @@
   preferredTemperatureF: [65, 85]
   absoluteTemperatureF: [40, 95]
   daysToMaturity: [60, 100]
+  propagationMethodIds: [indoor-seed-start, transplant, purchased-transplant]
+  germinationDays: [5, 10]
+  seedlingDays: [42, 56]
+  hardeningDays: [7, 10]
+  germinationTemperature: {minimum: 60, maximum: 90, unit: F}
   trellisRecommended: true
 - id: pepper
   name: Pepper
@@ -32,6 +37,11 @@
   preferredTemperatureF: [70, 88]
   absoluteTemperatureF: [50, 95]
   daysToMaturity: [65, 110]
+  propagationMethodIds: [indoor-seed-start, transplant, purchased-transplant]
+  germinationDays: [7, 14]
+  seedlingDays: [56, 70]
+  hardeningDays: [7, 10]
+  germinationTemperature: {minimum: 65, maximum: 95, unit: F}
 - id: lettuce
   name: Lettuce
   scientificName: Lactuca sativa
@@ -48,6 +58,11 @@
   preferredTemperatureF: [45, 70]
   absoluteTemperatureF: [25, 82]
   daysToMaturity: [30, 65]
+  propagationMethodIds: [direct-sow, indoor-seed-start, transplant, succession]
+  germinationDays: [4, 10]
+  seedlingDays: [21, 35]
+  hardeningDays: [5, 7]
+  germinationTemperature: {minimum: 40, maximum: 80, unit: F}
 - id: carrot
   name: Carrot
   scientificName: Daucus carota subsp. sativus
@@ -64,6 +79,11 @@
   preferredTemperatureF: [50, 75]
   absoluteTemperatureF: [25, 85]
   daysToMaturity: [55, 80]
+  propagationMethodIds: [direct-sow, succession]
+  germinationDays: [7, 21]
+  seedlingDays: [0, 0]
+  hardeningDays: [0, 0]
+  germinationTemperature: {minimum: 40, maximum: 85, unit: F}
 - id: potato
   name: Potato
   scientificName: Solanum tuberosum
@@ -80,6 +100,11 @@
   preferredTemperatureF: [55, 75]
   absoluteTemperatureF: [30, 85]
   daysToMaturity: [70, 120]
+  propagationMethodIds: [vegetative]
+  germinationDays: [14, 28]
+  seedlingDays: [0, 0]
+  hardeningDays: [0, 0]
+  germinationTemperature: {minimum: 45, maximum: 75, unit: F}
 - id: green-bean
   name: Green bean
   scientificName: Phaseolus vulgaris
@@ -96,6 +121,11 @@
   preferredTemperatureF: [60, 85]
   absoluteTemperatureF: [40, 95]
   daysToMaturity: [45, 70]
+  propagationMethodIds: [direct-sow, succession]
+  germinationDays: [7, 14]
+  seedlingDays: [0, 0]
+  hardeningDays: [0, 0]
+  germinationTemperature: {minimum: 55, maximum: 90, unit: F}
   trellisRecommended: true
 - id: cucumber
   name: Cucumber
@@ -113,6 +143,11 @@
   preferredTemperatureF: [65, 85]
   absoluteTemperatureF: [45, 95]
   daysToMaturity: [50, 75]
+  propagationMethodIds: [direct-sow, indoor-seed-start, transplant]
+  germinationDays: [3, 10]
+  seedlingDays: [21, 28]
+  hardeningDays: [5, 7]
+  germinationTemperature: {minimum: 60, maximum: 95, unit: F}
   trellisRecommended: true
 - id: blueberry
   name: Blueberry
@@ -177,6 +212,11 @@
   preferredTemperatureF: [65, 85]
   absoluteTemperatureF: [45, 95]
   daysToMaturity: [50, 75]
+  propagationMethodIds: [direct-sow, indoor-seed-start, transplant, succession]
+  germinationDays: [5, 10]
+  seedlingDays: [28, 42]
+  hardeningDays: [5, 7]
+  germinationTemperature: {minimum: 65, maximum: 95, unit: F}
 - id: marigold
   name: Marigold
   scientificName: Tagetes spp.
@@ -193,3 +233,8 @@
   preferredTemperatureF: [60, 80]
   absoluteTemperatureF: [35, 95]
   daysToMaturity: [50, 70]
+  propagationMethodIds: [direct-sow, indoor-seed-start, transplant]
+  germinationDays: [4, 10]
+  seedlingDays: [28, 42]
+  hardeningDays: [5, 7]
+  germinationTemperature: {minimum: 60, maximum: 90, unit: F}

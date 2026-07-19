@@ -45,4 +45,18 @@ describe("Garden growing-area lifecycle UI", () => {
     expect(loadGrowingAreas({ includeArchived: true }).map((area) => area.id)).toContain("demo-seed-growing-area");
     await act(async () => root.unmount());
   });
+
+  it("shows explainable timing, missing-input warnings, and a keyboard-usable season selector", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    expect(host.querySelector('[data-feedback-id="garden.timing"]')).toBeTruthy();
+    expect(host.textContent).toContain("complete");
+    expect(host.textContent).toContain("Climate: unknown");
+    expect(host.textContent).toContain("warning");
+    const season = [...host.querySelectorAll("label")].find((label) => label.textContent?.includes("Planning season"))!.querySelector("select")!;
+    await act(async () => { season.value = "fall"; season.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(season.value).toBe("fall");
+    await act(async () => root.unmount());
+  });
 });

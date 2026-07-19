@@ -123,7 +123,7 @@ export const demoRoutes: DemoRoute[] = [
     pageTitle: "Garden",
     actions: ["create-area", "edit-area", "archive-area", "restore-area", "delete-unused-area", "reassign-future-records", "view-recommendations"],
     unavailableIntegrations: ["live-zone-lookup", "weather-provider"],
-    feedbackTargets: [...commonTargets("page.garden"), "garden.area-list", "garden.area-card", "garden.area-detail", "garden.recommendations", "garden.catalog", "garden.form", "garden.form-error", "garden.change-preview", "garden.area-edit", "garden.area-remove", "garden.area-restore", "garden.area-delete", "garden.dependency-dialog", "garden.success-state"],
+    feedbackTargets: [...commonTargets("page.garden"), "garden.area-list", "garden.area-card", "garden.area-detail", "garden.recommendations", "garden.timing", "garden.catalog", "garden.form", "garden.form-error", "garden.change-preview", "garden.area-edit", "garden.area-remove", "garden.area-restore", "garden.area-delete", "garden.dependency-dialog", "garden.success-state"],
     exportRecordTypes: ["growing-area", "climate-profile"],
     conversionStatus: "not-yet-supported",
   },

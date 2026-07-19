@@ -3,13 +3,19 @@
   name: Garden tomato (unspecified variety)
   propagationMethodIds: [indoor-seed-start, transplant, purchased-transplant]
   applicabilityRegionIds: [north-america, south-america]
-  schedulingOverrides: {}
+  schedulingOverrides:
+    germinationDays: [5, 10]
+    seedlingDays: [42, 56]
+    hardeningDays: [7, 10]
 - id: lettuce-generic-leaf
   plantId: lettuce
   name: Leaf lettuce (unspecified variety)
   propagationMethodIds: [direct-sow, indoor-seed-start, transplant, succession]
   applicabilityRegionIds: [north-america, south-america]
-  schedulingOverrides: {}
+  schedulingOverrides:
+    germinationDays: [4, 10]
+    seedlingDays: [21, 35]
+    hardeningDays: [5, 7]
 - id: blueberry-generic-highbush
   plantId: blueberry
   name: Highbush blueberry (unspecified variety)

@@ -1,6 +1,6 @@
 
-schemaVersion: 2
-datasetVersion: 2026.07.19
+schemaVersion: 3
+datasetVersion: 2026.07.19.1
 files:
   categories: growing-area-categories.yaml
   types: growing-area-types.yaml
@@ -19,4 +19,5 @@ files:
   applicabilityRegions: applicability-regions.yaml
   suitabilityRules: suitability-rules.yaml
   climateRules: climate-rules.yaml
+  timingRules: timing-rules.yaml
   units: units.yaml
