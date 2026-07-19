@@ -8,7 +8,11 @@ import { installDemoStorage } from "./demo/demoStorage";
 import "./styles.css";
 
 const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
-if (appRuntime.isDemo) installDemoNetworkIsolation(window as unknown as Record<string, unknown>);
+if (appRuntime.isDemo) installDemoNetworkIsolation(
+  window as unknown as Record<string, unknown>,
+  true,
+  appRuntime.isHostedDemo ? ["/__demo/access/session"] : [],
+);
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

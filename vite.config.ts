@@ -12,15 +12,17 @@ function buildId() {
 }
 
 export default defineConfig(({ mode }) => {
-  const isDemo = mode === "demo";
+  const isDemo = mode === "demo" || mode === "demo-hosted";
+  const isHostedDemo = mode === "demo-hosted";
   return {
     plugins: [
       react(),
       ...(isDemo ? [{
         name: "homestead-demo-csp",
         transformIndexHtml(html: string) {
-          const csp = "default-src 'self'; connect-src 'none'; img-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; frame-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'";
-          return html.replace("<head>", `<head><meta http-equiv="Content-Security-Policy" content="${csp}">`);
+          const connect = isHostedDemo ? "'self'" : "'none'";
+          const csp = `default-src 'self'; connect-src ${connect}; img-src 'self' data: blob:; media-src 'self' data: blob:; object-src 'none'; frame-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; base-uri 'self'; form-action 'self'`;
+          return html.replace("<head>", `<head><meta name="robots" content="noindex,nofollow,noarchive"><meta http-equiv="Content-Security-Policy" content="${csp}">`);
         },
       }] : []),
     ],

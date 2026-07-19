@@ -3,7 +3,7 @@ import { appRuntime } from "./appMode";
 export const DEMO_BUILD_VERSION = "phase-1.0.0";
 export const DEMO_SCHEMA_VERSION = 1;
 export const DEMO_SEED_VERSION = "2026.07.18.1";
-export const DEMO_DISCLOSURE_VERSION = "2026.07.18.1";
+export const DEMO_DISCLOSURE_VERSION = "2026.07.19.1";
 export const DEMO_REGISTRY_VERSION = 1;
 
 export type DemoCapabilityState =
@@ -236,9 +236,10 @@ export const demoCapabilityRegistry = Object.freeze({
     "payments",
     "equipment-control",
   ],
+  allowedHostedCapabilities: ["same-origin-access-session"],
   accessSession: {
-    state: "not-configured" as const,
-    testerAlias: "LOCAL",
+    state: appRuntime.isHostedDemo ? "gateway-supplied" as const : "not-configured" as const,
+    testerAlias: appRuntime.isHostedDemo ? null : "LOCAL",
     suppliedBy: "#110",
   },
 });

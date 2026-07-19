@@ -1,8 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Download, Info, RotateCcw } from "lucide-react";
 import { DEMO_BUILD_VERSION, DEMO_DISCLOSURE_VERSION } from "./demoRegistry";
 import type { DemoStorageRuntime } from "./demoStorage";
 import "./demo.css";
+import { appRuntime } from "./appMode";
+import { fetchDemoAccessSession, type DemoAccessSession } from "./demoAccess";
 
 const disclosure = [
   "This is an unstable preview, not the production Homestead OS.",
@@ -10,6 +12,8 @@ const disclosure = [
   "Clearing browser data, changing browsers, or resetting the demo can remove your changes.",
   "Features may be incomplete, simulated, unavailable, or change without notice.",
   "The local export is for troubleshooting and preservation only; it is not a supported full-install conversion package.",
+  "Private-preview access is personal. Do not forward invitations, share credentials or the demo URL, or distribute screenshots or recordings without permission.",
+  "Access may be revoked at any time. Revocation prevents future use but cannot erase files or screenshots already viewed or saved.",
 ];
 
 export function DemoUnavailable({ title, children }: { title: string; children: ReactNode }) {
@@ -23,7 +27,18 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirmed, setResetConfirmed] = useState(false);
+  const [access, setAccess] = useState<DemoAccessSession | null>(null);
   const storageState = storage.state;
+
+  useEffect(() => {
+    let active = true;
+    const check = () => void fetchDemoAccessSession().then((value) => { if (active) setAccess(value); });
+    check();
+    const timer = window.setInterval(check, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
+  }, []);
   const performReset = () => {
     storage.reset();
     setResetOpen(false);
@@ -48,12 +63,24 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
     </div>}
   </main>;
 
+  if (appRuntime.isHostedDemo && access?.state !== "authenticated") return <>
+    <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
+      <AlertTriangle aria-hidden="true" /><div className="demo-banner-copy"><strong>Demo / Not Production</strong><span>Private preview · {access?.state ?? "checking access"}</span></div>
+    </aside>
+    <main className="demo-blocking-state" data-page-id="page.demo-access" data-feedback-id="demo.access-locked">
+      <AlertTriangle aria-hidden="true" /><h1>{access ? "Private preview access is locked" : "Checking private preview access"}</h1>
+      <p>{access?.state === "revoked" ? "This tester access has been revoked or is no longer approved." : access?.state === "expired" ? "This testing session or round has expired." : access?.state === "disabled" ? "The owner has temporarily disabled this preview." : "A current invited-tester session is required to load and edit the hosted demo."}</p>
+      <p>Your browser-local records have not been uploaded or deleted.</p>
+      <button type="button" className="secondary-button" onClick={() => storage.downloadExport()}><Download /> Export local demo data</button>
+    </main>
+  </>;
+
   return <>
     <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
       <AlertTriangle aria-hidden="true" />
       <div className="demo-banner-copy">
         <strong>Demo / Preview — unstable browser-local data</strong>
-        <span>Not production. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · Local tester</span>
+        <span>Not production. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · {access?.alias ?? "Local tester"}</span>
       </div>
       <div className="demo-banner-actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>Details</button>

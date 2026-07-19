@@ -13,6 +13,7 @@ export class DemoNetworkBlockedError extends Error {
 
 type GlobalLike = Record<string, unknown> & {
   navigator?: Navigator;
+  location?: Location;
 };
 
 export function assertDemoNetworkAllowed(target: string, demo = appRuntime.isDemo) {
@@ -22,6 +23,7 @@ export function assertDemoNetworkAllowed(target: string, demo = appRuntime.isDem
 export function installDemoNetworkIsolation(
   target: GlobalLike = globalThis as unknown as GlobalLike,
   enabled = appRuntime.isDemo,
+  allowedSameOriginPaths: string[] = [],
 ) {
   if (!enabled) return () => undefined;
 
@@ -31,8 +33,13 @@ export function installDemoNetworkIsolation(
     Object.defineProperty(target, name, { configurable: true, writable: true, value });
   };
 
-  const blockedFetch = (input: RequestInfo | URL) => {
+  const originalFetch = target.fetch as typeof fetch | undefined;
+  const blockedFetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const destination = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    const base = target.location?.origin ?? "http://demo.invalid";
+    const url = new URL(destination, base);
+    const allowed = url.origin === base && allowedSameOriginPaths.includes(url.pathname);
+    if (allowed && originalFetch) return originalFetch.call(target, input, init);
     return Promise.reject(new DemoNetworkBlockedError(destination));
   };
   const BlockedTransport = class {
