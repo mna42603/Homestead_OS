@@ -7,10 +7,9 @@ import type { AnimalRecord } from "./AnimalProfile";
 import { loadHomesteadProfile } from "./homesteadProfile";
 import "./salesAd.css";
 
-const fallback: Animal = { id: 1, name: "Juniper", tag: "SH-014", species: "Sheep", breed: "Katahdin", sex: "Female", age: "3 years", location: "East pasture", weight: 142, status: "Healthy" };
 type SalesChannel = "craigslist" | "facebook" | "email";
 type PostOptions = { channel: SalesChannel; farmName: string; headline: string; description: string; price: string; facts: string[] };
-function loadAnimals(): Animal[] { try { const data = localStorage.getItem("hearthland.animals.v1"); return data ? JSON.parse(data) as Animal[] : [fallback]; } catch { return [fallback]; } }
+function loadAnimals(): Animal[] { try { const data = localStorage.getItem("hearthland.animals.v1"); return data ? JSON.parse(data) as Animal[] : []; } catch { return []; } }
 function loadImages(id: number): string[] { try { const data = localStorage.getItem(`hearthland.animal.${id}.records.v1`); const records = data ? JSON.parse(data) as AnimalRecord[] : []; return records.filter((record) => record.image).map((record) => record.image as string); } catch { return []; } }
 export function publicAnimalFacts(animal: Animal, options: { tag: boolean; weight: boolean; location: boolean }): string[] { const facts = [`${animal.age} ${animal.sex.toLowerCase()}`, animal.breed]; if (options.weight && animal.weight) facts.push(`${animal.weight} lb`); if (options.tag) facts.push(`Tag ${animal.tag}`); if (options.location) facts.push(animal.location); return facts; }
 export function salesPostText(animal: Animal, options: PostOptions): string {
@@ -26,12 +25,13 @@ export function SalesAdBuilder() {
   const [id, setId] = useState(animals[0]?.id ?? 1), [image, setImage] = useState(0), [price, setPrice] = useState("");
   const [headline, setHeadline] = useState("Quality, homestead-raised livestock"), [description, setDescription] = useState("Raised with daily hands-on care and ready for a new homestead.");
   const [tag, setTag] = useState(false), [weight, setWeight] = useState(true), [location, setLocation] = useState(false), [channel, setChannel] = useState<SalesChannel>("craigslist"), [shareMessage, setShareMessage] = useState("");
-  const animal = animals.find((item) => item.id === id) ?? fallback, images = useMemo(() => loadImages(id), [id]);
+  const animal = animals.find((item) => item.id === id), images = useMemo(() => loadImages(id), [id]);
+  if (!animal) return <div className="sales-builder empty-state" data-page-id="page.sales-ad" data-feedback-id="page.sales-ad.empty-state"><a href="#livestock">Back to livestock</a><h1>Add an animal before creating a sales ad</h1><p>Sales ads use an existing browser-local animal record. No example animal is added to production data.</p></div>;
   const farmName = brand.name.trim() || "Your Homestead", facts = publicAnimalFacts(animal, { tag, weight, location });
   const postText = salesPostText(animal, { channel, farmName, headline, description, price, facts });
   async function copyPost() { try { await navigator.clipboard.writeText(postText); setShareMessage(`${channel === "craigslist" ? "Craigslist" : "Facebook"} post copied. Paste it into a new listing and attach the selected photo.`); } catch { setShareMessage("Copy was blocked. Select the generated text and copy it manually."); } }
   const emailSubject = `${headline} — ${animal.name}`;
-  return <div className="sales-builder">
+  return <div className="sales-builder" data-feedback-id="page.sales-ad.root">
     <a className="sales-back" href="#livestock"><ArrowLeft />Back to livestock</a>
     <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
     <div className="sales-layout"><section className="ad-controls"><h2>Ad details</h2>
