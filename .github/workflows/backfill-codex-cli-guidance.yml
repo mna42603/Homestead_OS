@@ -1,0 +1,147 @@
+name: Backfill Codex CLI execution guidance
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/backfill-codex-cli-guidance.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: backfill-codex-cli-guidance
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    name: Add execution metadata to open stories
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Update open issue bodies
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const markerStart = '<!-- codex-cli-execution:v1:start -->';
+            const markerEnd = '<!-- codex-cli-execution:v1:end -->';
+
+            const sleep = (milliseconds) =>
+              new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+            const authorityTitle = /\bepic\b|roadmap|scope authority|feature request intake/i;
+            const deepTitle = /security|authorization|authentication|encryption|secret|backup|restore|recovery|disaster|offline[- ]first multi-device sync|conflict|licens|signing|notarization|signed update|data portability|calendar integration|data platform|sqlite|local api|global audit|architecture|threat model|device enrollment|revocation|hazard|emergency alert|compliance|incident|traceability|migration|migrations|acceptance gate|release gate|repair tooling/i;
+            const forcedDeepIssues = new Set([
+              12, 20, 29, 30, 31, 32, 34, 42, 57, 59, 60, 62, 63,
+              64, 65, 66, 67, 68, 69, 70, 71, 73, 74, 75, 76, 77,
+              80, 81, 82, 83, 84, 85, 86, 88, 91, 92, 93, 95, 100,
+              102, 105, 108, 114, 123, 124, 129, 130, 150, 151, 152,
+              153, 161
+            ]);
+
+            function taskTypeFor(title, isAuthority) {
+              if (isAuthority) return 'review';
+              if (/migration|restore|recovery|data portability|repair/i.test(title)) return 'migration';
+              if (/test|qa|validation|acceptance gate|release gate|audit/i.test(title)) return 'testing';
+              if (/documentation|faq|help|go-to-market|commercial strategy/i.test(title)) return 'documentation';
+              if (/architecture|inventory current|investigat|threat model|product decision/i.test(title)) return 'investigation';
+              return 'implementation';
+            }
+
+            function buildBlock(issue) {
+              const title = issue.title || '';
+              const isAuthority = authorityTitle.test(title);
+              const isDeep = !isAuthority && (forcedDeepIssues.has(issue.number) || deepTitle.test(title));
+              const profile = isDeep ? 'deep' : 'standard';
+              const reasoning = isDeep ? 'high' : 'medium';
+              const taskType = taskTypeFor(title, isAuthority);
+              const executionMode = isAuthority ? 'child_story_only' : 'complete_story';
+
+              const escalation = isAuthority
+                ? 'Do not implement directly from this authority issue; select one dependency-ready child story.'
+                : profile === 'deep'
+                  ? 'Stop for an unresolved owner/product decision, an unapproved scope expansion, or a safety/data guarantee that cannot be proven by tests.'
+                  : 'Escalate to deep before changing architecture, authorization, encryption/secrets, backup/restore, synchronization/conflict rules, licensing/signing/updates, concurrency/transactions, destructive migrations, or actuator safety unless this story explicitly owns that boundary.';
+
+              return `${markerStart}\n## Codex CLI execution guidance\n\n\`\`\`yaml\ncodex_execution:\n  profile: ${profile}\n  reasoning: ${reasoning}\n  task_type: ${taskType}\n  execution_mode: ${executionMode}\n  optimization_goal: first_pass_correctness\n  model_selection_policy: lowest_total_cost_likely_to_complete_once\n  allow_economy_profile: false\n  automatic_second_model_review: false\n  fresh_cli_session: true\n  context_scope:\n    - \"Issue #${issue.number} and only the dependencies explicitly named by it\"\n    - \"The narrowest repository paths needed to satisfy this story\"\n  required_checks:\n    - \"Run every acceptance check explicitly required by this story\"\n    - \"Use targeted tests and type checks while iterating\"\n    - \"Before completion, run the story-required build, test, migration, accessibility, security, or platform gates and report exact results\"\n  stop_and_escalate_on:\n    - \"${escalation}\"\n  prohibited_scope:\n    - \"Do not redesign shared services or broaden product scope merely to make implementation easier\"\n    - \"Do not duplicate the merged Task, Calendar, recurrence, reminder, participant, source-sync, identity, settings, context, location, audit, document, inventory, or persistence authorities\"\n    - \"Do not claim completion for checks that were not actually run\"\n\`\`\`\n\n- Run this as one bounded issue-scoped Codex CLI session where practical.\n- The selected model owns discovery, implementation, tests, and cleanup; do not add a routine second-model review.\n- Do not downgrade to an economy model because part of the work appears repetitive. Rework risk is part of model cost.\n- Preserve all functional requirements, dependencies, and acceptance criteria below this block.\n${markerEnd}`;
+            }
+
+            async function updateWithRetry(issueNumber, body) {
+              for (let attempt = 0; attempt < 5; attempt += 1) {
+                try {
+                  await github.rest.issues.update({
+                    owner,
+                    repo,
+                    issue_number: issueNumber,
+                    body,
+                  });
+                  return;
+                } catch (error) {
+                  const retryable = error.status === 403 || error.status === 429 || error.status >= 500;
+                  if (!retryable || attempt === 4) throw error;
+                  await sleep(1000 * (2 ** attempt));
+                }
+              }
+            }
+
+            const records = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+              sort: 'created',
+              direction: 'asc',
+            });
+
+            const issues = records.filter((record) => !record.pull_request);
+            const counts = { standard: 0, deep: 0, authority: 0, existing: 0, partial: 0 };
+
+            for (const issue of issues) {
+              const body = issue.body || '';
+              const hasStart = body.includes(markerStart);
+              const hasEnd = body.includes(markerEnd);
+
+              if (hasStart && hasEnd) {
+                counts.existing += 1;
+                continue;
+              }
+
+              if (hasStart !== hasEnd) {
+                counts.partial += 1;
+                core.warning(`Issue #${issue.number} has a partial Codex execution marker and was not modified.`);
+                continue;
+              }
+
+              const block = buildBlock(issue);
+              const nextBody = `${block}\n\n${body}`.trimEnd();
+              await updateWithRetry(issue.number, nextBody);
+
+              if (authorityTitle.test(issue.title || '')) {
+                counts.authority += 1;
+              } else if (forcedDeepIssues.has(issue.number) || deepTitle.test(issue.title || '')) {
+                counts.deep += 1;
+              } else {
+                counts.standard += 1;
+              }
+
+              core.info(`Updated #${issue.number}: ${issue.title}`);
+              await sleep(200);
+            }
+
+            await core.summary
+              .addHeading('Codex CLI execution guidance backfill')
+              .addTable([
+                [{ data: 'Classification', header: true }, { data: 'Count', header: true }],
+                ['Standard implementation', String(counts.standard)],
+                ['Deep implementation', String(counts.deep)],
+                ['Planning/authority', String(counts.authority)],
+                ['Already current', String(counts.existing)],
+                ['Partial marker—manual attention', String(counts.partial)],
+              ])
+              .addRaw(`Processed ${issues.length} open issues. Economy was not assigned automatically.`)
+              .write();
