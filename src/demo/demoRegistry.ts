@@ -1,9 +1,9 @@
 import { appRuntime } from "./appMode";
 
-export const DEMO_BUILD_VERSION = "phase-3.0.0";
+export const DEMO_BUILD_VERSION = "phase-4.0.0";
 export const DEMO_SCHEMA_VERSION = 1;
 export const DEMO_SEED_VERSION = "2026.07.18.1";
-export const DEMO_DISCLOSURE_VERSION = "2026.07.19.2";
+export const DEMO_DISCLOSURE_VERSION = "2026.07.19.3";
 export const DEMO_REGISTRY_VERSION = 2;
 
 export type DemoCapabilityState =
