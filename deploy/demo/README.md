@@ -55,6 +55,15 @@ docker compose run --rm gateway node feedback-admin.mjs delete --id FB-YYYYMMDD-
 docker compose run --rm gateway node feedback-admin.mjs purge-before --date 2026-10-01T00:00:00Z
 ```
 
+Before enabling owner review, create a separate Cloudflare Access policy for
+`/__owner/*`, deny by default, and allow only owner identities. Mount only SHA-256
+owner identity digests and a fine-grained, fixed-repository GitHub token through the
+secret-file paths in `.env`. Open `https://demo.havencreekfamilyfarm.com/__owner/feedback`
+to review, redact, merge, reject, defer, preview, and explicitly publish. No tester
+submission publishes automatically; contact details and screenshots stay private by
+default. See `docs/DEMO_PHASE_4.md` for least privilege, rotation, audit, retention,
+incident response, egress restriction, and acceptance checks.
+
 Export and review during each test round. Keep exports permission-restricted, delete
 resolved reports when no longer needed, and purge before the agreed retention cutoff.
 Each report and its optional embedded screenshot are removed together. Do not copy

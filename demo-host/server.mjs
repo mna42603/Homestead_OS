@@ -4,6 +4,7 @@ import { dirname, extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 import { newDeviceId, readAccessState, redeemInvitation, resolveTesterSession, writeAccessState } from "./access-store.mjs";
 import { FeedbackValidationError, MAX_FEEDBACK_BODY_BYTES, writeFeedbackRecord } from "./feedback-store.mjs";
+import { createOwnerReviewHandler } from "./owner-review.mjs";
 
 const root = process.env.DEMO_STATIC_ROOT || fileURLToPath(new URL("../dist-demo-hosted", import.meta.url));
 const statePath = process.env.DEMO_ACCESS_STATE_PATH || fileURLToPath(new URL("./data/access-state.json", import.meta.url));
@@ -15,6 +16,10 @@ const maxDevices = Number(process.env.DEMO_MAX_DEVICES || 2);
 const sessionMinutes = Number(process.env.DEMO_SESSION_MINUTES || 60);
 const identityHeader = (process.env.DEMO_IDENTITY_HEADER || "cf-access-authenticated-user-email").toLowerCase();
 const assertionHeader = (process.env.DEMO_ASSERTION_HEADER || "cf-access-jwt-assertion").toLowerCase();
+const ownerAllowlistPath = process.env.DEMO_OWNER_ALLOWLIST_PATH || "";
+const ownerAuditPath = process.env.DEMO_OWNER_AUDIT_PATH || fileURLToPath(new URL("./data/owner-audit.log", import.meta.url));
+const githubTokenPath = process.env.DEMO_GITHUB_TOKEN_PATH || "";
+const githubLabels = process.env.DEMO_GITHUB_LABELS || "demo-feedback,needs-triage";
 const mime = { ".html":"text/html; charset=utf-8", ".js":"text/javascript; charset=utf-8", ".css":"text/css; charset=utf-8", ".json":"application/json; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".ico":"image/x-icon", ".woff2":"font/woff2" };
 const contentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
@@ -106,12 +111,14 @@ async function serveStatic(pathname, response) {
 
 export function createDemoGateway() {
   const feedbackRateLimiter = createFeedbackRateLimiter();
+  const ownerReview = createOwnerReviewHandler({ feedbackRoot, allowlistPath:ownerAllowlistPath, auditPath:ownerAuditPath, githubTokenPath, approvedLabels:githubLabels, sessionMinutes:30 });
   return createServer(async (request, response) => {
     const url = new URL(request.url || "/", "http://gateway.local");
     if (url.pathname === "/__demo/health") return json(response, 200, { status:"ok", build:process.env.DEMO_BUILD_ID || "development" });
     if (!originAllowed(request)) return json(response, 421, { error:"wrong-origin" });
     const email = identity(request);
     if (!email) { await audit({ action:"request", result:"unauthorized", path:url.pathname }); return json(response, 401, { state:"unauthenticated" }); }
+    if (url.pathname.startsWith("/__owner")) return ownerReview(request, response, { identity:email });
     const deviceId = device(request, response);
     const state = await readAccessState(statePath);
     if (url.pathname.startsWith("/invite/")) {

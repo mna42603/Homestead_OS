@@ -1,0 +1,73 @@
+name: Feature request
+about: Propose a capability for the post-v1 backlog
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Scope policy
+        Commercial v1 is governed by #158. New capabilities are **post-v1 by default** and belong under #159 unless they fix a release-blocking security, privacy, data-loss, corruption, authorization, installation, upgrade, backup, restore, accessibility, or materially false product-claim defect.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: User problem
+      description: Describe the problem or outcome, not a preferred technical solution.
+      placeholder: What is difficult today, who experiences it, and what successful behavior would look like?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Requested capability
+      description: Describe the smallest useful capability.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: affected-area
+    attributes:
+      label: Primary area
+      options:
+        - Tasks and Calendar
+        - Livestock and Poultry
+        - Garden
+        - Property and Maintenance
+        - Weather
+        - Platform, Security, or Data
+        - Backup and Recovery
+        - Installation, Licensing, or Updates
+        - Post-v1 product domain
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence and urgency
+      description: Include tester/customer evidence, frequency, severity, workarounds, and whether an approved v1 workflow fails without this capability.
+
+  - type: checkboxes
+    id: classification
+    attributes:
+      label: Scope classification
+      options:
+        - label: I understand this request is post-v1 unless #158 explicitly admits it.
+          required: true
+        - label: I have not added this request to an active v1 issue or pull request.
+          required: true
+        - label: If I believe this must enter v1, I identified the exact #158 requirement it completes or the comparable scope that should be removed.
+          required: true
+
+  - type: textarea
+    id: v1-exception
+    attributes:
+      label: Claimed v1 exception, if any
+      description: Leave blank for ordinary post-v1 requests. Otherwise cite the exact #158 requirement or release-blocking defect and identify scope to remove when applicable.
+
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Likely dependencies and existing issues
+      description: Link any related epics, stories, or post-v1 requests without expanding an active v1 task.

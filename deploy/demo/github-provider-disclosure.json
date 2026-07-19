@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "disclosureVersion": "2026.07.19.3",
+  "providerId": "github-issues-owner-publisher",
+  "provider": "GitHub",
+  "service": "GitHub Issues REST API",
+  "feature": "Owner-approved publication of sanitized demo feedback",
+  "approved": true,
+  "approvalContext": "Owner approval for GitHub issue #112",
+  "fixedRepository": "mna42603/Homestead_OS",
+  "dataSent": [
+    "owner-reviewed issue title and Markdown body",
+    "approved labels and source feedback IDs",
+    "server authentication token in the HTTPS authorization header"
+  ],
+  "dataNotSent": [
+    "tester contact details by default",
+    "feedback screenshots by default",
+    "raw browser-local or NAS records",
+    "production Homestead OS data or credentials"
+  ],
+  "credentials": {
+    "location": "NAS-mounted secret file only",
+    "permissions": ["Issues: read and write", "Metadata: read"],
+    "browserReceivesCredential": false,
+    "rotation": "at least every 90 days and immediately on suspected exposure"
+  },
+  "network": {
+    "trigger": "explicit owner publish action only",
+    "destination": "https://api.github.com",
+    "dedicatedDockerNetwork": "github_egress",
+    "backgroundPolling": false
+  },
+  "idempotency": "Hidden source-feedback provenance is searched before create; retries update the matching issue.",
+  "termsReference": "https://docs.github.com/en/rest/issues/issues"
+}
