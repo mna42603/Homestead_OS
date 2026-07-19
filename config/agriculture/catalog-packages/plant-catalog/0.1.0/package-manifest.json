@@ -1,0 +1,32 @@
+{
+  "packageId": "homestead-os-plant-catalog",
+  "packageVersion": "0.1.0",
+  "recordCount": 192,
+  "validationStatus": "passed",
+  "runtimeStatus": "supplemental-import-source-not-loaded-by-config-manifest",
+  "archiveFile": "homestead_os_plant_catalog_v0_1.tar.xz",
+  "archiveSizeBytes": 47484,
+  "archiveSha256": "ee89f4969a54d4d486e7569878b634d6cc984056609204d1b8d37aa60506f8f7",
+  "sourceZipSizeBytes": 75941,
+  "sourceZipSha256": "5f71c1e787888b6d8598604a8398dfc751ff84e821f9bb072beeb610d27e024e",
+  "relatedIssues": [22, 25, 134],
+  "segments": [
+    {"path":"archive/segment-001.bin","offset":0,"length":3000,"encoding":"binary","sha256":"a57501f321dc31f705a6f1b43f84bd2f1a90ffd2cc32e57ac9a7e70195fa36ff"},
+    {"path":"archive/segment-002.bin","offset":3000,"length":3000,"encoding":"binary","sha256":"0c3d3b822466c15bc3126a0c085bd9d03430f59c992e5fcffe820af43be90682"},
+    {"path":"archive/segment-003.bin","offset":6000,"length":3000,"encoding":"binary","sha256":"5f41dbbbf491168fb71a157750df04a49905247a3b388cd703e45747cfd0bbe6"},
+    {"path":"archive/segment-004.bin","offset":9000,"length":3000,"encoding":"binary","sha256":"5e9ecc11c8a0587c6ea8a09987395c3f6681647895e4e08ff63f4f02c24155f3"},
+    {"path":"archive/segment-005a.bin","offset":12000,"length":1500,"encoding":"binary","sha256":"826357a8e9f9d5b74775fc4879cb9bb4676754a8ad9254aa2526df56f67bdc01"},
+    {"path":"archive/segment-005b.bytes.json","offset":13500,"length":1500,"encoding":"json-byte-array","sha256":"497f5795bc66050386a9d363f9c2c37358de0f7cf245da071b38a293cc0fe35c"},
+    {"path":"archive/segment-006.bin","offset":15000,"length":3000,"encoding":"binary","sha256":"0c292c86800d7d1df54a594985df9d94e2342fd71623a6c194e787c7ec8f0ba1"},
+    {"path":"archive/segment-007.bin","offset":18000,"length":3000,"encoding":"binary","sha256":"b8d9a5e2dad106514a5b7452dc67753ca45789f6fc5b114a2e4abb6d5e07b00d"},
+    {"path":"archive/segment-008.bin","offset":21000,"length":3000,"encoding":"binary","sha256":"05b2afa931956f1d5a1df3247a62350f9f2d0d2e3422366d01a53caa6b7207bd"},
+    {"path":"archive/segment-009.bin","offset":24000,"length":3000,"encoding":"binary","sha256":"a936241a73cbdade2d7764e5b5c615ac79a4c621b67c5d9c65d8912133ec2ee7"},
+    {"path":"archive/segment-010.bin","offset":27000,"length":3000,"encoding":"binary","sha256":"9f14d5424751ae258a66f3cb89d52ef62f6c6b5ac1d48be39f53b984a7ea9b4d"},
+    {"path":"archive/segment-011.bin","offset":30000,"length":3000,"encoding":"binary","sha256":"437a43df7d8364063439a961a72e3b61ba8c358a23199e3d3af0c2f8b2f0fb05"},
+    {"path":"archive/segment-012.bin","offset":33000,"length":3000,"encoding":"binary","sha256":"e555da5c6a2971d890199038033d921995390a133b0966935fb689e56e801edf"},
+    {"path":"archive/segment-013.bin","offset":36000,"length":3000,"encoding":"binary","sha256":"ebcd2ab530d04b4825ade10890f0c58fda0164ff98f03ec9189f52bee96a02e9"},
+    {"path":"archive/segment-014.bin","offset":39000,"length":3000,"encoding":"binary","sha256":"85c56a78a8bf6ec47e24bd65142fdf056335cb517a31f909074e6f1109306ff0"},
+    {"path":"archive/segment-015.bin","offset":42000,"length":3000,"encoding":"binary","sha256":"2d79f4f9286a3aaa8b98be88e77eeebf5dc123484033f1e877da3c176e4dc920"},
+    {"path":"archive/segment-016.bin","offset":45000,"length":2484,"encoding":"binary","sha256":"45a98669339427e55b1e53b2b90f7cd4a38c470d60ad61005f3f307369e0afd8"}
+  ]
+}
