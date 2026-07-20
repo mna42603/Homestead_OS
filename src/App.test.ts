@@ -1,3 +1,5 @@
+// @vitest-environment jsdom
+
 import { describe, expect, it } from 'vitest';
 import { countRemaining } from './App';
 import { parseChores } from './choreStorage';

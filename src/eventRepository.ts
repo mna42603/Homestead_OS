@@ -1,6 +1,8 @@
 import type { RecurrenceRule, ScheduleSource } from "./scheduling";
+import { activeFarmContextId, assertContextAccess } from "./contextModel";
 
 export type CalendarEvent = {
+  farmContextId: string;
   id: string;
   title: string;
   description: string;
@@ -36,6 +38,7 @@ const key = "hearthland.calendar.events.v1";
 const stamp = () => new Date().toISOString();
 function migrate(value: Partial<CalendarEvent> & { id: string; title: string }): CalendarEvent {
   return {
+    farmContextId: value.farmContextId ?? activeFarmContextId(),
     id: value.id,
     title: value.title,
     description: value.description ?? "",
@@ -68,7 +71,7 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
     updatedAt: value.updatedAt ?? value.createdAt ?? stamp(),
   };
 }
-function read() {
+function readAll() {
   try {
     const value = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<CalendarEvent> & { id: string; title: string }>;
     return Array.isArray(value) ? value.map(migrate) : [];
@@ -76,8 +79,12 @@ function read() {
     return [];
   }
 }
+function read() { const contextId = activeFarmContextId(); return readAll().filter(event => event.farmContextId === contextId); }
 function write(items: CalendarEvent[]) {
-  localStorage.setItem(key, JSON.stringify(items));
+  const contextId = activeFarmContextId();
+  items.forEach(item => assertContextAccess(item.farmContextId, contextId));
+  const foreign = readAll().filter(item => item.farmContextId !== contextId);
+  localStorage.setItem(key, JSON.stringify([...foreign, ...items]));
   window.dispatchEvent(new Event("hearthland-calendar-change"));
 }
 export function replaceEvents(items: CalendarEvent[]) { write(items.map(migrate)); return items; }
@@ -86,7 +93,7 @@ export function allEvents() { return read(); }
 export function getEvent(id: string) { return read().find(event => event.id === id) ?? null; }
 export function getEventByDedupKey(dedupKey: string) { return read().find(event => event.dedupKey === dedupKey) ?? null; }
 
-type Extended = "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
+type Extended = "farmContextId" | "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
 type EventInput = Omit<CalendarEvent, "id" | "archived" | "createdAt" | "updatedAt" | Extended> & Partial<Pick<CalendarEvent, Extended>>;
 export function createEvent(input: EventInput) {
   if (input.dedupKey) {

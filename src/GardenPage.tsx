@@ -18,6 +18,7 @@ import {
   type GrowingAreaStatus,
 } from "./growingAreaStorage";
 import { recommendCrops } from "./suitabilityEngine";
+import { activeFarmContextId } from "./contextModel";
 import "./garden.css";
 import "./gardenPhase1.css";
 
@@ -26,7 +27,7 @@ const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const formatTimingWindow = (value: { start: string; end: string } | null) => !value ? "Unknown" : value.start === value.end ? value.start : `${value.start} – ${value.end}`;
 
 function emptyDraft(): GrowingAreaDraft {
-  return { homesteadId: "local", name: "", description: "", typeId: "", status: "active", shape: "rectangle", dimensions: {}, quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, attributes: {}, tags: [], userOverrides: {} };
+  return { homesteadId: activeFarmContextId(), name: "", description: "", typeId: "", status: "active", shape: "rectangle", dimensions: {}, quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, attributes: {}, tags: [], userOverrides: {} };
 }
 
 function draftFrom(area: GrowingArea): GrowingAreaDraft {
