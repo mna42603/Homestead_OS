@@ -3,6 +3,7 @@ use serde::Serialize;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::{env, net::{IpAddr, Ipv4Addr, SocketAddr}};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
+mod context;
 mod storage;
 mod weather;
 

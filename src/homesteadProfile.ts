@@ -1,7 +1,10 @@
+import { activeFarmContextId, assertContextAccess } from "./contextModel";
+
 export type PracticeArea = "animals" | "garden" | "property";
 
 export type HomesteadProfile = {
-  version: 1;
+  version: 2;
+  farmContextId: string;
   name: string;
   address: string;
   postalCode: string;
@@ -56,7 +59,8 @@ const storageKey = "hearthland.homestead.profile.v1";
 
 export function emptyHomesteadProfile(): HomesteadProfile {
   return {
-    version: 1,
+    version: 2,
+    farmContextId: activeFarmContextId(),
     name: "",
     address: "",
     postalCode: "",
@@ -86,14 +90,17 @@ export function loadHomesteadProfile(): HomesteadProfile {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as Partial<HomesteadProfile> | null;
     if (!saved) return emptyHomesteadProfile();
     const empty = emptyHomesteadProfile();
-    return { ...empty, ...saved, practices: { ...empty.practices, ...saved.practices } };
+    const farmContextId = saved.farmContextId && saved.farmContextId !== "local" ? saved.farmContextId : empty.farmContextId;
+    assertContextAccess(farmContextId);
+    return { ...empty, ...saved, version: 2, farmContextId, practices: { ...empty.practices, ...saved.practices } };
   } catch {
     return emptyHomesteadProfile();
   }
 }
 
 export function saveHomesteadProfile(profile: HomesteadProfile): HomesteadProfile {
-  const next = { ...profile, updatedAt: new Date().toISOString() };
+  assertContextAccess(profile.farmContextId);
+  const next = { ...profile, version: 2 as const, updatedAt: new Date().toISOString() };
   localStorage.setItem(storageKey, JSON.stringify(next));
   try {
     const weatherKey = "hearthland.weather.config.v1";

@@ -1,10 +1,12 @@
 import { loadAssets, type FarmAsset } from "./assetStorage";
 import { loadGrowingAreas, type GrowingArea } from "./growingAreaStorage";
+import { activeFarmContextId, assertContextAccess } from "./contextModel";
 
 export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "interval";
 export type ScheduleSource = "manual" | "livestock" | "garden" | "property" | "poultry";
 export type ScheduleState = "open" | "awaiting_verification" | "completed" | "needs_rework" | "archived";
 export type ScheduleItem = {
+  farmContextId: string;
   id: string;
   taskId: string | null;
   occurrenceId: string;
@@ -59,6 +61,7 @@ const stamp = () => new Date().toISOString();
 function migrate(value: Partial<ScheduleItem> & { id: string; title: string; dueDate: string }): ScheduleItem {
   const recurrence = value.recurrence ?? "none";
   return {
+    farmContextId: value.farmContextId ?? activeFarmContextId(),
     id: value.id,
     taskId: value.taskId ?? null,
     occurrenceId: value.occurrenceId ?? value.id,
@@ -93,7 +96,7 @@ function migrate(value: Partial<ScheduleItem> & { id: string; title: string; due
     updatedAt: value.updatedAt ?? value.createdAt ?? stamp(),
   };
 }
-function read() {
+function readAll() {
   try {
     const data = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<ScheduleItem> & { id: string; title: string; dueDate: string }>;
     return Array.isArray(data) ? data.map(migrate) : [];
@@ -101,8 +104,12 @@ function read() {
     return [];
   }
 }
+function read() { const contextId = activeFarmContextId(); return readAll().filter(item => item.farmContextId === contextId); }
 function write(items: ScheduleItem[]) {
-  localStorage.setItem(key, JSON.stringify(items));
+  const contextId = activeFarmContextId();
+  items.forEach(item => assertContextAccess(item.farmContextId, contextId));
+  const foreign = readAll().filter(item => item.farmContextId !== contextId);
+  localStorage.setItem(key, JSON.stringify([...foreign, ...items]));
   window.dispatchEvent(new Event("hearthland-schedule-change"));
 }
 export const loadSchedule = () => read();

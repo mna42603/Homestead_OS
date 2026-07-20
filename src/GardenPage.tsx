@@ -23,6 +23,7 @@ import { GardenPlanningPanel } from "./GardenPlanningPanel";
 import { FieldHeading, HelpTip, fieldHelp } from "./GardenFormHelp";
 import { recommendCrops } from "./suitabilityEngine";
 import { planningSeasonsForGrowingArea, type PlanningSeason } from "./gardenTiming";
+import { activeFarmContextId } from "./contextModel";
 import "./garden.css";
 import "./gardenPhase1.css";
 import "./gardenReview.css";
@@ -38,7 +39,7 @@ const categoryIcons: Record<string, typeof Sprout> = { "outdoor-ground": Sprout,
 const typeIcons: Record<string, typeof Sprout> = { "in-ground-garden": Sprout, "permanent-no-till-bed": Rows3, "raised-soil-bed": Layers3, "wood-raised-bed": Layers3, "metal-raised-bed": Layers3, "grow-bag": PackageOpen, "pot-container": Box, "wicking-bed": Droplets, "low-tunnel": TentTree, "cold-frame": PanelsTopLeft, "high-tunnel": TentTree, "freestanding-greenhouse": Warehouse, "passive-solar-greenhouse": Sun, walipini: Mountain, orchard: Trees, "berry-patch": Grape, "hydroponic-system": Droplets, "indoor-growing-rack": MonitorUp };
 
 function emptyDraft(): GrowingAreaDraft {
-  return { homesteadId: "local", name: "", description: "", typeId: "", status: "active", shape: "rectangle", dimensions: {}, quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, location: null, attributes: {}, tags: [], userOverrides: {} };
+  return { homesteadId: activeFarmContextId(), name: "", description: "", typeId: "", status: "active", shape: "rectangle", dimensions: {}, quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, location: null, attributes: {}, tags: [], userOverrides: {} };
 }
 
 function draftFrom(area: GrowingArea): GrowingAreaDraft {
