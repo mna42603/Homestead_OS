@@ -7,6 +7,7 @@ import {
   GROWING_AREA_STORAGE_KEY,
   LEGACY_GROWING_AREA_STORAGE_KEY,
   archiveGrowingArea,
+  copyGrowingArea,
   createGrowingArea,
   listCatalogOverrides,
   loadGardenRepository,
@@ -50,6 +51,17 @@ describe("growing-area repository and migration", () => {
     expect(updateGrowingArea(id, draft("Stale write"), created.area.updatedAt)).toMatchObject({ ok: false, reason: "conflict" });
   });
 
+  it("copies one physical area with a mandatory unique name and its GPS location", () => {
+    const created = createGrowingArea({ ...draft(), location: { latitude: 41.1234567, longitude: -93.7654321 }, mapLocationId: "garden-feature", quantity: 4 });
+    if (!created.ok || !created.area) throw new Error("create failed");
+    expect(copyGrowingArea(created.area.id, "")).toMatchObject({ ok: false, reason: "validation" });
+    expect(copyGrowingArea(created.area.id, "Kitchen bed")).toMatchObject({ ok: false, reason: "validation" });
+    const copied = copyGrowingArea(created.area.id, "North kitchen bed");
+    expect(copied).toMatchObject({ ok: true, area: { name: "North kitchen bed", quantity: 1, location: { latitude: 41.1234567, longitude: -93.7654321 }, mapLocationId: "garden-feature", source: { sourceId: created.area.id } } });
+    if (!copied.ok || !copied.area) throw new Error("copy failed");
+    expect(copied.area.id).not.toBe(created.area.id);
+  });
+
   it("prevents hierarchy cycles and invalid capability combinations", () => {
     const first = createGrowingArea({ ...draft("Parent"), id: "parent" });
     const second = createGrowingArea({ ...draft("Child"), id: "child", parentAreaId: "parent" });
@@ -57,6 +69,7 @@ describe("growing-area repository and migration", () => {
     expect(updateGrowingArea("parent", { ...draft("Parent"), parentAreaId: "child" }, first.area.updatedAt)).toMatchObject({ ok: false, reason: "validation" });
     const greenhouse = { ...draft("Greenhouse"), typeId: "freestanding-greenhouse", dimensions: { length: measurement(20, "ft", "length"), width: measurement(10, "ft", "length"), height: measurement(8, "ft", "length") }, attributes: { "covering-material": "poly-film", "ventilation-method": "natural", heated: true } };
     expect(validateGrowingArea(greenhouse, loadGrowingAreas({ includeArchived: true })).map((item) => item.code)).toContain("capability");
+    expect(validateGrowingArea({ ...draft(), attributes: {} }, loadGrowingAreas({ includeArchived: true }))).toContainEqual(expect.objectContaining({ field: "sun-exposure", code: "required" }));
   });
 
   it("archives, restores, blocks referenced deletion, deletes unused areas, and enforces authorization", () => {

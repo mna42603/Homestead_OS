@@ -13,11 +13,78 @@ function seedArea() {
 }
 
 describe("Garden growing-area lifecycle UI", () => {
+  it("replaces identical units with a mandatory named copy flow and a GPS map picker", async () => {
+    seedArea();
+    localStorage.setItem("hearthland.land.baseline.v1", JSON.stringify({ version: 1, center: { latitude: 33.12, longitude: -95.6, accuracyMeters: null, label: "Farm" }, bounds: { west: -95.7, south: 33.02, east: -95.5, north: 33.22 }, widthMiles: 1, imageUrl: "https://example.test/aerial.png", createdAt: "2026-07-19T00:00:00.000Z" }));
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    for (const label of ["Planning season", "Last spring frost", "First fall frost"]) expect(host.querySelector(`button[aria-label="Help for ${label}"]`)).toBeTruthy();
+    expect(host.textContent).not.toContain("Identical units");
+    const copy = host.querySelector<HTMLButtonElement>('[data-feedback-id="garden.area-copy"]')!;
+    await act(async () => copy.click());
+    const copyDialog = host.querySelector<HTMLElement>('[data-feedback-id="garden.copy-dialog"]')!;
+    expect(copyDialog.querySelector('button[aria-label="Help for New growing-area name"]')).toBeTruthy();
+    const copyName = copyDialog.querySelector<HTMLInputElement>('input[required]')!;
+    const createCopy = [...copyDialog.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Create copy"))!;
+    expect(createCopy.disabled).toBe(true);
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(copyName, "North kitchen beds"); copyName.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(createCopy.disabled).toBe(false);
+    await act(async () => createCopy.click());
+    expect(loadGrowingAreas({ includeArchived: true }).map((area) => area.name)).toContain("North kitchen beds");
+    const edit = host.querySelector<HTMLButtonElement>('[data-feedback-id="garden.area-edit"]')!;
+    await act(async () => edit.click());
+    const locationPicker = host.querySelector<HTMLElement>('[data-feedback-id="garden.location-picker"]')!;
+    const capacity = host.querySelector<HTMLElement>(".calculation-card")!;
+    const shapeField = [...host.querySelectorAll("label")].find((label) => label.querySelector(".field-heading")?.textContent?.startsWith("Shape"))!;
+    expect(shapeField.querySelector("select")).toBeNull();
+    expect(shapeField.querySelector<HTMLInputElement>('input[readonly]')?.value).toBe("Rectangle");
+    expect(locationPicker.querySelector(".garden-map-canvas")).toBeTruthy();
+    for (const label of ["Mapped feature", "Latitude", "Longitude"]) expect(locationPicker.querySelector(`button[aria-label="Help for ${label}"]`)).toBeTruthy();
+    expect(capacity.compareDocumentPosition(locationPicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.textContent).not.toContain("Farm Map/location ID");
+    await act(async () => root.unmount());
+  });
+
+  it("uses icon-backed growing category and environment choices", async () => {
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add growing area"))!;
+    await act(async () => add.click());
+    const categoryButtons = [...host.querySelectorAll<HTMLButtonElement>(".category-choices .choice-select")];
+    expect(categoryButtons).toHaveLength(7);
+    expect(categoryButtons.every((button) => button.querySelector("svg"))).toBe(true);
+    const outdoor = categoryButtons.find((button) => button.textContent?.includes("Outdoor ground"))!;
+    await act(async () => outdoor.click());
+    const environmentButtons = [...host.querySelectorAll<HTMLButtonElement>(".type-choices .choice-select")];
+    expect(environmentButtons.length).toBeGreaterThan(0);
+    expect(environmentButtons.every((button) => button.querySelector("svg"))).toBe(true);
+    const inGround = environmentButtons.find((button) => button.textContent?.includes("In-ground garden"))!;
+    await act(async () => inGround.click());
+    const labelFor = (name: string) => [...host.querySelectorAll("label")].find((label) => label.querySelector(".field-heading")?.textContent?.startsWith(name))!;
+    expect(labelFor("Growing medium").querySelectorAll("option").length).toBeGreaterThan(1);
+    expect(labelFor("Irrigation method").querySelectorAll("option").length).toBeGreaterThan(1);
+    expect(labelFor("Water source").querySelectorAll("option").length).toBeGreaterThan(1);
+    expect(host.querySelectorAll("fieldset legend")[0]?.textContent).toContain("Animal protection");
+    expect(host.querySelectorAll("fieldset input[type=checkbox]").length).toBeGreaterThan(0);
+    expect(host.querySelector('[data-field-id="notes"] textarea')).toBeTruthy();
+    expect(host.querySelector('[data-field-id="trellis-support"]')).toBeTruthy();
+    const conditionFields = [...host.querySelectorAll(".advanced-fields .garden-field")];
+    expect(conditionFields.length).toBeGreaterThan(0);
+    expect(conditionFields.every((field) => field.querySelector(".requirement") && field.querySelector(".help-trigger"))).toBe(true);
+    expect([...host.querySelectorAll(".advanced-fields .requirement.required")].some((badge) => badge.parentElement?.textContent?.includes("Sun exposure"))).toBe(true);
+    const sunHelp = host.querySelector<HTMLButtonElement>('button[aria-label="Help for Sun exposure"]')!;
+    await act(async () => sunHelp.click());
+    expect(host.querySelector('[role="note"]')?.textContent).toContain("matching crops");
+    await act(async () => root.unmount());
+  });
+
   it("renders at mobile width with named keyboard-dismissible edit controls and stable feedback targets", async () => {
     seedArea(); Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
     const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
     await act(async () => root.render(<GardenPage />));
     expect(host.querySelector('[data-feedback-id="page.garden.root"]')).toBeTruthy();
+    expect(host.querySelector(".area-facts")).toBeNull();
+    expect(host.textContent).not.toContain("Stable ID");
     const edit = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Edit"))!;
     await act(async () => edit.click());
     const dialog = host.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -46,15 +113,29 @@ describe("Garden growing-area lifecycle UI", () => {
     await act(async () => root.unmount());
   });
 
+  it("provides a safe remove action on every growing-area row", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const rows = [...host.querySelectorAll(".area-row")];
+    expect(rows).toHaveLength(1);
+    const remove = rows[0].querySelector<HTMLButtonElement>('button[aria-label="Remove Example Kitchen Beds"]')!;
+    expect(remove).toBeTruthy();
+    await act(async () => remove.click());
+    expect(host.querySelector('[data-feedback-id="garden.dependency-dialog"]')?.textContent).toContain("Remove Example Kitchen Beds?");
+    await act(async () => root.unmount());
+  });
+
   it("shows explainable timing, missing-input warnings, and a keyboard-usable season selector", async () => {
     seedArea();
     const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
     await act(async () => root.render(<GardenPage />));
     expect(host.querySelector('[data-feedback-id="garden.timing"]')).toBeTruthy();
-    expect(host.textContent).toContain("complete");
+    expect(host.textContent).toContain("evidence");
     expect(host.textContent).toContain("Climate: unknown");
     expect(host.textContent).toContain("warning");
     const season = [...host.querySelectorAll("label")].find((label) => label.textContent?.includes("Planning season"))!.querySelector("select")!;
+    expect([...season.options].map((option) => option.text)).toEqual(["Spring", "Fall"]);
     await act(async () => { season.value = "fall"; season.dispatchEvent(new Event("change", { bubbles: true })); });
     expect(season.value).toBe("fall");
     await act(async () => root.unmount());

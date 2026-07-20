@@ -1,0 +1,180 @@
+- id: garden-risk-aphids-v1
+  name: Aphids
+  kind: pest
+  organismClass: insect
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Clusters of small soft-bodied insects, curled new growth, sticky honeydew]
+  lookAlikeRiskIds: []
+  confidence: medium
+  sourceIds: [psu-ipm-garden-insects]
+  limitation: Symptoms can have other causes; inspect the plant before choosing a response.
+- id: garden-risk-foliar-disease-v1
+  name: Foliar disease symptoms
+  kind: pathogen
+  organismClass: fungal
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Leaf spots, lesions, yellowing, or rapid foliage decline]
+  lookAlikeRiskIds: [garden-risk-abiotic-leaf-stress-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: A symptom group is not a diagnosis; extension or laboratory identification may be needed.
+- id: garden-risk-bacterial-symptoms-v1
+  name: Bacterial-like symptoms
+  kind: pathogen
+  organismClass: bacterial
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Water-soaked lesions, spotting, streaking, or rapid tissue collapse]
+  lookAlikeRiskIds: [garden-risk-foliar-disease-v1, garden-risk-abiotic-leaf-stress-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Bacterial, fungal, viral, and environmental symptoms overlap; confirmation may require testing.
+- id: garden-risk-abiotic-leaf-stress-v1
+  name: Environmental leaf stress
+  kind: abiotic-stress
+  organismClass: environmental
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  observationPrompts: [Leaf scorch, curling, discoloration, or wilting without a confirmed organism]
+  lookAlikeRiskIds: [garden-risk-foliar-disease-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Water, temperature, nutrient, root, and disease causes can look alike.
+- id: garden-beneficial-lady-beetles-v1
+  name: Lady beetles
+  kind: beneficial-organism
+  organismClass: insect
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Adult or larval lady beetles near soft-bodied insects]
+  lookAlikeRiskIds: []
+  confidence: medium
+  sourceIds: [psu-ipm-garden-insects]
+  limitation: Beneficial presence does not guarantee pest control.
+- id: garden-risk-spider-mites-v1
+  name: Spider mite symptoms
+  kind: pest
+  organismClass: mite
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  observationPrompts: [Fine stippling, bronzing, webbing, or tiny moving dots]
+  lookAlikeRiskIds: [garden-risk-abiotic-leaf-stress-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Magnification and expert identification may be needed; leaf stress can look similar.
+- id: garden-risk-root-nematode-v1
+  name: Root-feeding nematode symptoms
+  kind: pest
+  organismClass: nematode
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Stunting, uneven vigor, or abnormal roots without a confirmed cause]
+  lookAlikeRiskIds: [garden-risk-abiotic-leaf-stress-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Soil or laboratory testing is commonly needed to separate nematodes from other root problems.
+- id: garden-risk-weed-competition-v1
+  name: Weed competition
+  kind: weed
+  organismClass: plant
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Unwanted plants competing within or beside the crop placement]
+  lookAlikeRiskIds: []
+  confidence: medium
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Identify the plant before removal when beneficial habitat or volunteer crops may be present.
+- id: garden-risk-animal-feeding-v1
+  name: Animal feeding damage
+  kind: animal
+  organismClass: vertebrate
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  observationPrompts: [Browsed tops, missing fruit, tracks, droppings, or disturbed soil]
+  lookAlikeRiskIds: []
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Damage patterns alone may not identify the responsible animal.
+- id: garden-risk-viral-symptoms-v1
+  name: Viral-like symptoms
+  kind: pathogen
+  organismClass: viral
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  observationPrompts: [Mosaic pattern, distortion, rings, or unusual systemic discoloration]
+  lookAlikeRiskIds: [garden-risk-abiotic-leaf-stress-v1, garden-risk-foliar-disease-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Viral, nutrient, herbicide, insect, and environmental symptoms can overlap; confirmation may require testing.
+- id: garden-risk-whitefly-vector-v1
+  name: Potential insect vector activity
+  kind: vector
+  organismClass: insect
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  observationPrompts: [Small winged insects or immature stages on leaf undersides]
+  lookAlikeRiskIds: [garden-risk-aphids-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Vector presence does not establish that a pathogen is present or transmitted.
+- id: garden-risk-nutrient-disorder-v1
+  name: Possible nutrient disorder
+  kind: nutrient-disorder
+  organismClass: physiological
+  cropIds: [tomato, pepper]
+  varietyIds: []
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  observationPrompts: [Patterned chlorosis, marginal discoloration, or abnormal growth]
+  lookAlikeRiskIds: [garden-risk-abiotic-leaf-stress-v1, garden-risk-viral-symptoms-v1]
+  confidence: low
+  sourceIds: [catalog-editorial-default-v1]
+  limitation: Symptoms do not establish a deficiency; pH, roots, water, disease, and testing context matter.

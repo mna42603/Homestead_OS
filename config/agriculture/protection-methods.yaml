@@ -1,3 +1,11 @@
 id: protection-methods
 name: protection-methods
-options: []
+options:
+  - {id: perimeter-fence, name: Perimeter fencing}
+  - {id: deer-fence, name: Deer fencing}
+  - {id: electric-fence, name: Electric fencing}
+  - {id: bird-netting, name: Bird netting}
+  - {id: insect-mesh, name: Insect mesh or row cover}
+  - {id: rodent-barrier, name: Rodent barrier}
+  - {id: wildlife-deterrent, name: Wildlife deterrent}
+  - {id: other, name: Other}

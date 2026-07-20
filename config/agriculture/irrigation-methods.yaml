@@ -1,3 +1,14 @@
 id: irrigation-methods
 name: irrigation-methods
-options: []
+options:
+  - {id: hand-watering, name: Hand watering}
+  - {id: hose-wand, name: Hose or watering wand}
+  - {id: drip-irrigation, name: Drip irrigation}
+  - {id: soaker-hose, name: Soaker hose}
+  - {id: sprinkler, name: Sprinkler}
+  - {id: micro-spray, name: Micro-spray}
+  - {id: flood-furrow, name: Flood or furrow}
+  - {id: sub-irrigation, name: Sub-irrigation or wicking}
+  - {id: hydroponic-circulation, name: Hydroponic circulation}
+  - {id: rainfall-only, name: Rainfall only}
+  - {id: other, name: Other}

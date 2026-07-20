@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countRemaining } from './App';
+import { countRemaining, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -20,5 +20,13 @@ describe('parseChores', () => {
   it('rejects corrupted or invalid local data', () => {
     expect(parseChores('{broken')).toBeNull();
     expect(parseChores('[{"id":"unsafe"}]')).toBeNull();
+  });
+});
+
+describe('shouldShowStartup', () => {
+  it('only shows startup when the app has no explicit route', () => {
+    expect(shouldShowStartup('')).toBe(true);
+    expect(shouldShowStartup('#garden')).toBe(false);
+    expect(shouldShowStartup('#sales-ad')).toBe(false);
   });
 });

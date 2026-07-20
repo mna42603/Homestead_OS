@@ -1,0 +1,73 @@
+.recommendation-panel > .garden-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.recommendation-panel > .garden-panel-head > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
+.area-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
+  flex-direction: row;
+}
+
+.area-actions button {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 8px;
+  font-size: 9px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.area-actions button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.recommendation-panel .garden-workspace {
+  border-top: 0;
+  margin-top: 0;
+}
+
+.recommendation-panel .recommendation-catalog {
+  margin: 0 1.4rem 1.25rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--line, #d9ddd3);
+}
+
+.recommendation-panel .recommendation-catalog > summary {
+  padding: 0.45rem 0;
+  cursor: pointer;
+  line-height: 1.35;
+}
+
+@media (max-width: 600px) {
+  .recommendation-panel > .garden-panel-head {
+    align-items: flex-start;
+  }
+
+  .area-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .recommendation-panel .recommendation-catalog {
+    margin-right: 1rem;
+    margin-left: 1rem;
+  }
+}

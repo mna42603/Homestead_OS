@@ -98,7 +98,7 @@ export function saveHomesteadProfile(profile: HomesteadProfile): HomesteadProfil
   try {
     const weatherKey = "hearthland.weather.config.v1";
     const weather = JSON.parse(localStorage.getItem(weatherKey) ?? "null") as Record<string, unknown> | null;
-    if (weather) localStorage.setItem(weatherKey, JSON.stringify({ ...weather, locationMode: next.address.trim() ? "address" : "postal", address: next.address, postalCode: next.postalCode }));
+    if (weather) localStorage.setItem(weatherKey, JSON.stringify({ ...weather, locationMode: next.address.trim() ? "address" : "postal", address: next.address, postalCode: next.postalCode, latitude: next.latitude, longitude: next.longitude }));
   } catch { /* Weather settings remain independently recoverable. */ }
   window.dispatchEvent(new Event("hearthland-profile-change"));
   return next;

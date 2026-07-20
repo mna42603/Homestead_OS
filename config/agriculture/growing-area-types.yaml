@@ -148,7 +148,7 @@
   quantitySupport: false
   requiredFields: [sun-exposure]
   optionalFields: [direct-sun-hours, drainage, soil-ph, irrigation-method, water-source, animal-protection, notes]
-  compatibilityTags: [soil, outdoor, perennial, orchard]
+  compatibilityTags: [soil, outdoor, perennial, orchard, tree]
 - id: berry-patch
   name: Berry patch
   categoryId: perennial-areas

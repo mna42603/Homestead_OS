@@ -37,6 +37,7 @@ import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
+import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -66,9 +67,13 @@ export function countRemaining<T extends {done:boolean}>(chores: T[]): number {
   return chores.filter((chore) => !chore.done).length;
 }
 
+export function shouldShowStartup(hash: string): boolean {
+  return hash.replace(/^#/, "").trim() === "";
+}
+
 export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
-  const [showStartup, setShowStartup] = useState(true);
+  const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
   const [chores, setChores] = useState(() => loadChores(initialChores));
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
@@ -105,6 +110,12 @@ export function App() {
     window.addEventListener("hearthland-theme-preview", previewTheme);
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
   }, []);
+  useEffect(() => {
+    let active = true;
+    document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
+    void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
+    return () => { active = false; };
+  }, [homestead.logoDataUrl, homestead.name]);
   useEffect(() => {
     const updateRoute = () => {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");

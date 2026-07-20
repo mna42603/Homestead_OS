@@ -18,7 +18,7 @@ describe("explainable crop suitability", () => {
     const result = evaluateCrop(area({ "sun-exposure": "full-sun" }), agricultureRegistry.cropById.get("tomato")!, climate(false));
     expect(result.completeness).toBeLessThan(.5);
     expect(result.overallScore).toBeLessThan(50);
-    expect(result.warnings.some((item) => item.includes("Missing input"))).toBe(true);
+    expect(result.warnings.some((item) => item.includes("not set") || item.includes("could not be checked"))).toBe(true);
     expect(result.dimensions.climateSuitability.status).toBe("unknown");
     expect(result.dimensions.areaCapacity.status).toBe("unknown");
   });

@@ -1,3 +1,10 @@
 id: ventilation-methods
 name: ventilation-methods
-options: []
+options:
+  - {id: manual-vents, name: Manual vents}
+  - {id: automatic-vents, name: Automatic vents}
+  - {id: ridge-sidewall-vents, name: Ridge and sidewall vents}
+  - {id: exhaust-fan, name: Exhaust fan}
+  - {id: circulation-fans, name: Circulation fans}
+  - {id: heat-recovery, name: Heat-recovery ventilation}
+  - {id: other, name: Other}

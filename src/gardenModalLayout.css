@@ -1,0 +1,94 @@
+.garden-modal-backdrop .garden-modal {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(900px, calc(100vw - 32px));
+  max-width: 900px;
+  overflow-x: clip;
+}
+
+.garden-modal-backdrop .garden-modal.copy-dialog {
+  max-width: 520px;
+}
+
+.garden-modal-backdrop .garden-modal.dependency-dialog {
+  max-width: 720px;
+}
+
+.garden-modal > *,
+.garden-modal .form-section,
+.garden-modal .advanced-fields,
+.garden-modal .setup-step,
+.garden-modal .category-choices,
+.garden-modal .type-choices,
+.garden-modal .garden-form-grid {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.garden-modal .category-choices {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.garden-modal .type-choices {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.garden-modal .choice-card,
+.garden-modal .choice-select,
+.garden-modal .choice-select > span {
+  min-width: 0;
+}
+
+.garden-modal .choice-select > span {
+  overflow-wrap: anywhere;
+}
+
+/* Keep controls aligned when a neighboring field has a unit or helper row. */
+.garden-modal .garden-field:not(.garden-check) {
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+.garden-modal .garden-field > input:not([type="checkbox"]):not([type="radio"]),
+.garden-modal .garden-field > select,
+.garden-modal .garden-field > .measurement-input input,
+.garden-modal .garden-field > .month-range select {
+  box-sizing: border-box;
+  height: 48px;
+}
+
+/* Help popovers in the planner must be able to cross the detail-card boundary. */
+.recommendation-panel {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+}
+
+.recommendation-panel .stage-row {
+  position: relative;
+}
+
+.recommendation-panel .stage-row:has(.help-trigger[aria-expanded="true"]) {
+  z-index: 30;
+}
+
+@media (max-width: 700px) {
+  .garden-modal .category-choices,
+  .garden-modal .type-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 450px) {
+  .garden-modal-backdrop .garden-modal {
+    width: 100%;
+    max-width: none;
+  }
+
+  .garden-modal .category-choices,
+  .garden-modal .type-choices {
+    grid-template-columns: 1fr;
+  }
+}

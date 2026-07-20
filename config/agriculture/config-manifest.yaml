@@ -1,6 +1,6 @@
 
 schemaVersion: 3
-datasetVersion: 2026.07.19.1
+datasetVersion: 2026.07.19.4
 files:
   categories: growing-area-categories.yaml
   types: growing-area-types.yaml
@@ -13,6 +13,10 @@ files:
   irrigation: irrigation-methods.yaml
   protection: protection-methods.yaml
   crops: crops.yaml
+  spacing: plant-spacing.yaml
+  knowledgeSources: knowledge-sources.yaml
+  gardenRisks: garden-risks.yaml
+  gardenMitigations: garden-mitigations.yaml
   varieties: plant-varieties.yaml
   propagationMethods: propagation-methods.yaml
   coverCrops: cover-crops.yaml

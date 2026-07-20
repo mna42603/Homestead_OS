@@ -28,3 +28,9 @@
   propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
   applicabilityRegionIds: [north-america, south-america]
   schedulingOverrides: {}
+- id: sugar-maple-generic
+  plantId: sugar-maple
+  name: Sugar maple (unspecified selection)
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+  applicabilityRegionIds: [north-america]
+  schedulingOverrides: {}

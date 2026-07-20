@@ -68,7 +68,7 @@ export async function cachedBaselineImage(url:string,force=false):Promise<string
   return URL.createObjectURL(await response.blob());
 }
 export function readLandMapBaseline():LandMapBaseline|null{try{return JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
-export function saveLandMapBaseline(value:LandMapBaseline):void{localStorage.setItem(baselineKey,JSON.stringify(value))}
+export function saveLandMapBaseline(value:LandMapBaseline):void{localStorage.setItem(baselineKey,JSON.stringify(value));window.dispatchEvent(new Event("hearthland-land-change"))}
 export function mapWidthMilesForAcres(acres:number):number{
   const safeAcres=Math.min(10000,Math.max(1,Number.isFinite(acres)?acres:30));
   const squareParcelWidth=Math.sqrt(safeAcres/640);

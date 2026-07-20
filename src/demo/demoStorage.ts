@@ -76,6 +76,16 @@ function migrateGardenRecords(records: Record<string, string>, stamp: string) {
   return next;
 }
 
+function migrateGardenRiskRecords(records: Record<string, string>) {
+  const key = "hearthland.garden.records.v1";
+  if (!records[key]) return records;
+  try {
+    const document = JSON.parse(records[key]);
+    if (!isRecord(document)) return records;
+    return { ...records, [key]: JSON.stringify({ ...document, schemaVersion: 2, placements: Array.isArray(document.placements) ? document.placements : [], specimens: Array.isArray(document.specimens) ? document.specimens : [], plans: Array.isArray(document.plans) ? document.plans : [], riskObservations: Array.isArray(document.riskObservations) ? document.riskObservations : [], mitigationPlans: Array.isArray(document.mitigationPlans) ? document.mitigationPlans : [] }) };
+  } catch { return records; }
+}
+
 export function migrateDemoDataset(value: unknown, now: Clock = () => new Date()): DemoDataset {
   if (!isRecord(value) || value.kind !== "homestead-demo-dataset") {
     throw new DemoDataIncompatibleError("This browser contains an unrecognized demo dataset.");
@@ -113,6 +123,12 @@ export function migrateDemoDataset(value: unknown, now: Clock = () => new Date()
       const stamp = now().toISOString();
       working = { ...working, schemaVersion: 2, updatedAt: stamp, records: migrateGardenRecords(recordStrings(working.records), stamp) };
       version = 2;
+      continue;
+    }
+    if (version === 2) {
+      const stamp = now().toISOString();
+      working = { ...working, schemaVersion: 3, updatedAt: stamp, records: migrateGardenRiskRecords(recordStrings(working.records)) };
+      version = 3;
       continue;
     }
     throw new DemoDataIncompatibleError(`No compatible migration exists for demo schema ${version}.`);
