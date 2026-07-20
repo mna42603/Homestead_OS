@@ -1,0 +1,62 @@
+- id: umn-vegetable-planning
+  title: Crop and field planning tools for vegetable farmers
+  publisher: University of Minnesota Extension
+  kind: extension
+  version: current web edition
+  url: https://extension.umn.edu/vegetable-growing-guides-farmers/crop-and-field-planning-tools-vegetable-farmers
+  accessedOn: 2026-07-19
+- id: umn-pepper
+  title: Growing peppers
+  publisher: University of Minnesota Extension
+  kind: extension
+  version: current web edition
+  url: https://extension.umn.edu/vegetables/growing-peppers
+  accessedOn: 2026-07-19
+- id: psu-home-orchard-spacing
+  title: Home Orchards — Apple and Pear Tree Spacings on Various Rootstocks
+  publisher: Penn State Extension
+  kind: extension
+  version: current web edition
+  url: https://extension.psu.edu/home-orchards-table-4-3-apple-and-pear-tree-spacings-on-various-rootstocks
+  accessedOn: 2026-07-19
+- id: psu-peach-production
+  title: Peach Production
+  publisher: Penn State Extension
+  kind: extension
+  version: current web edition
+  url: https://extension.psu.edu/peach-production
+  accessedOn: 2026-07-19
+- id: uga-pecan-orchard
+  title: Establishing a Pecan Orchard
+  publisher: University of Georgia Cooperative Extension
+  kind: extension
+  version: Bulletin 1314
+  url: https://fieldreport.caes.uga.edu/publications/B1314/establishing-a-pecan-orchard/
+  accessedOn: 2026-07-19
+- id: catalog-editorial-default-v1
+  title: Homestead OS initial spacing baseline
+  publisher: Homestead OS
+  kind: editorial
+  version: 2026.07.19
+  accessedOn: 2026-07-19
+  notes: Broad starting values pending a cultivar- or region-specific knowledge pack; low-confidence entries must warn before commitment.
+  contentOwner: Homestead OS catalog maintainers
+  reviewerRole: Subject-matter reviewer required before distribution
+  reviewedOn: 2026-07-20
+  nextReviewOn: 2026-10-20
+  license: Project-authored metadata
+  status: provisional
+- id: psu-ipm-garden-insects
+  title: Steps to Controlling Insect Pests in the Garden
+  publisher: Penn State Extension
+  kind: extension
+  version: 2024-04-30
+  url: https://extension.psu.edu/steps-to-controlling-insect-pests-in-the-garden/
+  accessedOn: 2026-07-20
+  notes: General integrated-pest-management planning reference; product labels and local requirements remain authoritative.
+  contentOwner: Penn State Extension
+  reviewerRole: Homestead OS catalog curator
+  reviewedOn: 2026-07-20
+  nextReviewOn: 2027-07-20
+  license: Link and original summary metadata only
+  status: current

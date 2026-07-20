@@ -1,0 +1,125 @@
+- id: garden-mitigation-scout-aphids-v1
+  name: Scout and record aphid activity
+  riskIds: [garden-risk-aphids-v1]
+  approaches: [monitoring]
+  practiceCompatibility: [organic, conventional, biological, cultural, user-defined]
+  cropIds: [tomato, pepper]
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  expectedBenefit: Creates a dated field record before treatment is considered.
+  tradeoffs: Requires repeat inspection and does not itself reduce pest pressure.
+  contraindications: []
+  safety:
+    productLabelRequired: false
+    jurisdictionSpecific: false
+    reentryHours: null
+    preHarvestDays: null
+    pollinatorConcern: none
+    animalConcern: none
+    soilConcern: none
+    waterConcern: none
+    resistanceConcern: none
+  followUpDays: 7
+  sourceIds: [psu-ipm-garden-insects]
+- id: garden-mitigation-conserve-beneficials-v1
+  name: Protect beneficial insects and reassess
+  riskIds: [garden-risk-aphids-v1, garden-beneficial-lady-beetles-v1]
+  approaches: [biological, habitat, monitoring]
+  practiceCompatibility: [organic, conventional, biological, cultural, user-defined]
+  cropIds: [tomato, pepper]
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  expectedBenefit: Preserves predators while monitoring whether pressure changes.
+  tradeoffs: Control may be slow or incomplete.
+  contraindications: [Do not assume beneficial insects alone will prevent crop loss.]
+  safety:
+    productLabelRequired: false
+    jurisdictionSpecific: false
+    reentryHours: null
+    preHarvestDays: null
+    pollinatorConcern: low
+    animalConcern: none
+    soilConcern: none
+    waterConcern: none
+    resistanceConcern: none
+  followUpDays: 7
+  sourceIds: [psu-ipm-garden-insects]
+- id: garden-mitigation-sanitation-foliar-v1
+  name: Sanitation and airflow review
+  riskIds: [garden-risk-foliar-disease-v1, garden-risk-bacterial-symptoms-v1]
+  approaches: [cultural, mechanical, sanitation]
+  practiceCompatibility: [organic, conventional, cultural, mechanical, user-defined]
+  cropIds: [tomato, pepper]
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  expectedBenefit: Reduces avoidable leaf wetness and contaminated debris while identification continues.
+  tradeoffs: Removing tissue can stress a plant and does not identify the cause.
+  contraindications: [Do not compost material suspected of carrying a persistent pathogen unless local guidance supports it.]
+  safety:
+    productLabelRequired: false
+    jurisdictionSpecific: false
+    reentryHours: null
+    preHarvestDays: null
+    pollinatorConcern: none
+    animalConcern: low
+    soilConcern: low
+    waterConcern: low
+    resistanceConcern: none
+  followUpDays: 3
+  sourceIds: [catalog-editorial-default-v1]
+- id: garden-mitigation-labeled-product-review-v1
+  name: Review a locally labeled product option
+  riskIds: [garden-risk-aphids-v1, garden-risk-foliar-disease-v1, garden-risk-bacterial-symptoms-v1]
+  approaches: [organic-compatible, conventional]
+  practiceCompatibility: [organic, conventional]
+  cropIds: [tomato, pepper]
+  growthStages: [vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall]
+  regionIds: [north-america]
+  expectedBenefit: Provides a checkpoint for comparing a product label with the confirmed target and crop.
+  tradeoffs: Compatibility, efficacy, timing, cost, and non-target effects depend on the exact product and label.
+  contraindications: [Do not apply a product from this general planning record. Use the current label and local requirements.]
+  safety:
+    productLabelRequired: true
+    jurisdictionSpecific: true
+    reentryHours: null
+    preHarvestDays: null
+    pollinatorConcern: unknown
+    animalConcern: unknown
+    soilConcern: unknown
+    waterConcern: unknown
+    resistanceConcern: unknown
+  followUpDays: 1
+  sourceIds: [psu-ipm-garden-insects]
+- id: garden-mitigation-document-identify-v1
+  name: Document symptoms and seek identification
+  riskIds: [garden-risk-spider-mites-v1, garden-risk-root-nematode-v1, garden-risk-weed-competition-v1, garden-risk-animal-feeding-v1, garden-risk-viral-symptoms-v1, garden-risk-whitefly-vector-v1, garden-risk-nutrient-disorder-v1, garden-risk-abiotic-leaf-stress-v1]
+  approaches: [monitoring]
+  practiceCompatibility: [organic, conventional, biological, cultural, mechanical, user-defined]
+  cropIds: [tomato, pepper]
+  growthStages: [seedling, vegetative, flowering, fruiting]
+  environmentTags: [soil, container, greenhouse, high-tunnel, hydroponic]
+  seasons: [spring, summer, fall, winter]
+  regionIds: [north-america]
+  expectedBenefit: Preserves field evidence and supports a more reliable identification before action.
+  tradeoffs: May require extension, laboratory, or qualified-professional review and does not itself reduce damage.
+  contraindications: [Do not infer a treatment from symptom similarity alone.]
+  safety:
+    productLabelRequired: false
+    jurisdictionSpecific: false
+    reentryHours: null
+    preHarvestDays: null
+    pollinatorConcern: none
+    animalConcern: none
+    soilConcern: none
+    waterConcern: none
+    resistanceConcern: none
+  followUpDays: 2
+  sourceIds: [catalog-editorial-default-v1]

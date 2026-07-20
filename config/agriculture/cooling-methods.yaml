@@ -1,3 +1,10 @@
 id: cooling-methods
 name: cooling-methods
-options: []
+options:
+  - {id: natural-ventilation, name: Natural ventilation}
+  - {id: exhaust-fan, name: Exhaust fan}
+  - {id: circulation-fans, name: Circulation fans}
+  - {id: evaporative-cooling, name: Evaporative cooling}
+  - {id: shade-cloth, name: Shade cloth}
+  - {id: air-conditioning, name: Air conditioning}
+  - {id: other, name: Other}

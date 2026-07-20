@@ -1,3 +1,12 @@
 id: growing-media
 name: growing-media
-options: []
+options:
+  - {id: native-soil, name: Native soil}
+  - {id: amended-soil, name: Amended soil}
+  - {id: raised-bed-mix, name: Raised-bed mix}
+  - {id: potting-mix, name: Potting mix}
+  - {id: compost-blend, name: Compost blend}
+  - {id: coco-coir, name: Coco coir}
+  - {id: peat-based-mix, name: Peat-based mix}
+  - {id: hydroponic-solution, name: Hydroponic nutrient solution}
+  - {id: other, name: Other}

@@ -238,3 +238,115 @@
   seedlingDays: [28, 42]
   hardeningDays: [5, 7]
   germinationTemperature: {minimum: 60, maximum: 90, unit: F}
+- id: apple
+  name: Apple tree
+  scientificName: Malus domestica
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 24
+  preferredSoilDepthIn: 36
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [45, 80]
+  absoluteTemperatureF: [-30, 100]
+  hardinessZones: [3, 8]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: pear
+  name: Pear tree
+  scientificName: Pyrus communis
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 24
+  preferredSoilDepthIn: 36
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [45, 80]
+  absoluteTemperatureF: [-25, 100]
+  hardinessZones: [4, 9]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: peach
+  name: Peach tree
+  scientificName: Prunus persica
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 24
+  preferredSoilDepthIn: 36
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [50, 85]
+  absoluteTemperatureF: [-15, 100]
+  hardinessZones: [5, 9]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: plum
+  name: Plum tree
+  scientificName: Prunus domestica
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 24
+  preferredSoilDepthIn: 36
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [45, 85]
+  absoluteTemperatureF: [-20, 100]
+  hardinessZones: [4, 9]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: sweet-cherry
+  name: Sweet cherry tree
+  scientificName: Prunus avium
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 24
+  preferredSoilDepthIn: 36
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [45, 80]
+  absoluteTemperatureF: [-20, 95]
+  hardinessZones: [5, 8]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: pecan
+  name: Pecan tree
+  scientificName: Carya illinoinensis
+  lifecycle: perennial
+  cropGroup: fruit
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 30
+  preferredSoilDepthIn: 48
+  sunlightMinimumHours: 6
+  sunlightPreferredHours: 8
+  preferredPh: [6.0, 7.0]
+  frostTolerance: hardy
+  preferredTemperatureF: [50, 90]
+  absoluteTemperatureF: [-15, 105]
+  hardinessZones: [5, 9]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]
+- id: sugar-maple
+  name: Sugar maple tree
+  scientificName: Acer saccharum
+  lifecycle: perennial
+  cropGroup: perennial
+  compatibleTags: [soil, orchard, perennial, tree]
+  minimumSoilDepthIn: 30
+  preferredSoilDepthIn: 48
+  sunlightMinimumHours: 4
+  sunlightPreferredHours: 6
+  preferredPh: [5.5, 7.3]
+  frostTolerance: hardy
+  preferredTemperatureF: [35, 75]
+  absoluteTemperatureF: [-40, 95]
+  hardinessZones: [3, 8]
+  propagationMethodIds: [purchased-transplant, vegetative, perennial-establishment]

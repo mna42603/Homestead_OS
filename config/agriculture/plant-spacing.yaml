@@ -1,0 +1,195 @@
+- plantId: tomato
+  plant: {minimum: 18, recommended: 24, unit: in}
+  row: {minimum: 36, recommended: 48, unit: in}
+  intensive: {minimum: 18, recommended: 24, unit: in}
+  matureCanopy: {minimum: 24, recommended: 36, unit: in}
+  rootZoneWidth: {minimum: 18, recommended: 24, unit: in}
+  rootZoneDepth: {minimum: 12, recommended: 18, unit: in}
+  bedEdgeClearance: {value: 12, unit: in}
+  trellisClearance: {value: 12, unit: in}
+  container: {minimumVolume: 5, volumeUnit: gal, minimumDiameter: 14, diameterUnit: in}
+  basis: {confidence: medium, summary: General field spacing; cultivar and training system can require more room., sourceIds: [umn-vegetable-planning]}
+- plantId: pepper
+  plant: {minimum: 14, recommended: 18, unit: in}
+  row: {minimum: 30, recommended: 36, unit: in}
+  intensive: {minimum: 12, recommended: 18, unit: in}
+  matureCanopy: {minimum: 18, recommended: 24, unit: in}
+  rootZoneWidth: {minimum: 12, recommended: 18, unit: in}
+  rootZoneDepth: {minimum: 10, recommended: 16, unit: in}
+  bedEdgeClearance: {value: 9, unit: in}
+  container: {minimumVolume: 3, volumeUnit: gal, minimumDiameter: 12, diameterUnit: in}
+  basis: {confidence: high, summary: General bell-pepper field spacing., sourceIds: [umn-pepper]}
+- plantId: lettuce
+  plant: {minimum: 6, recommended: 10, unit: in}
+  row: {minimum: 12, recommended: 18, unit: in}
+  intensive: {minimum: 6, recommended: 10, unit: in}
+  matureCanopy: {minimum: 8, recommended: 12, unit: in}
+  rootZoneWidth: {minimum: 6, recommended: 10, unit: in}
+  rootZoneDepth: {minimum: 6, recommended: 8, unit: in}
+  bedEdgeClearance: {value: 6, unit: in}
+  container: {minimumVolume: 1, volumeUnit: gal, minimumDiameter: 8, diameterUnit: in}
+  basis: {confidence: medium, summary: General leaf/head lettuce range; harvest stage changes spacing., sourceIds: [umn-vegetable-planning]}
+- plantId: carrot
+  plant: {minimum: 2, recommended: 3, unit: in}
+  row: {minimum: 10, recommended: 12, unit: in}
+  intensive: {minimum: 2, recommended: 3, unit: in}
+  matureCanopy: {minimum: 3, recommended: 4, unit: in}
+  rootZoneWidth: {minimum: 2, recommended: 3, unit: in}
+  rootZoneDepth: {minimum: 8, recommended: 12, unit: in}
+  bedEdgeClearance: {value: 3, unit: in}
+  container: {minimumVolume: 2, volumeUnit: gal, minimumDiameter: 10, diameterUnit: in}
+  basis: {confidence: medium, summary: Thin to final root spacing; variety and target harvest size matter., sourceIds: [umn-vegetable-planning]}
+- plantId: potato
+  plant: {minimum: 8, recommended: 12, unit: in}
+  row: {minimum: 30, recommended: 36, unit: in}
+  intensive: {minimum: 8, recommended: 12, unit: in}
+  matureCanopy: {minimum: 18, recommended: 24, unit: in}
+  rootZoneWidth: {minimum: 12, recommended: 18, unit: in}
+  rootZoneDepth: {minimum: 10, recommended: 16, unit: in}
+  bedEdgeClearance: {value: 9, unit: in}
+  container: {minimumVolume: 5, volumeUnit: gal, minimumDiameter: 14, diameterUnit: in}
+  basis: {confidence: medium, summary: Seed-piece spacing varies with cultivar and desired tuber size., sourceIds: [umn-vegetable-planning]}
+- plantId: green-bean
+  plant: {minimum: 3, recommended: 6, unit: in}
+  row: {minimum: 24, recommended: 36, unit: in}
+  intensive: {minimum: 3, recommended: 6, unit: in}
+  matureCanopy: {minimum: 12, recommended: 24, unit: in}
+  rootZoneWidth: {minimum: 8, recommended: 12, unit: in}
+  rootZoneDepth: {minimum: 8, recommended: 12, unit: in}
+  bedEdgeClearance: {value: 6, unit: in}
+  trellisClearance: {value: 12, unit: in}
+  container: {minimumVolume: 2, volumeUnit: gal, minimumDiameter: 10, diameterUnit: in}
+  basis: {confidence: low, summary: Bush and pole habits differ; select a variety or override before capacity commitment., sourceIds: [umn-vegetable-planning]}
+- plantId: cucumber
+  plant: {minimum: 12, recommended: 18, unit: in}
+  row: {minimum: 36, recommended: 60, unit: in}
+  intensive: {minimum: 12, recommended: 18, unit: in}
+  matureCanopy: {minimum: 36, recommended: 60, unit: in}
+  rootZoneWidth: {minimum: 18, recommended: 24, unit: in}
+  rootZoneDepth: {minimum: 10, recommended: 16, unit: in}
+  bedEdgeClearance: {value: 12, unit: in}
+  trellisClearance: {value: 18, unit: in}
+  container: {minimumVolume: 5, volumeUnit: gal, minimumDiameter: 14, diameterUnit: in}
+  basis: {confidence: medium, summary: Trellised and untrellised systems require different row and canopy clearance., sourceIds: [umn-vegetable-planning]}
+- plantId: blueberry
+  plant: {minimum: 4, recommended: 6, unit: ft}
+  row: {minimum: 8, recommended: 10, unit: ft}
+  matureCanopy: {minimum: 4, recommended: 6, unit: ft}
+  rootZoneWidth: {minimum: 3, recommended: 5, unit: ft}
+  rootZoneDepth: {minimum: 18, recommended: 24, unit: in}
+  bedEdgeClearance: {value: 2, unit: ft}
+  container: {minimumVolume: 15, volumeUnit: gal, minimumDiameter: 20, diameterUnit: in}
+  orchard: {withinRow: {minimum: 4, recommended: 6, unit: ft}, betweenRows: {minimum: 8, recommended: 10, unit: ft}}
+  specimenSpacingClass: medium-shrub
+  basis: {confidence: low, summary: General highbush spacing; cultivar vigor and equipment access can increase row width., sourceIds: [catalog-editorial-default-v1]}
+- plantId: strawberry
+  plant: {minimum: 8, recommended: 12, unit: in}
+  row: {minimum: 18, recommended: 24, unit: in}
+  intensive: {minimum: 8, recommended: 12, unit: in}
+  matureCanopy: {minimum: 10, recommended: 14, unit: in}
+  rootZoneWidth: {minimum: 8, recommended: 12, unit: in}
+  rootZoneDepth: {minimum: 6, recommended: 10, unit: in}
+  bedEdgeClearance: {value: 6, unit: in}
+  container: {minimumVolume: 1, volumeUnit: gal, minimumDiameter: 8, diameterUnit: in}
+  specimenSpacingClass: groundcover-perennial
+  basis: {confidence: high, summary: Day-neutral field spacing; matted-row systems require a system override., sourceIds: [umn-vegetable-planning]}
+- plantId: asparagus
+  plant: {minimum: 12, recommended: 18, unit: in}
+  row: {minimum: 48, recommended: 60, unit: in}
+  intensive: {minimum: 12, recommended: 18, unit: in}
+  matureCanopy: {minimum: 24, recommended: 36, unit: in}
+  rootZoneWidth: {minimum: 18, recommended: 24, unit: in}
+  rootZoneDepth: {minimum: 18, recommended: 24, unit: in}
+  bedEdgeClearance: {value: 12, unit: in}
+  specimenSpacingClass: crown-perennial
+  basis: {confidence: low, summary: Permanent crown spacing with access for mature fern growth., sourceIds: [catalog-editorial-default-v1]}
+- plantId: basil
+  plant: {minimum: 8, recommended: 12, unit: in}
+  row: {minimum: 18, recommended: 24, unit: in}
+  intensive: {minimum: 6, recommended: 10, unit: in}
+  matureCanopy: {minimum: 12, recommended: 18, unit: in}
+  rootZoneWidth: {minimum: 8, recommended: 12, unit: in}
+  rootZoneDepth: {minimum: 6, recommended: 10, unit: in}
+  bedEdgeClearance: {value: 6, unit: in}
+  container: {minimumVolume: 1, volumeUnit: gal, minimumDiameter: 8, diameterUnit: in}
+  basis: {confidence: low, summary: General culinary basil spacing; compact cultivars may be closer., sourceIds: [catalog-editorial-default-v1]}
+- plantId: marigold
+  plant: {minimum: 8, recommended: 12, unit: in}
+  row: {minimum: 12, recommended: 18, unit: in}
+  intensive: {minimum: 8, recommended: 12, unit: in}
+  matureCanopy: {minimum: 10, recommended: 18, unit: in}
+  rootZoneWidth: {minimum: 8, recommended: 12, unit: in}
+  rootZoneDepth: {minimum: 6, recommended: 10, unit: in}
+  bedEdgeClearance: {value: 6, unit: in}
+  container: {minimumVolume: 1, volumeUnit: gal, minimumDiameter: 8, diameterUnit: in}
+  basis: {confidence: low, summary: Species and cultivar size vary widely; review the seed or nursery label., sourceIds: [catalog-editorial-default-v1]}
+- plantId: apple
+  plant: {minimum: 12, recommended: 18, unit: ft}
+  row: {minimum: 20, recommended: 26, unit: ft}
+  matureCanopy: {minimum: 12, recommended: 20, unit: ft}
+  rootZoneWidth: {minimum: 12, recommended: 20, unit: ft}
+  rootZoneDepth: {minimum: 24, recommended: 36, unit: in}
+  bedEdgeClearance: {value: 6, unit: ft}
+  orchard: {withinRow: {minimum: 12, recommended: 18, unit: ft}, betweenRows: {minimum: 20, recommended: 26, unit: ft}}
+  specimenSpacingClass: rootstock-dependent-tree
+  basis: {confidence: low, summary: Rootstock and training system control mature size; choose them before final layout., sourceIds: [psu-home-orchard-spacing]}
+- plantId: pear
+  plant: {minimum: 15, recommended: 20, unit: ft}
+  row: {minimum: 18, recommended: 28, unit: ft}
+  matureCanopy: {minimum: 15, recommended: 22, unit: ft}
+  rootZoneWidth: {minimum: 15, recommended: 22, unit: ft}
+  rootZoneDepth: {minimum: 24, recommended: 36, unit: in}
+  bedEdgeClearance: {value: 7, unit: ft}
+  orchard: {withinRow: {minimum: 15, recommended: 20, unit: ft}, betweenRows: {minimum: 18, recommended: 28, unit: ft}}
+  specimenSpacingClass: rootstock-dependent-tree
+  basis: {confidence: low, summary: Rootstock and training system control mature size; choose them before final layout., sourceIds: [psu-home-orchard-spacing]}
+- plantId: peach
+  plant: {minimum: 14, recommended: 18, unit: ft}
+  row: {minimum: 20, recommended: 22, unit: ft}
+  matureCanopy: {minimum: 14, recommended: 18, unit: ft}
+  rootZoneWidth: {minimum: 14, recommended: 18, unit: ft}
+  rootZoneDepth: {minimum: 24, recommended: 36, unit: in}
+  bedEdgeClearance: {value: 7, unit: ft}
+  orchard: {withinRow: {minimum: 14, recommended: 18, unit: ft}, betweenRows: {minimum: 20, recommended: 22, unit: ft}}
+  specimenSpacingClass: standard-fruit-tree
+  basis: {confidence: medium, summary: General open-center orchard spacing; high-density systems require a training-system override., sourceIds: [psu-peach-production]}
+- plantId: plum
+  plant: {minimum: 12, recommended: 15, unit: ft}
+  row: {minimum: 18, recommended: 20, unit: ft}
+  matureCanopy: {minimum: 12, recommended: 18, unit: ft}
+  rootZoneWidth: {minimum: 12, recommended: 18, unit: ft}
+  rootZoneDepth: {minimum: 24, recommended: 36, unit: in}
+  bedEdgeClearance: {value: 6, unit: ft}
+  orchard: {withinRow: {minimum: 12, recommended: 15, unit: ft}, betweenRows: {minimum: 18, recommended: 20, unit: ft}}
+  specimenSpacingClass: standard-fruit-tree
+  basis: {confidence: low, summary: Species, rootstock, and training system materially change final spacing., sourceIds: [catalog-editorial-default-v1]}
+- plantId: sweet-cherry
+  plant: {minimum: 15, recommended: 20, unit: ft}
+  row: {minimum: 20, recommended: 24, unit: ft}
+  matureCanopy: {minimum: 15, recommended: 22, unit: ft}
+  rootZoneWidth: {minimum: 15, recommended: 22, unit: ft}
+  rootZoneDepth: {minimum: 24, recommended: 36, unit: in}
+  bedEdgeClearance: {value: 7, unit: ft}
+  orchard: {withinRow: {minimum: 15, recommended: 20, unit: ft}, betweenRows: {minimum: 20, recommended: 24, unit: ft}}
+  specimenSpacingClass: rootstock-dependent-tree
+  basis: {confidence: low, summary: Rootstock and training system materially change final spacing., sourceIds: [catalog-editorial-default-v1]}
+- plantId: pecan
+  plant: {minimum: 40, recommended: 60, unit: ft}
+  row: {minimum: 40, recommended: 60, unit: ft}
+  matureCanopy: {minimum: 40, recommended: 60, unit: ft}
+  rootZoneWidth: {minimum: 40, recommended: 60, unit: ft}
+  rootZoneDepth: {minimum: 30, recommended: 48, unit: in}
+  bedEdgeClearance: {value: 20, unit: ft}
+  orchard: {withinRow: {minimum: 40, recommended: 60, unit: ft}, betweenRows: {minimum: 40, recommended: 60, unit: ft}}
+  specimenSpacingClass: large-nut-tree
+  basis: {confidence: high, summary: Conventional mature-orchard spacing; denser systems require an explicit thinning or hedging plan., sourceIds: [uga-pecan-orchard]}
+- plantId: sugar-maple
+  plant: {minimum: 30, recommended: 40, unit: ft}
+  row: {minimum: 35, recommended: 50, unit: ft}
+  matureCanopy: {minimum: 30, recommended: 50, unit: ft}
+  rootZoneWidth: {minimum: 30, recommended: 50, unit: ft}
+  rootZoneDepth: {minimum: 30, recommended: 48, unit: in}
+  bedEdgeClearance: {value: 20, unit: ft}
+  orchard: {withinRow: {minimum: 30, recommended: 40, unit: ft}, betweenRows: {minimum: 35, recommended: 50, unit: ft}}
+  specimenSpacingClass: large-sap-tree
+  basis: {confidence: low, summary: Broad mature-tree baseline; sap collection layout, cultivar, soil, and access require local review., sourceIds: [catalog-editorial-default-v1]}

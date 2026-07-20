@@ -6,3 +6,4 @@ demo-host/data/
 target/
 *.tsbuildinfo
 .env
+.tmp-edge-garden/

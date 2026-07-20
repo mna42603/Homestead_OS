@@ -7,6 +7,9 @@ import { installDemoNetworkIsolation } from "./demo/demoNetwork";
 import { installDemoStorage } from "./demo/demoStorage";
 import { initializeContextAuthority } from "./contextModel";
 import "./styles.css";
+import "./startup.css";
+import "./themeFonts.css";
+import "./gardenModalLayout.css";
 
 const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
 let contextFailure = "";

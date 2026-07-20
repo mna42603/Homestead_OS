@@ -65,7 +65,7 @@ describe("browser-local demo storage", () => {
 
   it("migrates old datasets and refuses future schemas without deleting them", () => {
     const migrated = migrateDemoDataset({ kind: "homestead-demo-dataset", schemaVersion: 0, records: {}, meta: {} });
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(3);
     const raw = JSON.stringify({ kind: "homestead-demo-dataset", schemaVersion: 999, records: {}, meta: {} });
     window.localStorage.setItem(DEMO_NATIVE_STORAGE_KEY, raw);
     active = installDemoStorage(window);
@@ -94,7 +94,34 @@ describe("browser-local demo storage", () => {
     expect(localStorage.getItem("hearthland.garden.growing-areas.v2")).toContain("demo-seed-growing-area");
     expect(active.createExport().records).toHaveProperty("hearthland.garden.growing-areas.v2");
     active.reset();
-    expect(active.datasetSnapshot()?.schemaVersion).toBe(2);
+    expect(active.datasetSnapshot()?.schemaVersion).toBe(3);
+    const gardenRecords = JSON.parse(localStorage.getItem("hearthland.garden.records.v1")!);
+    expect(gardenRecords).toMatchObject({ schemaVersion: 2, riskObservations: [{ id: "demo-garden-observation-aphids" }], mitigationPlans: [{ id: "demo-garden-mitigation-scout", status: "draft" }] });
+  });
+
+  it("upgrades an existing Garden document with empty risk collections without changing its records", () => {
+    const stamp = "2026-07-18T12:00:00.000Z";
+    const existingPlan = { id: "existing-plan", cropId: "tomato" };
+    const migrated = migrateDemoDataset({
+      kind: "homestead-demo-dataset",
+      schemaVersion: 2,
+      seedVersion: "legacy",
+      initializedAt: stamp,
+      updatedAt: stamp,
+      records: {
+        "hearthland.garden.records.v1": JSON.stringify({
+          schemaVersion: 1,
+          areas: [],
+          placements: [],
+          specimens: [],
+          plans: [existingPlan],
+        }),
+      },
+      meta: { starterRecordIds: {} },
+    }, () => new Date(stamp));
+    const garden = JSON.parse(migrated.records["hearthland.garden.records.v1"]);
+    expect(garden).toMatchObject({ schemaVersion: 2, plans: [existingPlan], riskObservations: [], mitigationPlans: [] });
+    expect(migrateDemoDataset(migrated, () => new Date(stamp))).toEqual(migrated);
   });
 
   it("exports allowlisted demo records without secrets or production storage", () => {

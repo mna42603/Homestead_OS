@@ -3,10 +3,11 @@ import { defaultDimensionUnit, dimensionKind, measurement, type DimensionMap } f
 
 export const GROWING_AREA_STORAGE_KEY = "hearthland.garden.growing-areas.v2";
 export const LEGACY_GROWING_AREA_STORAGE_KEY = "hearthland.garden.growing-areas.v1";
-export const GROWING_AREA_SCHEMA_VERSION = 2;
+export const GROWING_AREA_SCHEMA_VERSION = 3;
 
 export type GrowingAreaStatus = "active" | "planned" | "inactive" | "archived";
 export type GrowingAreaSource = { kind: "user" | "import" | "migration"; sourceId: string | null };
+export type GrowingAreaLocation = { latitude: number; longitude: number };
 export type GrowingArea = {
   id: string;
   homesteadId: string;
@@ -21,6 +22,7 @@ export type GrowingArea = {
   capacity: number | null;
   parentAreaId: string | null;
   mapLocationId: string | null;
+  location?: GrowingAreaLocation | null;
   attributes: Record<string, unknown>;
   tags: string[];
   userOverrides: Record<string, unknown>;
@@ -80,6 +82,9 @@ export function migrateGrowingArea(value: unknown, stamp = now()): GrowingArea {
   const status = ["active", "planned", "inactive", "archived"].includes(text(value.status)) ? text(value.status) as GrowingAreaStatus : "active";
   const type = agricultureRegistry.typeById.get(text(value.typeId));
   const dimensions = migrateDimensions(value.dimensions);
+  const rawLocation = isRecord(value.location) ? value.location : null;
+  const latitude = Number(rawLocation?.latitude), longitude = Number(rawLocation?.longitude);
+  const location = rawLocation && Number.isFinite(latitude) && Number.isFinite(longitude) ? { latitude, longitude } : null;
   return {
     id: text(value.id),
     homesteadId: text(value.homesteadId, "local"),
@@ -94,6 +99,7 @@ export function migrateGrowingArea(value: unknown, stamp = now()): GrowingArea {
     capacity: value.capacity === null || value.capacity === undefined ? null : Number(value.capacity),
     parentAreaId: text(value.parentAreaId) || null,
     mapLocationId: text(value.mapLocationId) || null,
+    location,
     attributes: isRecord(value.attributes) ? value.attributes : {},
     tags: Array.isArray(value.tags) ? value.tags.filter((item): item is string => typeof item === "string") : [],
     userOverrides: isRecord(value.userOverrides) ? value.userOverrides : {},
@@ -154,7 +160,9 @@ export function validateGrowingArea(draft: GrowingAreaDraft, areas: GrowingArea[
   if (!type || type.deprecated) errors.push({ field: "typeId", code: "unknown", message: "Choose an available growing-area type." });
   if (type && !type.supportedShapes.includes(draft.shape)) errors.push({ field: "shape", code: "unsupported", message: `${type.name} does not support the selected shape.` });
   if (type) for (const id of type.requiredDimensions) if (!(draft.dimensions[id]?.value > 0)) errors.push({ field: id, code: "positive", message: `${id} must be greater than zero.` });
+  if (type) for (const id of type.requiredFields) { const value = draft.attributes[id]; if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) errors.push({ field: id, code: "required", message: `${agricultureRegistry.fieldById.get(id)?.name ?? id} is required.` }); }
   if (draft.quantity < 1 || !Number.isInteger(draft.quantity)) errors.push({ field: "quantity", code: "range", message: "Quantity must be a whole number of at least one." });
+  if (draft.location && (draft.location.latitude < -90 || draft.location.latitude > 90 || draft.location.longitude < -180 || draft.location.longitude > 180)) errors.push({ field: "location", code: "coordinates", message: "Choose a valid latitude and longitude." });
   if (draft.parentAreaId) {
     if (draft.parentAreaId === editingId) errors.push({ field: "parentAreaId", code: "cycle", message: "A growing area cannot contain itself." });
     const byId = new Map(areas.map((area) => [area.id, area]));
@@ -183,6 +191,19 @@ export function createGrowingArea(draft: GrowingAreaDraft, context: MutationCont
   const stamp = now();
   const area = migrateGrowingArea({ ...draft, id: draft.id || crypto.randomUUID(), createdAt: stamp, updatedAt: stamp, source: { kind: "user", sourceId: null } }, stamp);
   if (document.areas.some((item) => item.id === area.id)) return { ok: false, reason: "conflict", message: "A growing area with this stable ID already exists." };
+  persist({ ...document, areas: [...document.areas, area] }, storage);
+  return { ok: true, area };
+}
+
+export function copyGrowingArea(id: string, newName: string, context: MutationContext = {}, storage: Storage = localStorage): MutationResult {
+  const denied = authorize(context); if (denied) return denied;
+  const document = loadGardenRepository(storage), source = document.areas.find((area) => area.id === id);
+  if (!source) return { ok: false, reason: "missing", message: "The growing area is no longer available." };
+  const name = newName.trim();
+  if (!name) return { ok: false, reason: "validation", message: "Enter a name for the copied growing area.", errors: [{ field: "name", code: "required", message: "A new name is required." }] };
+  if (name.localeCompare(source.name, undefined, { sensitivity: "accent" }) === 0 || document.areas.some((area) => area.name.localeCompare(name, undefined, { sensitivity: "accent" }) === 0)) return { ok: false, reason: "validation", message: "Use a new, unique name for the copied growing area.", errors: [{ field: "name", code: "unique", message: "A new, unique name is required." }] };
+  const stamp = now();
+  const area = migrateGrowingArea({ ...source, id: crypto.randomUUID(), name, quantity: 1, status: source.status === "archived" ? "active" : source.status, createdAt: stamp, updatedAt: stamp, archivedAt: null, source: { kind: "user", sourceId: source.id } }, stamp);
   persist({ ...document, areas: [...document.areas, area] }, storage);
   return { ok: true, area };
 }
@@ -227,7 +248,7 @@ export function saveCatalogOverride(override: Omit<GardenCatalogOverride, "updat
 }
 
 export function materialChangePreview(current: GrowingArea, draft: GrowingAreaDraft, dependencies: GrowingAreaDependency[]) {
-  const changed = ["typeId", "shape", "dimensions", "quantity", "parentAreaId", "mapLocationId", "attributes"].filter((field) => JSON.stringify(current[field as keyof GrowingArea]) !== JSON.stringify(draft[field as keyof GrowingAreaDraft]));
+  const changed = ["typeId", "shape", "dimensions", "quantity", "parentAreaId", "mapLocationId", "location", "attributes"].filter((field) => JSON.stringify(field === "location" ? current.location ?? null : current[field as keyof GrowingArea]) !== JSON.stringify(field === "location" ? draft.location ?? null : draft[field as keyof GrowingAreaDraft]));
   return { changedFields: changed, futureRecordsAffected: dependencies.filter((item) => !item.protected).length, completedHistoryPreserved: dependencies.filter((item) => item.protected).length };
 }
 

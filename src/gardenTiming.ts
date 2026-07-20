@@ -25,6 +25,7 @@ export type TimingOperation = {
   overridePreserved: boolean;
 };
 export type EnvironmentKind = EnvironmentTimingProfile["id"];
+export type PlanningSeason = "spring" | "summer" | "fall" | "winter";
 export type EnvironmentContext = {
   kind: EnvironmentKind;
   name: string;
@@ -36,7 +37,7 @@ export type CropTimingRequest = {
   variety?: PlantVariety;
   climate: ClimateProfile;
   environment: EnvironmentContext;
-  season: "spring" | "fall";
+  season: PlanningSeason;
   plantingAreaId?: string;
   selectedPlantingDate?: DateOnly;
   actualPlantingDate?: DateOnly;
@@ -45,7 +46,7 @@ export type CropTimingRequest = {
 export type CropTimingResult = {
   cropId: string;
   varietyId: string | null;
-  season: "spring" | "fall";
+  season: PlanningSeason;
   operations: TimingOperation[];
   observations: Array<{ id: "planting"; date: DateOnly; state: "observation" }>;
   confidence: Confidence;
@@ -145,6 +146,18 @@ function profileForEnvironment(kind: EnvironmentKind) {
   return profile;
 }
 
+const seasonMonths: Record<"north" | "south", Record<PlanningSeason, [number, number]>> = {
+  north: { spring: [3, 5], summer: [6, 8], fall: [9, 11], winter: [12, 2] },
+  south: { spring: [9, 11], summer: [12, 2], fall: [3, 5], winter: [6, 8] },
+};
+
+function lastDay(year: number, month: number) { return new Date(Date.UTC(year, month, 0)).getUTCDate(); }
+function seasonalCalendarWindow(season: PlanningSeason, hemisphere: Hemisphere, year: number): DateWindow {
+  const region = hemisphere === "south" ? "south" : "north";
+  const [startMonth, endMonth] = seasonMonths[region][season], endYear = endMonth < startMonth ? year + 1 : year;
+  return { start: `${year}-${String(startMonth).padStart(2, "0")}-01`, end: `${endYear}-${String(endMonth).padStart(2, "0")}-${lastDay(endYear, endMonth)}` };
+}
+
 export function environmentForGrowingArea(area: GrowingArea): EnvironmentContext {
   const type = agricultureRegistry.typeById.get(area.typeId);
   if (!type) throw new Error(`Unknown growing-area type ${area.typeId}`);
@@ -152,7 +165,8 @@ export function environmentForGrowingArea(area: GrowingArea): EnvironmentContext
   const heated = area.attributes.heated === true;
   let kind: EnvironmentKind = "open";
   if (tags.has("indoor") || tags.has("controlled")) kind = "indoor";
-  else if (tags.has("greenhouse")) kind = heated ? "heated-greenhouse" : "unheated-greenhouse";
+  else if (heated && (tags.has("greenhouse") || tags.has("high-tunnel") || tags.has("covered"))) kind = "heated-greenhouse";
+  else if (tags.has("greenhouse")) kind = "unheated-greenhouse";
   else if (tags.has("high-tunnel")) kind = "tunnel";
   else if (tags.has("cold-frame")) kind = "cold-frame";
   else if (tags.has("covered")) kind = "protected";
@@ -160,7 +174,11 @@ export function environmentForGrowingArea(area: GrowingArea): EnvironmentContext
   const maintained = raw && typeof raw === "object" && "normalized" in raw && Number.isFinite(Number((raw as { normalized: unknown }).normalized))
     ? { value: Number((raw as { normalized: unknown }).normalized), unit: "F" as const }
     : undefined;
-  return { kind, name: profileForEnvironment(kind).name, maintainedMinimumTemperature: maintained, artificialLighting: area.attributes["artificial-lighting"] === true };
+  return { kind, name: heated && kind === "heated-greenhouse" ? `${type.name} with active heat` : profileForEnvironment(kind).name, maintainedMinimumTemperature: maintained, artificialLighting: area.attributes["artificial-lighting"] === true };
+}
+
+export function planningSeasonsForGrowingArea(area: GrowingArea): PlanningSeason[] {
+  return profileForEnvironment(environmentForGrowingArea(area).kind).frostIndependent ? ["spring", "summer", "fall", "winter"] : ["spring", "fall"];
 }
 
 function operation(id: TimingOperation["id"], label: string, guidanceWindow: DateWindow | null, basis: string[], overrides: CropTimingRequest["manualOverrides"], state: "recommendation" | "prediction" = "recommendation"): TimingOperation {
@@ -182,21 +200,27 @@ export function calculateCropTiming(request: CropTimingRequest): CropTimingResul
   const seedStarted = methods.includes("indoor-seed-start");
   const directSown = methods.includes("direct-sow");
   const warnings: TimingWarning[] = [];
-  const frostDate = season === "spring" ? climate.averageLastSpringFrost : climate.averageFirstFallFrost;
-  if (!frostDate && !environmentProfile.frostIndependent) warnings.push(warning("missing-frost-date", `Enter the average ${season === "spring" ? "last spring" : "first fall"} frost date before calendar guidance can be calculated.`));
-  if (climate.latitude === null || climate.longitude === null) warnings.push(warning("missing-location", "Farm Profile coordinates are missing; regional confidence is reduced."));
+  const frostDate = season === "spring" ? climate.averageLastSpringFrost : season === "fall" ? climate.averageFirstFallFrost : "";
+  if (!frostDate && !environmentProfile.frostIndependent && (season === "spring" || season === "fall")) warnings.push(warning("missing-frost-date", `Enter the average ${season === "spring" ? "last spring" : "first fall"} frost date before calendar guidance can be calculated.`));
+  if (!environmentProfile.frostIndependent && (season === "summer" || season === "winter")) warnings.push(warning("unsupported-season", `${environment.name} supports spring and fall planning only.`));
+  if (climate.latitude === null || climate.longitude === null) warnings.push(warning("missing-location", "Farm location is not set, so local timing may be less accurate."));
   if (!climate.hardinessZone) warnings.push(warning("missing-zone", "No climate or hardiness zone is configured."));
-  if (climate.hemisphere === "unknown") warnings.push(warning("missing-hemisphere", "Hemisphere is unknown; seasonal labels cannot be regionally verified."));
-  if (climate.climateFramework.id === "unknown") warnings.push(warning("unknown-climate-framework", "No compatible regional climate framework is configured; frost dates must be supplied explicitly."));
+  if (climate.hemisphere === "unknown") warnings.push(warning("missing-hemisphere", "The farm's region is not set, so the seasons cannot be confirmed."));
+  if (climate.climateFramework.id === "unknown") warnings.push(warning("unknown-climate-framework", "Regional climate information is not set. Enter frost dates to calculate planting dates."));
   if (!maturity) warnings.push(warning("missing-maturity", "The catalog has no maturity range for this crop."));
   if (!germination) warnings.push(warning("missing-germination", "The catalog has no germination range for this crop."));
-  if (crop.photoperiod === undefined) warnings.push(warning("unknown-photoperiod", "Photoperiod response is not present in this catalog version."));
-  if (climate.medianGrowingSeasonDays !== null && maturity && climate.medianGrowingSeasonDays < maturity[1] + (seedling?.[1] ?? 0)) warnings.push(warning("short-season", "The estimated frost-free season is shorter than the upper crop establishment and maturity range."));
-  if (environmentProfile.frostIndependent && !environment.maintainedMinimumTemperature && environment.kind !== "indoor") warnings.push(warning("missing-maintained-temperature", "A frost-independent schedule requires a maintained minimum temperature to verify feasibility."));
+  if (crop.photoperiod === undefined) warnings.push(warning("unknown-photoperiod", "Day-length sensitivity is not listed for this crop, so timing uses climate and maturity data only."));
+  if (!environmentProfile.frostIndependent && climate.medianGrowingSeasonDays !== null && maturity && climate.medianGrowingSeasonDays < maturity[1] + (seedling?.[1] ?? 0)) warnings.push(warning("short-season", "This crop may not have enough frost-free days to reach maturity."));
+  if (environmentProfile.frostIndependent && !environment.maintainedMinimumTemperature && environment.kind !== "indoor") warnings.push(warning("missing-maintained-temperature", "Enter the lowest maintained temperature to check cold-season growing."));
 
   let plantingWindow: DateWindow | null = null;
   const basis = [`${season} ${environment.name}`, `frost tolerance: ${crop.frostTolerance}`, `timing rules ${agricultureRegistry.timing.version}`];
-  if (frostDate && frostProfile) {
+  if (environmentProfile.frostIndependent) {
+    const reference = climate.averageLastSpringFrost || climate.averageFirstFallFrost;
+    const year = DATE_ONLY.exec(reference)?.[1] ? Number(DATE_ONLY.exec(reference)![1]) : new Date().getFullYear();
+    plantingWindow = seasonalCalendarWindow(season, climate.hemisphere, year);
+    basis.push("frost-independent calendar season");
+  } else if (frostDate && frostProfile) {
     if (season === "spring") {
       plantingWindow = window(
         addDateOnlyDays(frostDate, frostProfile.springOffsetDays[0] - environmentProfile.springExtensionDays[1]),
@@ -229,7 +253,7 @@ export function calculateCropTiming(request: CropTimingRequest): CropTimingResul
   const harvestAnchor = operations.find((item) => item.id === "transplant")?.effectiveWindow ?? operations.find((item) => item.id === "direct-sow")?.effectiveWindow ?? plantingWindow;
   operations.push(operation("harvest", "Expected harvest", harvestAnchor && maturity ? addRange(harvestAnchor, maturity) : null, [...basis, "catalog maturity range"], request.manualOverrides, "prediction"));
   if (!directSown && !transplanted) warnings.push(warning("non-seed-propagation", "This crop uses establishment or vegetative propagation; no seed-start or direct-sow operation applies."));
-  for (const item of operations) if (item.overridePreserved && item.guidanceWindow && item.effectiveWindow && (item.effectiveWindow.start !== item.guidanceWindow.start || item.effectiveWindow.end !== item.guidanceWindow.end)) warnings.push(warning("manual-override-differs", `${item.label} retains a manual override that differs from current guidance.`));
+  for (const item of operations) if (item.overridePreserved && item.guidanceWindow && item.effectiveWindow && (item.effectiveWindow.start !== item.guidanceWindow.start || item.effectiveWindow.end !== item.guidanceWindow.end)) warnings.push(warning("manual-override-differs", `${item.label} uses your saved dates instead of the newly recommended dates.`));
 
   const expected = 8;
   const available = [climate.latitude !== null && climate.longitude !== null, climate.hemisphere !== "unknown", Boolean(frostDate) || environmentProfile.frostIndependent, Boolean(climate.hardinessZone), climate.medianGrowingSeasonDays !== null, Boolean(germination), Boolean(maturity), methods.length > 0].filter(Boolean).length;
@@ -243,7 +267,7 @@ export function calculateCropTiming(request: CropTimingRequest): CropTimingResul
     confidence: confidence(available, expected),
     warnings,
     assessments: {
-      climateSuitability: { status: frostDate || environmentProfile.frostIndependent ? "conditional" : "unknown", reasons: frostDate ? ["Frost dates are planning estimates or user overrides."] : ["Frost anchor is missing."] },
+      climateSuitability: { status: frostDate || environmentProfile.frostIndependent ? "conditional" : "unknown", reasons: frostDate ? ["Frost dates are planning estimates or user overrides."] : environmentProfile.frostIndependent ? ["The configured environment supports frost-independent planning."] : ["Frost anchor is missing."] },
       currentSeasonTiming: { status: operations.some((item) => item.guidanceWindow) ? "conditional" : "unknown", reasons: operations.some((item) => item.guidanceWindow) ? ["Bounded date windows were calculated."] : ["A calendar anchor or crop duration is missing."] },
       growingMethodFit: { status: methods.length ? "suitable" : "unknown", reasons: methods.length ? [`Catalog methods: ${methods.join(", ")}.`] : ["Propagation method is unknown."] },
       areaCapacity: { status: "unknown", reasons: ["Crop spacing or site requirement is not present in this catalog version; capacity was not invented."] },
@@ -255,7 +279,7 @@ export function calculateCropTiming(request: CropTimingRequest): CropTimingResul
   };
 }
 
-export function calculateAreaCropTiming(area: GrowingArea, crop: CropDefinition, climate: ClimateProfile, season: "spring" | "fall" = "spring") {
+export function calculateAreaCropTiming(area: GrowingArea, crop: CropDefinition, climate: ClimateProfile, season: PlanningSeason = "spring") {
   const rawOverrides = area.userOverrides.timing;
   const manualOverrides = rawOverrides && typeof rawOverrides === "object" ? rawOverrides as CropTimingRequest["manualOverrides"] : undefined;
   return calculateCropTiming({ crop, climate, environment: environmentForGrowingArea(area), season, plantingAreaId: area.id, manualOverrides });
@@ -285,12 +309,12 @@ export function calculateCoverCropTiming(request: CoverCropTimingRequest): Cover
   }
   if (request.predecessor?.relationshipSelected) {
     const anchor = request.predecessor.actualReleaseDate ?? request.predecessor.plannedEndDate;
-    if (!anchor) { guidance = null; warnings.push(warning("unresolved-predecessor", "The predecessor has no planned or actual release date; sowing guidance remains unresolved.")); }
+    if (!anchor) { guidance = null; warnings.push(warning("unresolved-predecessor", "Add the date the current crop leaves this bed before planning the next crop.")); }
     else {
       const relative = point(addDateOnlyDays(anchor, request.predecessor.offsetDays));
-      if (request.predecessor.offsetDays < 0) warnings.push(warning("predecessor-overlap", "The selected negative offset overlaps the predecessor; confirm that relay sowing is agronomically valid."));
+      if (request.predecessor.offsetDays < 0) warnings.push(warning("predecessor-overlap", "The next crop starts before the current crop leaves the bed. Continue only if the overlap is intentional."));
       guidance = guidance ? intersect([guidance, relative]) : relative;
-      if (!guidance) warnings.push(warning("anchor-outside-season", "The predecessor-relative sowing date falls outside a component seasonal window."));
+      if (!guidance) warnings.push(warning("anchor-outside-season", "The planned start date is outside this cover crop's normal planting season."));
     }
   }
   const maxEstablishment = Math.max(...request.components.map((item) => item.establishmentDays[1]));
@@ -301,14 +325,14 @@ export function calculateCoverCropTiming(request: CoverCropTimingRequest): Cover
     guidance = constrained;
   }
   const temperature = request.soilTemperature ?? request.airTemperature;
-  if (!temperature) warnings.push(warning("missing-temperature", "Expected soil and air temperature are missing; germination confidence is reduced."));
+  if (!temperature) warnings.push(warning("missing-temperature", "Soil and air temperatures are not set, so germination timing is less certain."));
   else {
     const value = temperatureF(temperature);
     const tooCold = request.components.filter((item) => value < temperatureF({ value: item.germinationTemperature.minimum, unit: item.germinationTemperature.unit }));
     if (tooCold.length) { guidance = null; warnings.push(warning("temperature-below-germination", `Expected temperature is below the catalog minimum for ${tooCold.map((item) => item.name).join(", ")}; no suitable recommended window remains.`)); }
   }
   const effective = request.manualSowingOverride ?? guidance;
-  if (request.manualSowingOverride && guidance && (request.manualSowingOverride.start !== guidance.start || request.manualSowingOverride.end !== guidance.end)) warnings.push(warning("manual-override-differs", "The manual sowing override is preserved and differs from current guidance."));
+  if (request.manualSowingOverride && guidance && (request.manualSowingOverride.start !== guidance.start || request.manualSowingOverride.end !== guidance.end)) warnings.push(warning("manual-override-differs", "Your saved sowing dates differ from the newly recommended dates."));
   if (request.nextCropDate && effective && daysBetweenDateOnly(effective.end, request.nextCropDate) < maxEstablishment) warnings.push(warning("insufficient-establishment", "The effective sowing date leaves too little time for establishment before the next crop."));
   const plantingAnchor = request.actualPlantingDate ?? request.selectedPlantingDate;
   const germinationRange: NumberRange = [Math.min(...request.components.map((item) => item.germinationDays[0])), Math.max(...request.components.map((item) => item.germinationDays[1]))];
@@ -317,7 +341,8 @@ export function calculateCoverCropTiming(request: CoverCropTimingRequest): Cover
   const germinationWindow = plantingAnchor ? addRange(point(plantingAnchor), germinationRange) : null;
   const emergenceWindow = plantingAnchor && emergenceRange ? addRange(point(plantingAnchor), emergenceRange) : null;
   if (!plantingAnchor) warnings.push(warning("missing-planting-anchor", "Select or record a planting date before germination and emergence can be predicted."));
-  if (!emergenceRange) warnings.push(warning("missing-emergence-range", "At least one component lacks emergence data; no mixture emergence prediction was invented."));
+  if (!emergenceRange) warnings.push(warning("missing-emergence-range", "Emergence timing is unavailable for at least one crop in this mix, so no emergence date is shown."));
+  if (request.observedEmergenceDate && emergenceWindow && (request.observedEmergenceDate < emergenceWindow.start || request.observedEmergenceDate > emergenceWindow.end)) warnings.push(warning("emergence-outside-prediction", "Observed emergence was outside the predicted window. The observation is preserved; review temperature, moisture, seed condition, and field notes."));
   let termination: DateWindow | null = null;
   if (request.terminationStrategy.type === "planting-green") {
     if (request.nextCropDate) termination = point(request.nextCropDate); else warnings.push(warning("missing-next-crop", "Planting-green termination requires the next crop target date."));
@@ -358,4 +383,4 @@ export function calculateCoverCropTiming(request: CoverCropTimingRequest): Cover
   };
 }
 
-export function seasonLabel(hemisphere: Hemisphere, season: "spring" | "fall") { return hemisphere === "unknown" ? season : `${season} (${hemisphere}ern hemisphere)`; }
+export function seasonLabel(hemisphere: Hemisphere, season: PlanningSeason) { return hemisphere === "unknown" ? season : `${season} (${hemisphere}ern hemisphere)`; }

@@ -1,3 +1,12 @@
 id: heating-methods
 name: heating-methods
-options: []
+options:
+  - {id: electric-heater, name: Electric heater}
+  - {id: propane-heater, name: Propane heater}
+  - {id: natural-gas-heater, name: Natural gas heater}
+  - {id: wood-biomass, name: Wood or biomass heat}
+  - {id: hydronic, name: Hydronic heat}
+  - {id: heat-mat, name: Heat mat or soil cable}
+  - {id: geothermal, name: Geothermal}
+  - {id: passive-solar, name: Passive solar thermal mass}
+  - {id: other, name: Other}

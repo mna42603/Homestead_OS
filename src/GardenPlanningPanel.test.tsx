@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it } from "vitest";
+import { GardenPlanningPanel, movePlanToNextViableDates } from "./GardenPlanningPanel";
+import type { ClimateProfile } from "./climateProfile";
+import { listGardenPlans, listPlacements } from "./gardenRecords";
+import { migrateGrowingArea } from "./growingAreaStorage";
+import { listTasks } from "./taskRepository";
+
+afterEach(() => { document.body.innerHTML = ""; localStorage.clear(); });
+const area = migrateGrowingArea({ id: "area-planner", homesteadId: "home", name: "Kitchen bed", typeId: "wood-raised-bed", status: "active", shape: "rectangle", dimensions: { length: 12, width: 4, depth: 1 }, quantity: 1, attributes: { "sun-exposure": "full-sun", "growing-medium": "soil", "irrigation-method": "drip", "usable-soil-depth": 12 }, location: { latitude: 41.58, longitude: -93.62 }, userOverrides: {}, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+const orchard = migrateGrowingArea({ id: "area-orchard", homesteadId: "home", name: "North orchard", typeId: "orchard", status: "active", shape: "rectangle", dimensions: { length: 120, width: 80 }, quantity: 1, attributes: { "sun-exposure": "full-sun", "irrigation-method": "drip" }, location: { latitude: 41.58, longitude: -93.62 }, userOverrides: {}, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" });
+const climate: ClimateProfile = { latitude: 41.58, longitude: -93.62, hemisphere: "north", hardinessZone: "6b", zoneNumber: 6, zoneBand: "b", averageLastSpringFrost: "2026-04-20", averageFirstFallFrost: "2026-10-15", medianGrowingSeasonDays: 178, climateFramework: { id: "usda-2023", label: "USDA Plant Hardiness Zone Map (2023)" }, source: { provider: "test", description: "Synthetic" }, calculatedAt: "2026-01-01T00:00:00.000Z", overrides: {} };
+
+describe("Garden guided planning UI", () => {
+  it("keeps generated planting dates on or after today and rolls expired seasons forward", () => {
+    const stage = (stageId: "transplant" | "harvest", selectedDate: string, start: string, end: string) => ({ id: stageId, stageId, label: stageId, recommendedWindow: { start, end }, selectedDate, actualDate: null, enabled: true, taskId: null, scheduleId: null, calendarEventId: null });
+    const rolled = movePlanToNextViableDates([stage("transplant", "2026-04-15", "2026-04-01", "2026-04-30"), stage("harvest", "2026-07-15", "2026-07-01", "2026-07-30")], "2026-07-19");
+    expect(rolled.map((item) => item.selectedDate)).toEqual(["2027-04-15", "2027-07-15"]);
+    const currentWindow = movePlanToNextViableDates([stage("transplant", "2026-07-10", "2026-07-01", "2026-07-30"), stage("harvest", "2026-08-10", "2026-08-01", "2026-08-30")], "2026-07-19");
+    expect(currentWindow.map((item) => item.selectedDate)).toEqual(["2026-07-19", "2026-08-19"]);
+  });
+
+  it("offers tree crops and perennial establishment methods for orchard areas", async () => {
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPlanningPanel area={orchard} climate={climate} season="spring" />));
+    const planButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes("Plan a crop"))!;
+    await act(async () => planButton.click());
+    const plantSelect = [...host.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.parentElement?.textContent?.includes("Plant or crop"))!;
+    expect([...plantSelect.options].map((option) => option.text)).toEqual(["Choose a plant", "Apple tree", "Pear tree", "Peach tree", "Plum tree", "Sweet cherry tree", "Pecan tree", "Sugar maple tree"]);
+    const propagationSelect = [...host.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.parentElement?.textContent?.includes("Propagation"))!;
+    expect([...propagationSelect.options].map((option) => option.text)).toContain("Perennial establishment");
+    expect(host.textContent).toContain("Track each plant");
+    const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text))!;
+    await act(async () => button("Calculate guidance").click());
+    const proceed = host.querySelector<HTMLInputElement>(".proceed-choice input"); if (proceed) await act(async () => proceed.click());
+    await act(async () => button("Accept plan and create work").click());
+    expect(host.textContent).not.toContain("What should happen after bed release?");
+    expect(host.querySelector(".follow-on-planner")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("supports form-first planning, keyboard/button timeline shifts, exact dates, companion choice, and explicit idempotent acceptance", async () => {
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPlanningPanel area={area} climate={climate} season="spring" />));
+    const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent?.includes(text))!;
+    await act(async () => button("Plan a crop").click());
+    expect(host.textContent).toContain("What do you want to grow?"); expect(host.textContent).toContain("Required"); expect(host.textContent).toContain("Optional");
+    for (const label of ["Plant or crop", "Variety", "Propagation", "Placement scope", "Location label", "Quantity", "Spacing"]) expect(host.querySelector(`button[aria-label="Help for ${label}"]`)).toBeTruthy();
+    const placementScope = [...host.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.parentElement?.textContent?.includes("Placement scope"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(placementScope, "section"); placementScope.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => button("Calculate guidance").click());
+    expect(host.textContent).toContain("Complete the following required field: location label.");
+    expect(host.textContent).not.toContain("propagation method, valid quantity");
+    const locationLabel = [...host.querySelectorAll<HTMLInputElement>("input")].find((input) => input.parentElement?.textContent?.includes("Location label"))!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(locationLabel, "North half"); locationLabel.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => button("Calculate guidance").click());
+    expect(host.querySelector(".timeline-track[tabindex='0']")).toBeTruthy();
+    expect(host.textContent).toContain("Recommended"); expect(host.textContent).toContain("Selected date"); expect(host.textContent).toContain("Actual field date");
+    expect(host.textContent).toContain("Things to review");
+    expect(host.textContent).toContain("Soil pH is not set");
+    expect(host.textContent).not.toContain("Photoperiod response");
+    const reviewItems = [...host.querySelectorAll(".plan-warnings > ul:first-of-type li")].map((item) => item.textContent);
+    expect(new Set(reviewItems).size).toBe(reviewItems.length);
+    expect(host.querySelector('button[aria-label="Help for Selected date"]')).toBeTruthy();
+    const selectedInput = [...host.querySelectorAll<HTMLInputElement>(".stage-row input[type='date']")].find((input) => Boolean(input.value))!; const before = selectedInput.value;
+    await act(async () => button("1 day").click());
+    expect(selectedInput.value).not.toBe(before);
+    const companion = button("Add companion");
+    if (companion) await act(async () => companion.click());
+    expect(listGardenPlans().find((item) => item.placementRelationship === "primary")?.companionPlanIds.length).toBe(1);
+    const proceed = host.querySelector<HTMLInputElement>(".proceed-choice input"); if (proceed) await act(async () => proceed.click());
+    await act(async () => button("Accept plan and create work").click());
+    expect(host.textContent).toContain("Plan accepted once"); expect(listPlacements()).toHaveLength(2); expect(listTasks().length).toBeGreaterThan(1);
+    expect(host.textContent).toContain("What should happen after bed release?");
+    expect(host.querySelector('button[aria-label="Help for Follow-on plan"]')).toBeTruthy();
+    const immediateChoice = [...host.querySelectorAll<HTMLInputElement>("input[type='radio']")].find((input) => input.parentElement?.textContent?.includes("immediately"))!;
+    await act(async () => immediateChoice.click());
+    expect(host.textContent).toContain("immediately after this bed becomes available");
+    expect(host.textContent).not.toContain("Preview anchor");
+    expect(host.textContent).not.toContain("offset");
+    expect(host.textContent).not.toContain("advisory");
+    const openChoice = [...host.querySelectorAll<HTMLInputElement>("input[type='radio']")].find((input) => input.parentElement?.textContent?.includes("Leave the area open"))!;
+    await act(async () => openChoice.click()); await act(async () => button("Confirm follow-on choice").click());
+    expect(host.textContent).toContain("No follow-on plan or work was created");
+    const delayChoice = [...host.querySelectorAll<HTMLInputElement>("input[type='radio']")].find((input) => input.parentElement?.textContent?.includes("another crop after a delay"))!;
+    await act(async () => delayChoice.click());
+    const plantingType = [...host.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.parentElement?.textContent?.includes("Next planting type"))!;
+    expect([...plantingType.options].map((option) => option.text)).toEqual(["Regular garden crop", "Cover crop"]);
+    const nextCrop = [...host.querySelectorAll<HTMLSelectElement>("select")].find((select) => select.parentElement?.textContent?.includes("Next crop"))!;
+    expect(nextCrop.options.length).toBeGreaterThan(5);
+    const differentCrop = [...nextCrop.options].find((option) => option.value !== listGardenPlans().find((item) => item.placementRelationship === "primary")?.cropId)!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")!.set!.call(nextCrop, differentCrop.value); nextCrop.dispatchEvent(new Event("change", { bubbles: true })); });
+    await act(async () => button("Confirm follow-on choice").click());
+    expect(host.textContent).toContain("Review its dates before accepting the plan");
+    expect(listGardenPlans().some((item) => item.placementRelationship === "succession" && item.cropId === differentCrop.value)).toBe(true);
+    await act(async () => root.unmount());
+  });
+});

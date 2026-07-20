@@ -6,6 +6,7 @@ import {
   calculateCoverCropTiming,
   calculateCropTiming,
   daysBetweenDateOnly,
+  planningSeasonsForGrowingArea,
   type EnvironmentContext,
 } from "./gardenTiming";
 
@@ -57,6 +58,23 @@ describe("Garden crop timing", () => {
     expect(tunnelResult.operations.find((item) => item.id === "protection")?.state).toBe("recommendation");
   });
 
+  it("offers four calendar seasons only to indoor and heated growing areas", () => {
+    const area = (typeId: string, attributes: Record<string, unknown> = {}) => ({ typeId, attributes } as import("./growingAreaStorage").GrowingArea);
+    expect(planningSeasonsForGrowingArea(area("in-ground-garden"))).toEqual(["spring", "fall"]);
+    expect(planningSeasonsForGrowingArea(area("indoor-growing-rack"))).toEqual(["spring", "summer", "fall", "winter"]);
+    expect(planningSeasonsForGrowingArea(area("freestanding-greenhouse", { heated: true }))).toEqual(["spring", "summer", "fall", "winter"]);
+    expect(planningSeasonsForGrowingArea(area("freestanding-greenhouse", { heated: false }))).toEqual(["spring", "fall"]);
+    expect(planningSeasonsForGrowingArea(area("high-tunnel", { heated: true }))).toEqual(["spring", "summer", "fall", "winter"]);
+  });
+
+  it("calculates hemisphere-aware summer and winter windows for frost-independent environments", () => {
+    const summer = calculateCropTiming({ crop: crop("lettuce"), climate: climate(), environment: indoor, season: "summer" });
+    const winter = calculateCropTiming({ crop: crop("lettuce"), climate: climate(), environment: heated, season: "winter" });
+    expect(summer.operations.find((item) => item.id === "direct-sow")?.guidanceWindow).toEqual({ start: "2026-06-01", end: "2026-08-31" });
+    expect(winter.operations.find((item) => item.id === "direct-sow")?.guidanceWindow).toEqual({ start: "2026-12-01", end: "2027-02-28" });
+    expect(summer.warnings.map((item) => item.code)).not.toContain("missing-frost-date");
+  });
+
   it("does not invent transplant steps for direct-sow-only crops", () => {
     const result = calculateCropTiming({ crop: crop("carrot"), climate: climate(), environment: open, season: "spring" });
     expect(result.operations.map((item) => item.id)).toEqual(["direct-sow", "harvest"]);
@@ -105,6 +123,14 @@ describe("cover-crop timing", () => {
     expect(result.observedEmergence).toEqual({ date: "2026-09-12", state: "observation" });
     expect(result.outputStates).toMatchObject({ sowing: "recommendation", germination: "prediction", emergence: "prediction", observedEmergence: "observation", termination: "recommendation" });
     expect(result.basis).toContain("component sowing and establishment ranges");
+  });
+
+  it("recalculates predictions from delayed actual sowing while preserving recommendation and outside observations", () => {
+    const result = calculateCoverCropTiming({ components: [cover("crimson-clover")], climate: climate(), environment: open, selectedPlantingDate: "2026-09-01", actualPlantingDate: "2026-09-10", observedEmergenceDate: "2026-10-05", terminationStrategy: { type: "before-next-crop", method: "mechanical", leadDays: [14, 21] }, nextCropDate: "2027-04-15" });
+    expect(result.recommendedSowingWindow).not.toBeNull();
+    expect(result.predictedGerminationWindow).toEqual({ start: "2026-09-17", end: "2026-09-25" });
+    expect(result.observedEmergence?.date).toBe("2026-10-05");
+    expect(result.warnings.map((item) => item.code)).toContain("emergence-outside-prediction");
   });
 
   it("intersects cover-crop guidance with environment extension and explicit temperature constraints", () => {

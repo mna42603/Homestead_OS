@@ -1,6 +1,7 @@
 import { agricultureRegistry } from "./agricultureConfig";
 import { allEvents, updateEvent } from "./eventRepository";
 import { loadGrowingAreas, type GrowingArea, type GrowingAreaDependency } from "./growingAreaStorage";
+import { listGardenPlans, listPlacements, listSpecimens, movePlacement, saveGardenPlan, updateSpecimen } from "./gardenRecords";
 import { loadSchedule, updateSchedule } from "./scheduling";
 import { listTasks, updateTask } from "./taskRepository";
 
@@ -12,18 +13,23 @@ function linked(source: string, sourceRecordId: string | null, areaId: string) {
 
 export function inspectGrowingAreaDependencies(areaId: string, storage: Storage = localStorage): GrowingAreaDependency[] {
   const result: GrowingAreaDependency[] = [];
-  for (const task of listTasks({})) if (linked(task.source, task.sourceRecordId, areaId)) {
-    const protectedHistory = task.done || Boolean(task.completedAt) || task.completionHistory.length > 0 || task.verificationHistory.length > 0;
-    result.push({ kind: "Task", id: task.id, label: task.title, protected: protectedHistory, reassignable: !protectedHistory && !task.archived });
+  const plans = listGardenPlans(areaId, storage), planIds = new Set(plans.map((plan) => plan.id));
+  for (const task of listTasks({})) if (linked(task.source, task.sourceRecordId, areaId) || (task.source === "garden" && Boolean(task.sourceRecordId && planIds.has(task.sourceRecordId)))) {
+    const planLinked = Boolean(task.sourceRecordId && planIds.has(task.sourceRecordId));
+    const protectedHistory = planLinked || task.done || Boolean(task.completedAt) || task.completionHistory.length > 0 || task.verificationHistory.length > 0;
+    result.push({ kind: "Task", id: task.id, label: task.title, protected: protectedHistory, reassignable: !planLinked && !protectedHistory && !task.archived });
   }
-  for (const event of allEvents()) if (linked(event.source, event.sourceRecordId, areaId)) {
-    const protectedHistory = event.startDate < today();
-    result.push({ kind: "Calendar event", id: event.id, label: event.title, protected: protectedHistory, reassignable: !protectedHistory && !event.archived });
+  for (const event of allEvents()) if (linked(event.source, event.sourceRecordId, areaId) || (event.source === "garden" && Boolean(event.sourceRecordId && planIds.has(event.sourceRecordId)))) {
+    const planLinked = Boolean(event.sourceRecordId && planIds.has(event.sourceRecordId)), protectedHistory = planLinked || event.startDate < today();
+    result.push({ kind: "Calendar event", id: event.id, label: event.title, protected: protectedHistory, reassignable: !planLinked && !protectedHistory && !event.archived });
   }
-  for (const item of loadSchedule()) if (linked(item.source, item.sourceRecordId, areaId)) {
-    const protectedHistory = item.state === "completed" || Boolean(item.completedAt) || item.dueDate < today();
-    result.push({ kind: "Schedule", id: item.id, label: item.title, protected: protectedHistory, reassignable: !protectedHistory && !item.archived });
+  for (const item of loadSchedule()) if (linked(item.source, item.sourceRecordId, areaId) || (item.source === "garden" && Boolean(item.sourceRecordId && planIds.has(item.sourceRecordId)))) {
+    const planLinked = Boolean(item.sourceRecordId && planIds.has(item.sourceRecordId)), protectedHistory = planLinked || item.state === "completed" || Boolean(item.completedAt) || item.dueDate < today();
+    result.push({ kind: "Schedule", id: item.id, label: item.title, protected: protectedHistory, reassignable: !planLinked && !protectedHistory && !item.archived });
   }
+  for (const plan of plans) result.push({ kind: "Garden plan", id: plan.id, label: agricultureRegistry.cropById.get(plan.cropId)?.name ?? plan.cropId, protected: plan.status === "completed" || plan.stages.some((stage) => Boolean(stage.actualDate)), reassignable: ["draft", "accepted"].includes(plan.status) && !plan.stages.some((stage) => Boolean(stage.actualDate)) });
+  for (const placement of listPlacements(areaId, storage)) result.push({ kind: "Placement", id: placement.id, label: placement.scopeLabel || placement.scope, protected: placement.status !== "planned" || placement.history.length > 1, reassignable: placement.status === "planned" && placement.history.length === 1 });
+  for (const specimen of listSpecimens(areaId, storage)) result.push({ kind: "Perennial specimen", id: specimen.id, label: specimen.tag, protected: specimen.status !== "planned" || specimen.observations.length > 0, reassignable: specimen.status === "planned" && specimen.observations.length === 0 });
   const futureGardenKeys = [
     ["hearthland.garden.crop-plans.v1", "Crop plan"],
     ["hearthland.garden.plan-schedules.v1", "Garden schedule"],
@@ -64,6 +70,9 @@ export function reassignGrowingAreaDependencies(fromAreaId: string, toAreaId: st
     if (dependency.kind === "Task") updateTask(dependency.id, { sourceRecordId: toAreaId });
     else if (dependency.kind === "Calendar event") updateEvent(dependency.id, { sourceRecordId: toAreaId });
     else if (dependency.kind === "Schedule") updateSchedule(dependency.id, { sourceRecordId: toAreaId });
+    else if (dependency.kind === "Garden plan") { const plan = listGardenPlans(undefined).find((item) => item.id === dependency.id); if (plan) saveGardenPlan({ ...plan, growingAreaId: toAreaId }); }
+    else if (dependency.kind === "Placement") movePlacement(dependency.id, toAreaId, "whole-area", target.name);
+    else if (dependency.kind === "Perennial specimen") updateSpecimen(dependency.id, { growingAreaId: toAreaId, locationLabel: target.name });
   }
   return { ok: true as const, moved: dependencies.filter((item) => item.reassignable).length, preserved: dependencies.filter((item) => item.protected).length };
 }

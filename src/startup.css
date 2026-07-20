@@ -1,0 +1,39 @@
+.startup-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: linear-gradient(145deg, #eef2e9, #f8f5ed);
+}
+
+.startup-card {
+  width: min(460px, 100%);
+  padding: 42px;
+  background: #fbfaf6;
+  border: 1px solid #d8dfd5;
+  border-radius: 18px;
+  box-shadow: 0 24px 70px #173f3520;
+  text-align: center;
+}
+
+.startup-card h1 {
+  font: 600 38px/1.1 Newsreader, Georgia, serif;
+  margin: 8px 0;
+}
+
+.startup-card p {
+  margin: 0;
+  color: #6f7d76;
+}
+
+.startup-card .primary {
+  margin: 24px auto 0;
+}
+
+@media (max-width: 600px) {
+  .startup-card {
+    padding: 32px 22px;
+  }
+}

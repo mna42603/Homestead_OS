@@ -1,0 +1,44 @@
+.climate-strip {
+  grid-template-columns: 36px minmax(280px, 1.8fr) repeat(3, minmax(155px, 1fr));
+}
+
+.climate-strip > label {
+  display: grid;
+  grid-template-rows: 32px 42px;
+  align-content: center;
+  min-width: 0;
+}
+
+.climate-strip > label .field-heading {
+  height: 32px;
+  min-height: 32px;
+}
+
+.climate-strip > label input,
+.climate-strip label select {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  margin-top: 0;
+  padding: 7px 10px;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.climate-strip label select option {
+  font-size: 10px;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .climate-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .climate-strip {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,29 @@
+.landmap-canvas {
+  container-type: size;
+  background: #28362f;
+}
+
+.landmap-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(100cqw, 155.555556cqh);
+  height: min(100cqh, 64.285714cqw);
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+  background: #d9ddd7;
+}
+
+.landmap-frame .landmap-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.landmap-frame .landmap-layer > img {
+  object-fit: fill;
+}
+
+.landmap-toolbar select {
+  font-size: 11px;
+  line-height: 1.2;
+}

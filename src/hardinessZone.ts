@@ -1,4 +1,5 @@
 import { weatherLocationCandidates } from "./weatherClient";
+import { geocodeCensusAddress } from "./landMapService";
 
 export type HardinessZoneResult = {
   zone: string;
@@ -7,6 +8,8 @@ export type HardinessZoneResult = {
   place: string;
   source: "automatic";
   dataYear: 2023;
+  precision: "address" | "place" | "postal";
+  warning: string;
 };
 
 type GeocodedLocation = {
@@ -30,19 +33,33 @@ async function fetchJson(url: string): Promise<unknown> {
   }
 }
 
-export async function lookupHardinessZone(address: string, postalCode: string): Promise<HardinessZoneResult> {
-  const config = postalCode.trim()
-    ? { locationMode: "postal", postalCode, address }
-    : { locationMode: "address", postalCode, address };
-  let location: GeocodedLocation | null = null;
-  for (const query of weatherLocationCandidates(config as never)) {
+export function postalCodeFromAddress(address: string) { return address.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? ""; }
+
+async function geocodeFullAddress(address: string): Promise<GeocodedLocation | null> {
+  if (!address.trim()) return null;
+  try { const match = await geocodeCensusAddress(address); return { latitude: match.latitude, longitude: match.longitude, name: match.label }; }
+  catch { return null; }
+}
+
+async function geocodePlace(address: string, postalCode: string): Promise<{ location: GeocodedLocation | null; precision: "place" | "postal" }> {
+  const addressCandidates = address.trim() ? weatherLocationCandidates({ locationMode: "address", address, postalCode } as never) : [];
+  const postalCandidates = postalCode.trim() ? weatherLocationCandidates({ locationMode: "postal", address, postalCode } as never) : [];
+  for (const query of [...new Set([...addressCandidates, ...postalCandidates])]) {
     const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
     url.searchParams.set("name", query);
     url.searchParams.set("count", "1");
     url.searchParams.set("countryCode", "US");
     const data = (await fetchJson(url.toString())) as { results?: GeocodedLocation[] };
-    if (data.results?.[0]) { location = data.results[0]; break; }
+    if (data.results?.[0]) return { location: data.results[0], precision: addressCandidates.includes(query) ? "place" : "postal" };
   }
+  return { location: null, precision: "postal" };
+}
+
+export async function lookupHardinessZone(address: string, postalCode: string): Promise<HardinessZoneResult> {
+  const addressPostalCode = postalCodeFromAddress(address), savedPostalCode = postalCode.trim();
+  const conflict = Boolean(addressPostalCode && savedPostalCode && addressPostalCode.slice(0, 5) !== savedPostalCode.slice(0, 5));
+  let location = await geocodeFullAddress(address), precision: HardinessZoneResult["precision"] = "address";
+  if (!location) { const fallback = await geocodePlace(address, postalCode); location = fallback.location; precision = fallback.precision; }
   if (!location) throw new Error("Location not found. Add a five-digit ZIP or city and state.");
   const query = new URL(zoneLayer);
   query.searchParams.set("geometry", `${location.longitude},${location.latitude}`);
@@ -55,7 +72,8 @@ export async function lookupHardinessZone(address: string, postalCode: string): 
   const zoneData = (await fetchJson(query.toString())) as { features?: Array<{ attributes?: { zone?: string } }> };
   const zone = zoneData.features?.[0]?.attributes?.zone?.toLowerCase() ?? "";
   if (!/^(?:[1-9]|1[0-3])[ab]$/.test(zone)) throw new Error("No 2023 hardiness zone was found. Choose the zone manually.");
-  return { zone, latitude: location.latitude, longitude: location.longitude, place: [location.name, location.admin1].filter(Boolean).join(", "), source: "automatic", dataYear: 2023 };
+  const warning = conflict ? `The full address was used because its ZIP ${addressPostalCode} differs from the separate ZIP field ${savedPostalCode}. Update the ZIP field to keep weather and regional settings consistent.` : "";
+  return { zone, latitude: location.latitude, longitude: location.longitude, place: [location.name, location.admin1].filter(Boolean).join(", "), source: "automatic", dataYear: 2023, precision, warning };
 }
 
 export function officialZoneLookupUrl(): string {

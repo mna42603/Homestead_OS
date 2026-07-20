@@ -191,7 +191,7 @@ export function FeedbackExperience({ storage }: { storage: DemoStorageRuntime })
 
   return <>
     <button type="button" className="demo-feedback-button" onClick={open} data-feedback-id="demo.feedback.open" data-feedback-type="action">
-      <MessageSquarePlus aria-hidden="true" /> Send feedback
+      <MessageSquarePlus aria-hidden="true" /> <span>Send feedback</span>
     </button>
 
     {selecting && <aside className="feedback-selection-toolbar" role="status" aria-live="polite" data-feedback-id="demo.feedback.selection" data-feedback-type="status" data-feedback-label="Feedback target selection">

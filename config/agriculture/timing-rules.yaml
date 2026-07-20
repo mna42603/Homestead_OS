@@ -1,4 +1,4 @@
-version: 2026.07.19.1
+version: 2026.07.19.2
 dateSemantics: local-date-only
 environmentProfiles:
   - id: open

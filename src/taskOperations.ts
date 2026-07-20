@@ -4,6 +4,8 @@ import { ensureTaskSchedule } from "./taskScheduleSync";
 import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence } from "./scheduling";
 import { getTask, listTasks, replaceTasks } from "./taskRepository";
 import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
+import { recordActualGardenDate } from "./gardenCommitment";
+import type { GardenPlanStage } from "./gardenRecords";
 
 export type OperationCode =
   | "actor-unavailable" | "inactive-actor" | "not-visible" | "unauthorized" | "missing-task"
@@ -15,6 +17,7 @@ export type OperationSuccess = { ok: true; task: Task; schedule: ReturnType<type
 export type OperationResult = OperationFailure | OperationSuccess;
 type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; reason?: string };
 const now = () => new Date().toISOString();
+const localDate = (stamp: string) => { const value = new Date(stamp); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`; };
 const audit = (action: string, actorId: string | null, detail = ""): TaskAudit => ({ id: crypto.randomUUID(), action, actorId, at: now(), detail });
 
 function participantContext(context: Context) {
@@ -120,6 +123,12 @@ function persistWithSchedule(tasks: Task[], task: Task, next: Task | null): Oper
   const saved = getTask(task.id) ?? task;
   return result(saved, next ? getTask(next.id) : null);
 }
+function preserveGardenActualDate(task: Task, stamp: string, operation: OperationResult) {
+  if (operation.ok && task.source === "garden" && task.sourceRecordId && task.sourceRoutineId) {
+    try { recordActualGardenDate(task.sourceRecordId, task.sourceRoutineId as GardenPlanStage["stageId"], localDate(stamp)); } catch { /* legacy Garden tasks may reference an area instead of a plan */ }
+  }
+  return operation;
+}
 
 export function completeTaskOccurrence(taskId: string, context: Context): OperationResult {
   const task = getTask(taskId);
@@ -158,12 +167,12 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
   };
   if (task.verificationRequired) {
     const tasks = listTasks({}).map(item => item.id === task.id ? completed : item);
-    return persistWithSchedule(tasks, completed, null);
+    return preserveGardenActualDate(task, stamp, persistWithSchedule(tasks, completed, null));
   }
   const advanced = nextRecurringTask(completed, permission.actor.id);
   if ("ok" in advanced) return advanced;
   completed = advanced.current;
-  return persistWithSchedule(advanced.tasks, completed, advanced.next);
+  return preserveGardenActualDate(task, stamp, persistWithSchedule(advanced.tasks, completed, advanced.next));
 }
 
 export function approveTaskCompletion(taskId: string, context: Context): OperationResult {

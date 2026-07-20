@@ -1,3 +1,10 @@
 id: coverings
 name: coverings
-options: []
+options:
+  - {id: row-cover-fabric, name: Row-cover fabric}
+  - {id: insect-mesh, name: Insect mesh}
+  - {id: greenhouse-film, name: Greenhouse film}
+  - {id: polycarbonate, name: Polycarbonate panels}
+  - {id: glass, name: Glass}
+  - {id: shade-cloth, name: Shade cloth}
+  - {id: other, name: Other}

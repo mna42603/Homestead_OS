@@ -47,7 +47,18 @@
   optionSet: irrigation-methods
 - id: water-source
   name: Water source
-  type: text
+  type: select
+  options:
+    - {id: municipal, name: Municipal water}
+    - {id: private-well, name: Private well}
+    - {id: rainwater, name: Collected rainwater}
+    - {id: pond, name: Pond or surface water}
+    - {id: stream, name: Creek or stream}
+    - {id: spring, name: Spring}
+    - {id: cistern, name: Cistern or stored water}
+    - {id: irrigation-district, name: Irrigation district}
+    - {id: reclaimed-water, name: Reclaimed water}
+    - {id: other, name: Other}
 - id: animal-protection
   name: Animal protection
   type: multiselect
