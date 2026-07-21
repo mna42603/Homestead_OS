@@ -116,9 +116,9 @@ export async function deactivateAccount(id: string) {
   return request<void>("/api/users/" + encodeURIComponent(id), { method: "DELETE" });
 }
 
+import { policyPermissionFor } from "./authorizationPolicy";
 export function permissionFor(account: UserAccount | null, module: string): PermissionLevel {
-  if (!account) return "none";
-  return account.permissions["*"] ?? account.permissions[module] ?? "none";
+  return policyPermissionFor(account, module) as PermissionLevel;
 }
 
 export function canAccess(account: UserAccount | null, module: string) {
