@@ -10,6 +10,8 @@ import {
   WifiOff,
 } from "lucide-react";
 import { loadHomesteadProfile } from "./homesteadProfile";
+import { synchronizeWeatherSettings } from "./settingsRegistry";
+import { getCapabilityState } from "./settingsRegistry";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
 
@@ -40,15 +42,22 @@ const defaults: WeatherConfig = {
   longitude: null,
 };
 const storageKey = "hearthland.weather.config.v1";
-function loadConfig(): WeatherConfig {
+function loadConfig(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): WeatherConfig {
   try {
-    const value = localStorage.getItem(storageKey);
+    const value = storage.getItem(storageKey);
     return value
       ? { ...defaults, ...(JSON.parse(value) as Partial<WeatherConfig>) }
       : defaults;
   } catch {
     return defaults;
   }
+}
+
+export function loadWeatherConfig(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): WeatherConfig {
+  const legacy = loadConfig(storage);
+  const integration = getCapabilityState("capability.weather-integration", storage);
+  const provider = getCapabilityState("capability.weather-provider", storage);
+  return { ...legacy, enabled: integration.enabled && integration.value === true, provider: provider.value as WeatherConfig["provider"] };
 }
 function withHomesteadLocation(config: WeatherConfig): WeatherConfig {
   const profile = loadHomesteadProfile();
@@ -90,8 +99,13 @@ export function validateWeatherConfig(config: WeatherConfig): string[] {
   return errors;
 }
 
+
+export function saveWeatherConfig(config: WeatherConfig, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): void {
+  synchronizeWeatherSettings(config, storage);
+  storage.setItem(storageKey, JSON.stringify(config));
+}
 export function WeatherSettings() {
-  const [config, setConfig] = useState(() => withHomesteadLocation(loadConfig()));
+  const [config, setConfig] = useState(() => withHomesteadLocation(loadWeatherConfig()));
   const homestead = loadHomesteadProfile();
   const [saved, setSaved] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -121,7 +135,7 @@ export function WeatherSettings() {
     const nextErrors = validateWeatherConfig(synced);
     setErrors(nextErrors);
     if (nextErrors.length) return;
-    localStorage.setItem(storageKey, JSON.stringify(synced));
+    saveWeatherConfig(synced);
     setSaved(true);
   }
   return (
