@@ -1,5 +1,7 @@
 import type { RecurrenceRule, ScheduleSource } from "./scheduling";
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
+import { assertCapabilityAvailable } from "./navigationEligibility";
+import { loadSessionAccount } from "./userAccounts";
 
 export type CalendarEvent = {
   farmContextId: string;
@@ -96,6 +98,7 @@ export function getEventByDedupKey(dedupKey: string) { return read().find(event 
 type Extended = "farmContextId" | "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
 type EventInput = Omit<CalendarEvent, "id" | "archived" | "createdAt" | "updatedAt" | Extended> & Partial<Pick<CalendarEvent, Extended>>;
 export function createEvent(input: EventInput) {
+  assertCapabilityAvailable("capability.calendar-events", loadSessionAccount());
   if (input.dedupKey) {
     const prior = getEventByDedupKey(input.dedupKey);
     if (prior) return prior;
