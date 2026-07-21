@@ -59,3 +59,10 @@ move behind the local API.
 
 The accepted V1 host/client roles and trust boundaries are documented in
 [ADR-0001](docs/architecture/ADR-0001-runtime-topology.md).
+
+The versioned bounded-context, stable-ID, aggregate, and record-ownership
+contract is documented in [bounded-contexts-v1](docs/architecture/bounded-contexts-v1.md).
+
+Versioned application command, query, policy, port, adapter, error, and
+route/capability contracts are documented in
+[ADR-0002](docs/architecture/ADR-0002-application-contracts.md).
