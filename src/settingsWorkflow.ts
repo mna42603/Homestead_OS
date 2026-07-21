@@ -6,6 +6,8 @@ import {
   type SettingsDocument,
   type SettingsValidationIssue,
 } from "./settingsRegistry";
+import { assertCanManageSettings } from "./settingsAuthorization";
+import { loadSessionAccount, type UserAccount } from "./userAccounts";
 
 export type WorkflowIssue = SettingsValidationIssue & { severity: "warning" | "error" };
 export type SettingsWorkflowDraft = {
@@ -90,11 +92,12 @@ export function validateSettingsWorkflow(draft: SettingsWorkflowDraft): Workflow
   return issues;
 }
 
-export function saveSettingsWorkflow(draft: SettingsWorkflowDraft, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function saveSettingsWorkflow(draft: SettingsWorkflowDraft, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const issues = validateSettingsWorkflow(draft);
   const errors = issues.filter((item) => item.severity === "error");
   if (errors.length) throw new SettingsWorkflowValidationError(errors);
-  updateSettingsConfiguration({ modules: draft.modules, capabilities: draft.capabilities }, storage);
+  updateSettingsConfiguration({ modules: draft.modules, capabilities: draft.capabilities }, storage, account);
   return { issues, draft };
 }
 

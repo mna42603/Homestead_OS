@@ -1,4 +1,6 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
+import { assertCanManageSettings } from "./settingsAuthorization";
+import { loadSessionAccount, type UserAccount } from "./userAccounts";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const SETTINGS_STORAGE_KEY = "hearthland.settings.v1";
@@ -206,7 +208,8 @@ export function getModuleState(moduleId: string, storage: Pick<Storage, "getItem
   if (!definition) throw failure("moduleId", "unknown-id", `Unknown module ID: ${moduleId}.`);
   return { ...definition, enabled: loadSettings(storage).modules[moduleId].enabled };
 }
-export function updateModuleState(moduleId: string, enabled: boolean, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function updateModuleState(moduleId: string, enabled: boolean, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const definition = moduleById.get(moduleId);
   if (!definition) throw failure("moduleId", "unknown-id", `Unknown module ID: ${moduleId}.`);
   if (typeof enabled !== "boolean") throw failure(`modules.${moduleId}.enabled`, "invalid-value", `The enabled state for ${moduleId} must be true or false.`);
@@ -219,7 +222,8 @@ export function updateModuleState(moduleId: string, enabled: boolean, storage: P
   write(storage, document);
   return { ...definition, enabled };
 }
-export function updateSettingsConfiguration(patch: SettingsConfigurationPatch, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function updateSettingsConfiguration(patch: SettingsConfigurationPatch, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const document = loadSettings(storage);
   const modules = Object.fromEntries(Object.entries(document.modules).map(([id, value]) => [id, { ...value }]));
   const capabilities = Object.fromEntries(Object.entries(document.capabilities).map(([id, value]) => [id, { ...value, value: Array.isArray(value.value) ? [...value.value] : value.value }]));
@@ -255,7 +259,8 @@ export function getCapabilityState(capabilityId: string, storage: Pick<Storage, 
   if (!definition) throw failure("capabilityId", "unknown-id", `Unknown capability ID: ${capabilityId}.`);
   return { ...definition, ...loadSettings(storage).capabilities[capabilityId] };
 }
-export function updateCapabilityState(capabilityId: string, patch: Partial<Pick<CapabilitySetting, "enabled" | "value">>, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function updateCapabilityState(capabilityId: string, patch: Partial<Pick<CapabilitySetting, "enabled" | "value">>, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const definition = capabilityById.get(capabilityId);
   if (!definition) throw failure("capabilityId", "unknown-id", `Unknown capability ID: ${capabilityId}.`);
   if (patch.enabled !== undefined && typeof patch.enabled !== "boolean") throw failure(`capabilities.${capabilityId}.enabled`, "invalid-value", `The enabled state for ${capabilityId} must be true or false.`);
@@ -269,12 +274,14 @@ export function updateCapabilityState(capabilityId: string, patch: Partial<Pick<
   write(storage, document);
   return { ...definition, ...next };
 }
-export function synchronizeModuleInterests(interests: string[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function synchronizeModuleInterests(interests: string[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const document = loadSettings(storage), before = JSON.stringify({ modules: document.modules, capabilities: document.capabilities });
   applyInterests(document, interests.filter((item) => typeof item === "string"));
   return changed(document, before, storage);
 }
-export function synchronizeWeatherSettings(settings: { enabled: boolean; provider: string }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function synchronizeWeatherSettings(settings: { enabled: boolean; provider: string }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const definition = capabilityById.get("capability.weather-provider")!;
   if (!valueMatches(definition, settings.provider)) throw failure("weather.provider", "invalid-value", "The weather provider is not registered.");
   const document = loadSettings(storage), before = JSON.stringify({ modules: document.modules, capabilities: document.capabilities });
@@ -282,7 +289,8 @@ export function synchronizeWeatherSettings(settings: { enabled: boolean; provide
   document.capabilities[definition.id] = { ...document.capabilities[definition.id], value: settings.provider };
   return changed(document, before, storage);
 }
-export function synchronizeBasemapSettings(settings: { provider: string; allowOffline: boolean }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+export function synchronizeBasemapSettings(settings: { provider: string; allowOffline: boolean }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
   const definition = capabilityById.get("capability.basemap-provider")!;
   if (!valueMatches(definition, settings.provider)) throw failure("basemap.provider", "invalid-value", "The basemap provider is not registered.");
   const document = loadSettings(storage), before = JSON.stringify({ modules: document.modules, capabilities: document.capabilities });
