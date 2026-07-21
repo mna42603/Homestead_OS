@@ -146,3 +146,9 @@ export function saveIdentityProfile(participantId: string, profile: Pick<Identit
   document.profiles[profileId] = { ...document.profiles[profileId], ...profile, id: profileId, participantId, farmContextId: document.farmContextId };
   return write(storage, document).profiles[profileId];
 }
+
+export function updateIdentityAuthority(update: (document: IdentityDocument) => IdentityDocument, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
+  const current = loadIdentity(storage);
+  const next = update(structuredClone(current));
+  return write(storage, normalize(next, current.farmContextId));
+}
