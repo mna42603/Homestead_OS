@@ -17,6 +17,7 @@ import { LivestockHealthPanel } from "./LivestockHealthPanel";
 import { LivestockBreedingPanel } from "./LivestockBreedingPanel";
 import { LivestockProductionPanel } from "./LivestockProductionPanel";
 import { LivestockCarePanel } from "./LivestockCarePanel";
+import { LivestockHousingPanel } from "./LivestockHousingPanel";
 import {
   adjustLivestockCount,
   createLivestockGroup,
@@ -290,6 +291,7 @@ export function LivestockPage() {
         </article>;
       })}
     </section>
+    <LivestockHousingPanel />
     <LivestockHealthPanel />
     <LivestockBreedingPanel />
     <LivestockProductionPanel />

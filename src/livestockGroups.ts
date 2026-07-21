@@ -37,6 +37,8 @@ export type LivestockGroup = {
   status: LivestockGroupStatus;
   source: string;
   location: string;
+  currentLocationId?: string | null;
+  housingAssetIds?: string[];
   careRoutines: ModuleRoutineMetadata[];
   createdAt: string;
   updatedAt: string;
@@ -318,6 +320,8 @@ export function promoteGroupMember(
     id: animalId,
     speciesId: input.speciesId,
     breedId: input.breedId ?? null,
+    currentLocationId: input.animal.currentLocationId ?? group.currentLocationId ?? null,
+    housingAssetIds: [...new Set(input.animal.housingAssetIds ?? group.housingAssetIds ?? [])],
   };
   const entry = adjustment(input.operationId, "promotion", group.id, "promotion", 1, input.speciesId, input.breedId ?? null, input.occurredAt ?? timestamp(), input.note?.trim() ?? "", null, animal.id);
   saveAnimalRecords([...animals, animal], storage);

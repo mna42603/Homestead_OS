@@ -11,6 +11,7 @@ import {
   loadLivestockGroups,
 } from "./livestockGroups";
 import { loadIncubationBatches } from "./livestockBreeding";
+import { loadAssets } from "./assetStorage";
 import {
   LIVESTOCK_PRODUCTION_CORRECTIONS_KEY,
   LIVESTOCK_PRODUCTION_KEY,
@@ -110,6 +111,8 @@ function validateEgg(input: Omit<EggProductionEntry, GeneratedBaseKeys | "flockC
   const disposition = input.quantities.retained + input.quantities.sold + input.quantities.householdUsed + input.quantities.discarded;
   if (quality !== input.totalCollected || disposition !== input.totalCollected) return "Quality and disposition quantities must each equal total collected.";
   if (!loadLivestockGroups(storage).some((group) => group.id === input.flockGroupId)) return "Flock group not found.";
+  const sharedStore = storage === livestockStorage ? globalThis.localStorage : storage;
+  if (!input.housingId || !loadAssets(sharedStore).some((item) => item.id === input.housingId && !item.archivedAt && item.lifecycleStatus !== "retired")) return "Choose an available shared housing asset.";
   if (input.collectorParticipantId) {
     const participant = listIdentityParticipants(storage).find((item) => item.id === input.collectorParticipantId);
     if (!participant || participant.status !== "active") return "Collector participant is unavailable.";

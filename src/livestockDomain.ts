@@ -31,6 +31,8 @@ export type AnimalIdentity = {
   age: string;
   sex: string;
   location: string;
+  currentLocationId?: string | null;
+  housingAssetIds?: string[];
   weight: string;
   status: "Healthy" | "Watch";
   poultry?: PoultryIdentityFields;
@@ -133,6 +135,8 @@ function normalizeAnimal(value: unknown, index: number, sourceKey: string) {
     age: text(input.age) || "Not recorded",
     sex: text(input.sex) || "Unknown",
     location: text(input.location) || "Unassigned",
+    ...(Object.prototype.hasOwnProperty.call(input, "currentLocationId") ? { currentLocationId: text(input.currentLocationId) || null } : {}),
+    ...(Array.isArray(input.housingAssetIds) ? { housingAssetIds: array(input.housingAssetIds).map(text).filter(Boolean) } : {}),
     weight: text(input.weight) || "Not recorded",
     status: input.status === "Watch" ? "Watch" : "Healthy",
     ...(poultry ? { poultry } : {}),
