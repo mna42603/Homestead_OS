@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
+import { taskWorkLabel } from "./taskAssetLocation";
 import { createTask } from "./taskRepository";
 import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { ensureTaskSchedule } from "./taskScheduleSync";
@@ -112,7 +113,7 @@ export function App() {
     const timer = window.setTimeout(() => setShowStartup(false), 1600);
     return () => window.clearTimeout(timer);
   }, [firstStart]);
-  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); return()=>window.removeEventListener("hearthland-task-change",refreshTasks); }, []);
+  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); window.addEventListener("hearthland-assets-change",refreshTasks); window.addEventListener("hearthland-land-change",refreshTasks); return()=>{window.removeEventListener("hearthland-task-change",refreshTasks);window.removeEventListener("hearthland-assets-change",refreshTasks);window.removeEventListener("hearthland-land-change",refreshTasks)}; }, []);
   useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
@@ -326,7 +327,7 @@ export function App() {
                     <span className={`task-dot ${chore.tone}`} />
                     <div>
                       <h3>{chore.title}</h3>
-                      <p>{chore.detail}</p>
+                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` · ${taskWorkLabel(chore).locationName}` : ""}</p>
                     </div>
                     <time>{chore.time}</time>
                   </article>

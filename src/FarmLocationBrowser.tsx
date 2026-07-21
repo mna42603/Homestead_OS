@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, MapPinned, RotateCcw, Save, Trash2 } from "lucide-react";
 import { archiveLocation, createLocation, landFeatureKinds, listLocations, openLocationOnMap, protectedDeleteLocation, restoreLocation, sessionLocationViewer, updateLocation, type LandFeature, type LandFeatureKind } from "./landModel";
+import { listTasks } from "./taskRepository";
 
 const label = (value: string) => value.replaceAll("-", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 
@@ -9,10 +10,11 @@ export function FarmLocationBrowser() {
   const [selectedId, setSelectedId] = useState<string | null>(null), [newName, setNewName] = useState(""), [newType, setNewType] = useState<LandFeatureKind>("barn"), [newParent, setNewParent] = useState("");
   const [message, setMessage] = useState("");
   const viewer = useMemo(sessionLocationViewer, []);
-  const all = useMemo(() => listLocations({ includeArchived: true, viewer }), [revision, viewer]);
-  const visible = useMemo(() => listLocations({ includeArchived: showArchived, query, type, viewer }), [revision, showArchived, query, type, viewer]);
+  const authorizedLocationIds = useMemo(() => viewer ? [...new Set(listTasks({ assigneeId: viewer.id }).map((task) => task.derivedCurrentLocationId).filter((id): id is string => Boolean(id)))] : [], [viewer, revision]);
+  const all = useMemo(() => listLocations({ includeArchived: true, viewer, authorizedLocationIds }), [revision, viewer, authorizedLocationIds]);
+  const visible = useMemo(() => listLocations({ includeArchived: showArchived, query, type, viewer, authorizedLocationIds }), [revision, showArchived, query, type, viewer, authorizedLocationIds]);
   const selected = all.find((item) => item.id === selectedId) ?? null;
-  useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-land-change", refresh); return () => window.removeEventListener("hearthland-land-change", refresh); }, []);
+  useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-land-change", refresh); window.addEventListener("hearthland-task-change", refresh); return () => { window.removeEventListener("hearthland-land-change", refresh); window.removeEventListener("hearthland-task-change", refresh); }; }, []);
 
   function createLogical() {
     const result = createLocation({ householdId: null, type: newType, subtype: "", name: newName, description: "", active: true, geometryKind: "logical", geometry: null, accuracyMeters: null, parentId: newParent || null, aliases: [], access: { visibility: "household", allowedParticipantIds: [], safetySensitive: false }, safetyNotes: "", source: { owner: "property", recordId: null }, temporary: newType === "temporary-zone", seasonal: false, notes: "" });
