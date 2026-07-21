@@ -6,6 +6,7 @@ import { getTask, listTasks, replaceTasks } from "./taskRepository";
 import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
 import { recordActualGardenDate } from "./gardenCommitment";
 import type { GardenPlanStage } from "./gardenRecords";
+import { captureAssignmentSnapshots, completionSnapshots, taskLinkWarnings } from "./taskAssetLocation";
 
 export type OperationCode =
   | "actor-unavailable" | "inactive-actor" | "not-visible" | "unauthorized" | "missing-task"
@@ -41,6 +42,7 @@ function authorize(task: Task, context: Context, action: "complete" | "verify" |
   if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
   if (!canView(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
   if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
+  if (action === "complete") { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }
   if (action === "verify") {
     const completion = task.completionHistory.at(-1);
     if (completion?.completedById === actor.id && !isManager(actor)) return fail("self-verification", "Dependents and workforce participants cannot verify their own work.");
@@ -71,7 +73,7 @@ function nextRecurringTask(task: Task, actorId: string): { tasks: Task[]; curren
   }
   if (task.recurrenceEndDate && dueDate > task.recurrenceEndDate) return { tasks: withCurrent, current: task, next: null };
   const stamp = now();
-  const next: Task = {
+  const next: Task = captureAssignmentSnapshots({
     ...task,
     id: crypto.randomUUID(),
     occurrenceId: crypto.randomUUID(),
@@ -88,11 +90,14 @@ function nextRecurringTask(task: Task, actorId: string): { tasks: Task[]; curren
     completionHistory: [],
     verificationState: task.verificationRequired ? "not_required" : "not_required",
     verificationHistory: [],
+    assignmentAssetSnapshot: null,
+    assignmentLocationSnapshot: null,
+    assignmentCapturedAt: null,
     auditHistory: [audit("occurrence-generated", actorId, `Generated from ${task.occurrenceId}`)],
     createdAt: stamp,
     updatedAt: stamp,
     generated: true,
-  };
+  });
   const current = { ...task, recurrenceGenerated: true, seriesId, updatedAt: stamp };
   return { tasks: all.map(item => item.id === task.id ? current : item).concat(next), current, next };
 }
@@ -129,6 +134,7 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
   if (task.archived || task.status === "archived" || task.status === "cancelled") return fail("invalid-state", "Archived or cancelled work cannot be completed.");
   if (task.done || task.status === "completed" || task.status === "awaiting_verification") return fail("duplicate-completion", "This occurrence has already been completed or submitted.");
   const stamp = now();
+  const snapshots = completionSnapshots(task);
   const resultingState: TaskStatus = task.verificationRequired ? "awaiting_verification" : "completed";
   const completion: TaskCompletion = {
     id: crypto.randomUUID(),
@@ -143,6 +149,9 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
     notes: context.notes?.trim() ?? "",
     actualDurationMinutes: context.actualDurationMinutes ?? null,
     verificationState: task.verificationRequired ? "awaiting" : "not_required",
+    assetSnapshot: snapshots.assetSnapshot,
+    locationSnapshot: snapshots.locationSnapshot,
+    locationResolutionSource: snapshots.locationResolutionSource,
     audit: { createdAt: stamp },
   };
   let completed: Task = {
@@ -152,6 +161,8 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
     verificationState: task.verificationRequired ? "awaiting" : "not_required",
     completedAt: stamp,
     completedById: permission.actor.id,
+    derivedCurrentLocationId: snapshots.derivedCurrentLocationId,
+    locationResolutionSource: snapshots.locationResolutionSource,
     completionHistory: [...task.completionHistory, completion],
     auditHistory: [...task.auditHistory, audit("completed", permission.actor.id, context.surface)],
     updatedAt: stamp,
