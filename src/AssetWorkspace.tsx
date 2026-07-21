@@ -3,6 +3,7 @@ import { Archive, CirclePlus, MapPinned, RotateCcw, Save, Shield, Trash2, X } fr
 import { assetRegistry } from "./assetConfig";
 import { createAsset, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput, type AssetRelationship, type FarmAsset } from "./assetStorage";
 import { listLocations, openLocationOnMap, sessionLocationViewer } from "./landModel";
+import { listTasks } from "./taskRepository";
 
 const cents = (value: FormDataEntryValue | null) => { const number = Number(value); return Number.isFinite(number) && number >= 0 && String(value).trim() ? Math.round(number * 100) : null; };
 const dollars = (value: number | null) => value === null ? "" : (value / 100).toFixed(2);
@@ -11,12 +12,16 @@ const relationships: AssetRelationship[] = ["installed-in", "attached-to", "stor
 export function AssetWorkspace({ onChanged }: { onChanged?: () => void }) {
   const viewer = useMemo(sessionLocationViewer, []), canManage = !viewer || viewer.type === "owner" || viewer.type === "adult";
   const [revision, setRevision] = useState(0), [query, setQuery] = useState(""), [categoryId, setCategoryId] = useState(""), [lifecycle, setLifecycle] = useState(""), [showArchived, setShowArchived] = useState(false);
+  const assignedTasks = useMemo(() => viewer ? listTasks({ assigneeId: viewer.id }) : [], [viewer, revision]);
+  const authorizedAssetIds = useMemo(() => [...new Set(assignedTasks.flatMap((task) => [task.primaryAssetId, ...task.relatedAssetIds].filter((id): id is string => Boolean(id))))], [assignedTasks]);
+  const authorizedLocationIds = useMemo(() => [...new Set(assignedTasks.map((task) => task.derivedCurrentLocationId).filter((id): id is string => Boolean(id)))], [assignedTasks]);
   const [selectedId, setSelectedId] = useState<string | null>(null), [editing, setEditing] = useState<"create" | "edit" | null>(null), [draftTypeId, setDraftTypeId] = useState(assetRegistry.types[0]?.id ?? ""), [message, setMessage] = useState("");
-  const assets = useMemo(() => listAssets({ includeArchived: showArchived, query, categoryId, lifecycleStatus: lifecycle, viewer, authorizedAssetIds: [] }), [revision, showArchived, query, categoryId, lifecycle, viewer]);
-  const all = useMemo(() => listAssets({ includeArchived: true, viewer, authorizedAssetIds: [] }), [revision, viewer]);
-  const locations = useMemo(() => listLocations({ includeArchived: false, viewer }), [revision, viewer]);
+  const assets = useMemo(() => listAssets({ includeArchived: showArchived, query, categoryId, lifecycleStatus: lifecycle, viewer, authorizedAssetIds }), [revision, showArchived, query, categoryId, lifecycle, viewer, authorizedAssetIds]);
+  const all = useMemo(() => listAssets({ includeArchived: true, viewer, authorizedAssetIds }), [revision, viewer, authorizedAssetIds]);
+  const locations = useMemo(() => listLocations({ includeArchived: false, viewer, authorizedLocationIds }), [revision, viewer, authorizedLocationIds]);
   const selected = all.find((asset) => asset.id === selectedId) ?? null;
-  useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-assets-change", refresh); window.addEventListener("hearthland-land-change", refresh); return () => { window.removeEventListener("hearthland-assets-change", refresh); window.removeEventListener("hearthland-land-change", refresh); }; }, []);
+  useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-assets-change", refresh); window.addEventListener("hearthland-land-change", refresh); window.addEventListener("hearthland-task-change", refresh); return () => { window.removeEventListener("hearthland-assets-change", refresh); window.removeEventListener("hearthland-land-change", refresh); window.removeEventListener("hearthland-task-change", refresh); }; }, []);
+  useEffect(() => { const open = (event: Event) => { const id = (event as CustomEvent<{ id: string }>).detail?.id; if (id) { setSelectedId(id); setEditing(null); } }; window.addEventListener("hearthland-open-asset", open); const pending = sessionStorage.getItem("hearthland.open-asset"); if (pending) { sessionStorage.removeItem("hearthland.open-asset"); setSelectedId(pending); } return () => window.removeEventListener("hearthland-open-asset", open); }, []);
   function changed() { setRevision((value) => value + 1); onChanged?.(); }
   function input(data: FormData, current?: FarmAsset): AssetInput {
     const assetTypeId = String(data.get("assetTypeId")), type = assetRegistry.typeById.get(assetTypeId);

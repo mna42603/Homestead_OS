@@ -165,6 +165,7 @@ export function protectedDeleteAsset(id: string, storage: StorageLike = localSto
   if (referenced) return fail("protected", "Asset is protected by hierarchy, history, source migration, expenses, maintenance, receipts, or documents. Retire it instead.");
   saveAssets(assets.filter((item) => item.id !== id), storage); return { ok: true, value: { id } };
 }
+export function openAsset(id: string) { sessionStorage.setItem("hearthland.open-asset", id); window.location.hash = "property"; window.dispatchEvent(new CustomEvent("hearthland-open-asset", { detail: { id } })); }
 
 function scoped<T extends Owned>(values: T[], storage: StorageLike = localStorage) { const farmContextId = activeFarmContextId(storage); return values.map((value) => migrateOwnedRecord(value, farmContextId)).filter((value) => value.farmContextId === farmContextId) as Array<T & { farmContextId: string }>; }
 function saveScoped<T extends Owned>(key: string, values: T[], storage: StorageLike = localStorage) { const farmContextId = activeFarmContextId(storage), active = values.map((value) => migrateOwnedRecord(value, farmContextId)); active.forEach((value) => assertContextAccess(value.farmContextId, farmContextId)); const foreign = read<T>(key, storage).map((value) => migrateOwnedRecord(value, farmContextId)).filter((value) => value.farmContextId !== farmContextId); write(key, [...foreign, ...active], storage); }
