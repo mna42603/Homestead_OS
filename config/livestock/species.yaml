@@ -1,0 +1,14 @@
+version: 1
+species:
+  - { id: cattle, label: Cattle, poultry: false }
+  - { id: goats, label: Goats, poultry: false }
+  - { id: sheep, label: Sheep, poultry: false }
+  - { id: pigs, label: Pigs, poultry: false }
+  - { id: horses, label: Horses, poultry: false }
+  - { id: rabbits, label: Rabbits, poultry: false }
+  - { id: bees, label: Bees, poultry: false }
+  - { id: chickens, label: Chickens, poultry: true }
+  - { id: ducks, label: Ducks, poultry: true }
+  - { id: turkeys, label: Turkeys, poultry: true }
+  - { id: geese, label: Geese, poultry: true }
+  - { id: quail, label: Quail, poultry: true }

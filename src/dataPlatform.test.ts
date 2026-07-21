@@ -50,6 +50,7 @@ describe("SQLite data platform migration", () => {
     localStorage.setItem("hearthland.authorization.v1", JSON.stringify({ id: "policy" }));
     localStorage.setItem("hearthland.weather.history.v1", JSON.stringify([{ id: "weather-1" }]));
     localStorage.setItem("homestead.livestock.animals.full", JSON.stringify([{ id: "animal-1" }]));
+    localStorage.setItem("hearthland.poultry.animals.v1", JSON.stringify([{ id: "legacy-bird-1" }]));
     localStorage.setItem("hearthland.accounting-packages.v1", JSON.stringify([{ id: "package-1" }]));
     const plan = await planBrowserMigration(localStorage, "farm:home");
     expect(plan.state).toBe("ready");
@@ -58,6 +59,7 @@ describe("SQLite data platform migration", () => {
       "hearthland.authorization.v1": "identity",
       "hearthland.weather.history.v1": "weather",
       "homestead.livestock.animals.full": "livestock",
+      "hearthland.poultry.animals.v1": "livestock",
     });
   });
 

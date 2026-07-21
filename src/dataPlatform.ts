@@ -122,7 +122,10 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "audit", test: exact(["hearthland.audit.v1"]) },
   { owner: "garden", test: prefix("hearthland.garden.") },
   { owner: "property", test: key => key.startsWith("hearthland.land.") && key !== "hearthland.land.map-settings.v1" },
-  { owner: "livestock", test: prefix("homestead.livestock.") },
+  { owner: "livestock", test: key =>
+    key.startsWith("homestead.livestock.") ||
+    ["homestead.poultry.animals.v1", "hearthland.poultry.animals.v1", "homestead.poultry.flocks.v1"].includes(key)
+  },
   { owner: "weather", test: exact(["hearthland.weather.history.v1"]) },
   { owner: "homeschool", test: prefix("hearthland.homeschool.") },
   { owner: "documents", test: prefix("hearthland.documents.") },

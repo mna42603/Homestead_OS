@@ -39,7 +39,7 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import "./navigationSurfaces.css";
 
@@ -49,7 +49,7 @@ export type { Task as Chore } from "./taskDomain";
 const initialChores: Chore[] = [];
 
 const modules = [
-  { icon: PawPrint, name: "Livestock & Poultry", route: "livestock", stat: "View local records", color: "sage" },
+  { icon: PawPrint, name: "Livestock", route: "livestock", stat: "View local records", color: "sage" },
   { icon: Leaf, name: "Garden", route: "garden", stat: "View local plans", color: "terracotta" },
   { icon: Tractor, name: "Property", route: "property", stat: "View local assets", color: "blue" },
 ];
@@ -93,7 +93,7 @@ export function App() {
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
-    () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
+    () => canonicalNavigationRoute(normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"))),
   );
   useEffect(
     () =>
@@ -152,7 +152,8 @@ export function App() {
   useEffect(() => {
     const updateRoute = () => {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
-      const next = normalizeDemoRoute(raw);
+      const next = canonicalNavigationRoute(normalizeDemoRoute(raw));
+      if (next !== raw) window.history.replaceState(null, "", "#" + next);
       if (raw !== next) window.history.replaceState(null, "", `#${next}`);
       setRoute(next);
     };
@@ -214,7 +215,7 @@ export function App() {
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
+            return <a className={route === item.route || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
