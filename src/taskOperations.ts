@@ -7,7 +7,7 @@ import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, Tas
 import { recordActualGardenDate } from "./gardenCommitment";
 import type { GardenPlanStage } from "./gardenRecords";
 import { captureAssignmentSnapshots, completionSnapshots, taskLinkWarnings } from "./taskAssetLocation";
-import { recordMaintenanceCompletion, recordMaintenanceReopen, validateMaintenanceCompletion } from "./maintenanceStorage";
+import { maintenanceReadingRequirement, recordMaintenanceCompletion, recordMaintenanceReopen, recordMeterReading, validateMaintenanceCompletion, type MeterReading } from "./maintenanceStorage";
 
 export type OperationCode =
   | "actor-unavailable" | "inactive-actor" | "not-visible" | "unauthorized" | "missing-task"
@@ -17,7 +17,7 @@ export type OperationCode =
 export type OperationFailure = { ok: false; code: OperationCode; message: string };
 export type OperationSuccess = { ok: true; task: Task; schedule: ReturnType<typeof getSchedule>; nextOccurrence: Task | null };
 export type OperationResult = OperationFailure | OperationSuccess;
-type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; reason?: string };
+type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; reason?: string; maintenanceReading?: { kind: MeterReading["kind"]; value: number } | null };
 const now = () => new Date().toISOString();
 const localDate = (stamp: string) => { const value = new Date(stamp); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`; };
 const audit = (action: string, actorId: string | null, detail = ""): TaskAudit => ({ id: crypto.randomUUID(), action, actorId, at: now(), detail });
@@ -30,8 +30,8 @@ function participantContext(context: Context) {
   return { actorId: actor?.id ?? actorId, actor, members };
 }
 function fail(code: OperationCode, message: string): OperationFailure { return { ok: false, code, message }; }
-function canView(task: Task, actor: Participant) {
-  if (['employee', 'volunteer', 'contractor'].includes(actor.type)) return task.visibility === 'workforce' || task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
+export function canParticipantViewTask(task: Task, actor: Participant) {
+  if (['employee', 'volunteer', 'contractor'].includes(actor.type)) return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
   if (actor.type === 'dependent') return task.visibility === 'household' || task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
   if (actor.type === "owner" || actor.type === "adult") return true;
   return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
@@ -41,7 +41,7 @@ function authorize(task: Task, context: Context, action: "complete" | "verify" |
   const { actorId, actor } = participantContext(context);
   if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to perform this action.");
   if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
-  if (!canView(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
+  if (!canParticipantViewTask(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
   if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
   if (action === "complete") { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }
   if (action === "verify") {
@@ -89,6 +89,7 @@ function nextRecurringTask(task: Task, actorId: string): { tasks: Task[]; curren
     completedAt: null,
     completedById: null,
     completionHistory: [],
+    durationAdjustments: [],
     verificationState: task.verificationRequired ? "not_required" : "not_required",
     verificationHistory: [],
     assignmentAssetSnapshot: null,
@@ -135,6 +136,12 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
   if (!permission.ok) return permission;
   if (task.archived || task.status === "archived" || task.status === "cancelled") return fail("invalid-state", "Archived or cancelled work cannot be completed.");
   if (task.done || task.status === "completed" || task.status === "awaiting_verification") return fail("duplicate-completion", "This occurrence has already been completed or submitted.");
+  const readingRequirement = maintenanceReadingRequirement(task);
+  if (context.maintenanceReading) {
+    if (!readingRequirement || context.maintenanceReading.kind !== readingRequirement.kind) return fail("invalid-state", "The submitted meter reading does not match this maintenance plan.");
+    const reading = recordMeterReading(readingRequirement.assetId, readingRequirement.kind, context.maintenanceReading.value, null, task.id);
+    if (!reading.ok) return fail("invalid-state", reading.message);
+  }
   const maintenanceValidation = validateMaintenanceCompletion(task);
   if (!maintenanceValidation.ok) return fail("invalid-state", maintenanceValidation.message);
   const stamp = now();
@@ -229,6 +236,23 @@ export function reopenTaskOccurrence(taskId: string, context: Context): Operatio
   const operation = persistWithSchedule(next, reopened, null);
   if (operation.ok) recordMaintenanceReopen(operation.task, context.reason);
   return operation;
+}
+
+export function effectiveCompletionDuration(task: Task, completionId: string) { const completion = task.completionHistory.find((item) => item.id === completionId), adjustment = [...task.durationAdjustments].reverse().find((item) => item.completionId === completionId); return adjustment?.adjustedMinutes ?? completion?.actualDurationMinutes ?? null; }
+
+export function adjustTaskCompletionDuration(taskId: string, completionId: string, minutes: number, context: Context): OperationResult {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  const { actorId, actor } = participantContext(context);
+  if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to adjust duration.");
+  if (!actor.active) return fail("inactive-actor", "Inactive participants cannot adjust operational records.");
+  if (!isManager(actor)) return fail("unauthorized", "Only an owner or adult manager can adjust recorded duration.");
+  const completion = task.completionHistory.find((item) => item.id === completionId);
+  if (!completion) return fail("invalid-state", "The completion record is unavailable.");
+  if (!Number.isFinite(minutes) || minutes < 0 || !Number.isInteger(minutes)) return fail("invalid-state", "Adjusted duration must be non-negative whole minutes.");
+  if (!context.reason?.trim()) return fail("invalid-state", "A reason is required for a duration adjustment.");
+  const adjusted = { ...task, durationAdjustments: [...task.durationAdjustments, { id: crypto.randomUUID(), completionId, previousMinutes: effectiveCompletionDuration(task, completionId), adjustedMinutes: minutes, reason: context.reason.trim(), adjustedById: actor.id, adjustedAt: now() }], auditHistory: [...task.auditHistory, audit("duration-adjusted", actor.id, context.reason.trim())], updatedAt: now() };
+  return persistWithSchedule(listTasks({}).map((item) => item.id === task.id ? adjusted : item), adjusted, null);
 }
 
 export function editTaskOccurrence(taskId: string, patch: Partial<Task>, context: Context): OperationResult {
