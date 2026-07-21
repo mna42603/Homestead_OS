@@ -1,0 +1,19 @@
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, CalendarClock, Gauge, Tractor, Wrench } from "lucide-react";
+import { openAsset } from "./assetStorage";
+import { authorizedMaintenanceOverview } from "./maintenanceExperience";
+import { maintenanceReadingRequirement } from "./maintenanceStorage";
+import { cachedParticipants } from "./participants";
+import { completeTaskOccurrence } from "./taskOperations";
+import { loadSessionAccount } from "./userAccounts";
+
+export function MaintenanceOverview() {
+  const [revision, setRevision] = useState(0), [message, setMessage] = useState("");
+  const participants = cachedParticipants(), account = loadSessionAccount(), actor = participants.find((item) => item.id === account?.id || item.accountId === account?.id) ?? null;
+  const records = useMemo(() => authorizedMaintenanceOverview(actor), [actor?.id, revision]);
+  useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-maintenance-change", refresh); window.addEventListener("hearthland-task-change", refresh); return () => { window.removeEventListener("hearthland-maintenance-change", refresh); window.removeEventListener("hearthland-task-change", refresh); }; }, []);
+  if (!actor || records.length === 0) return null;
+  function openTask(id: string) { sessionStorage.setItem("hearthland.open-task", id); sessionStorage.setItem("hearthland.operation-surface", "overview"); window.location.hash = "tasks"; }
+  return <section className="maintenance-overview"><div className="section-head module-head"><div><h2><Wrench />Maintenance</h2><p>Authorized upcoming, overdue, and awaiting-verification work</p></div><a href="#tasks">View maintenance <CalendarClock /></a></div>
+    <div className="maintenance-overview-grid">{records.map(({ plan, forecast, task }) => <article className={forecast.state} key={plan.id}><header><b>{plan.title}</b><span>{forecast.state}</span></header><p>{forecast.nextDueDate ? `Due ${forecast.nextDueDate}${plan.dueTime ? ` at ${plan.dueTime}` : ""}` : forecast.nextDueValue !== null ? `Due at ${forecast.nextDueValue} ${plan.intervalUnit}` : plan.intervalType}</p>{forecast.remainingUnits !== null && <small><Gauge />{forecast.remainingUnits} {plan.intervalUnit} remaining</small>}{forecast.estimatedDueDate && <small><AlertTriangle />Estimated {forecast.estimatedDueDate}; not guaranteed</small>}<div>{task && <button onClick={() => openTask(task.id)}>Open work</button>}{task && !maintenanceReadingRequirement(task) && task.status !== "awaiting_verification" && <button onClick={() => { const result = completeTaskOccurrence(task.id, { actorId: actor.id, participants, surface: "overview" }); setMessage(result.ok ? result.task.verificationRequired ? "Submitted for verification." : "Maintenance completed." : result.message); }}>Complete</button>}<button onClick={() => openAsset(plan.assetId)}><Tractor />Asset</button></div></article>)}</div>{message && <p role="status">{message}</p>}</section>;
+}

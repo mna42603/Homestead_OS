@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { allEvents } from "./eventRepository";
 import { listTasks } from "./taskRepository";
 import { loadAnimalRecords, saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
+import { createAsset, type AssetInput } from "./assetStorage";
 import {
   createLivestockGroup,
   currentGroupCount,
@@ -29,11 +30,14 @@ const doe: AnimalIdentity = {
   speciesId: "goats", breedId: null, purposeIds: ["milk"], tag: "", age: "3 years",
   sex: "Female", location: "North", weight: "120 lb", status: "Healthy",
 };
+const equipment = (id: string, name: string): AssetInput => ({ id, categoryId: "livestock-equipment", subtypeId: "livestock-equipment", assetTypeId: "livestock-equipment", name, description: "", assetTag: "", manufacturer: "", model: "", serialNumber: "", vin: "", parentAssetId: null, relationshipType: null, currentLocationId: null, currentLocation: "", ownershipStatus: "owned", lifecycleStatus: "active", conditionRating: "good", acquisitionDate: "", acquisitionVendor: "", inServiceDate: "", acquisitionCostCents: null, currentEstimatedValueCents: null, attributes: {}, source: { owner: "property", recordId: null }, maintenanceRecordIds: [], receiptIds: [], documentIds: [] });
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   saveAnimalRecords([doe], localStorage);
+  createAsset(equipment("asset-incubator", "Incubator"), localStorage);
+  createAsset(equipment("asset-brooder", "Brooder"), localStorage);
   createLivestockGroup({
     name: "Layer breeders", groupType: "breeding-group",
     composition: [{ speciesId: "chickens", breedId: null, count: 12 }],
@@ -97,7 +101,7 @@ describe("shared breeding, incubation, and offspring lifecycle", () => {
     if (!breeding.ok) throw new Error(breeding.error);
     const created = createIncubationBatch({
       operationId: "batch-1", breedingRecordId: breeding.value.id, eggsSet: 10, setDate: "2026-04-01",
-      lockdownDate: "", incubatorRef: "incubator-placeholder:A", brooderRef: "brooder-placeholder:B",
+      lockdownDate: "", incubatorRef: "asset-incubator", brooderRef: "asset-brooder",
     }, localStorage);
     if (!created.ok) throw new Error(created.error);
     const candling = { operationId: "candle-1", type: "candling" as const, date: "2026-04-08", fertileEggs: 8, removedFailedEggs: 2, notes: "Two clears removed" };
@@ -108,7 +112,7 @@ describe("shared breeding, incubation, and offspring lifecycle", () => {
 
     expect(hatch.ok && hatch.value).toMatchObject({
       id: "incubation:batch-1", eggsSet: 10, removedFailedEggs: 2, hatchedCount: 7,
-      status: "complete", referenceIntegration: "placeholder-until-inventory-property",
+      status: "complete", referenceIntegration: "shared-assets-v1", incubatorRef: "asset-incubator", brooderRef: "asset-brooder",
     });
     expect(hatch.ok && hatchRate(hatch.value)).toBe(0.7);
     expect(loadIncubationBatches(localStorage)).toHaveLength(1);
