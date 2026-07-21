@@ -28,6 +28,8 @@ describe('mobile privacy-safe membership management', () => {
     expect(host.textContent).toContain('Seasonal Helper');
     expect(host.textContent).toContain('Existing assignments and history are preserved');
     expect([...host.querySelectorAll('button')].filter(button => button.textContent?.includes('Add')).every(button => button.disabled)).toBe(true);
+    expect([...host.querySelectorAll('button')].every(button => Boolean(button.textContent?.trim() || button.getAttribute('aria-label')))).toBe(true);
+    expect([...host.querySelectorAll('input,select')].every(control => Boolean(control.closest('label') || control.getAttribute('aria-label')))).toBe(true);
     expect(host.querySelector('.identity-management-grid')).toBeTruthy();
   });
 

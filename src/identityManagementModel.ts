@@ -104,7 +104,8 @@ export function replaceModulePermission(subjectId: string, moduleId: string, lev
   const actor = actorParticipant(actorId, storage), subject = getIdentityParticipant(subjectId, storage);
   if (!subject.accountId) throw new IdentityManagementError('account-required', 'Scoped sign-in permission requires a linked account.');
   const existing = initializePolicyAuthority(storage);
-  for (const grant of Object.values(existing.grants).filter(item => item.subjectId === subject.accountId && item.scope.moduleId === moduleId)) revokePolicy(grant.id, actorId, reason, storage);
+  const normalizedModuleId = moduleId.replace(/^module[.]/, '');
+  for (const grant of Object.values(existing.grants).filter(item => item.subjectId === subject.accountId && item.scope.moduleId?.replace(/^module[.]/, '') === normalizedModuleId)) revokePolicy(grant.id, actorId, reason, storage);
   if (level !== 'none') grantPolicy({ actorId, subjectId: subject.accountId, level, scope: { moduleId }, reason }, storage);
   audit(actor.id, subject.id, 'permission-update', reason, storage);
   return level;

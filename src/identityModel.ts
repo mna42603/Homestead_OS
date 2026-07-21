@@ -126,10 +126,9 @@ export function linkParticipantAccount(participantId: string, account: UserAccou
   if (!participant) throw failure("participantId", "unknown-id", "The participant was not found.");
   const existing = Object.values(document.participants).find((item) => item.accountId === account.id && item.id !== participantId);
   if (existing) throw failure("accountId", "invalid-value", "That account is already linked to another participant.");
-  upsertAccountSnapshot(account, storage);
-  const refreshed = loadIdentity(storage);
-  refreshed.participants[participantId] = { ...refreshed.participants[participantId], accountId: account.id, displayName: account.display_name, color: account.color, type: type(account.role), status: status(account.active), updatedAt: account.updated_at };
-  return write(storage, refreshed).participants[participantId];
+  document.accounts[account.id] = { ...document.accounts[account.id], ...accountSnapshot(account) };
+  document.participants[participantId] = { ...participant, accountId: account.id, displayName: account.display_name, color: account.color, type: type(account.role), status: status(account.active), updatedAt: account.updated_at };
+  return write(storage, document).participants[participantId];
 }
 export function setParticipantStatus(participantId: string, nextStatus: IdentityStatus, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   if (!["active", "inactive", "suspended"].includes(nextStatus)) throw failure("status", "invalid-value", "The participant status is invalid.");

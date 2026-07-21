@@ -23,24 +23,15 @@ const audit = (action: string, actorId: string | null, detail = ""): TaskAudit =
 function participantContext(context: Context) {
   const account = loadSessionAccount();
   const members = [...(context.participants ?? cachedParticipants())];
-  if (account && !members.some(member => member.id === account.id)) members.push({
-    id: account.id,
-    accountId: account.id,
-    displayName: account.display_name,
-    color: account.color,
-    type: account.role === "owner" ? "owner" : account.role === "parent" ? "adult" : account.role === "child" ? "dependent" : account.role,
-    active: account.active,
-    updatedAt: account.updated_at,
-    inactiveLabel: account.display_name,
-  });
   const actorId = context.actorId ?? account?.id ?? null;
-  const actor = actorId ? members.find(member => member.id === actorId) ?? null : null;
-  return { actorId, actor, members };
+  const actor = actorId ? members.find(member => member.id === actorId || member.accountId === actorId) ?? null : null;
+  return { actorId: actor?.id ?? actorId, actor, members };
 }
 function fail(code: OperationCode, message: string): OperationFailure { return { ok: false, code, message }; }
 function canView(task: Task, actor: Participant) {
+  if (['employee', 'volunteer', 'contractor'].includes(actor.type)) return task.visibility === 'workforce' || task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
+  if (actor.type === 'dependent') return task.visibility === 'household' || task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
   if (actor.type === "owner" || actor.type === "adult") return true;
-  if (task.visibility === "household" || task.visibility === "workforce") return true;
   return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
 }
 function isManager(actor: Participant) { return actor.type === "owner" || actor.type === "adult"; }
