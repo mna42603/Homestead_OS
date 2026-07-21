@@ -157,9 +157,9 @@ export function App() {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
       const next = canonicalNavigationRoute(normalizeDemoRoute(raw));
       if (next !== raw) window.history.replaceState(null, "", "#" + next);
-      if (raw !== next) window.history.replaceState(null, "", `#${next}`);
       setRoute(next);
     };
+    updateRoute();
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);

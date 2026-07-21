@@ -44,7 +44,7 @@ export type AnimalIdentity = {
 export type LivestockMigrationConflict = {
   sourceKey: string;
   recordId: string;
-  code: "ambiguous-poultry-species" | "duplicate-animal-id" | "unknown-species" | "invalid-record";
+  code: "ambiguous-poultry-species" | "duplicate-animal-id" | "duplicate-group-id" | "unknown-species" | "invalid-record";
   message: string;
 };
 
@@ -95,7 +95,7 @@ function resolveBreed(value: unknown, speciesId: string | null) {
   return { id: match?.id ?? null, label };
 }
 
-function normalizeAnimal(value: unknown, index: number, sourceKey: string) {
+export function normalizeAnimalRecord(value: unknown, index: number, sourceKey: string) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return {
       animal: null,
@@ -172,28 +172,28 @@ export function inventoryLivestockMigration(
   storage: Pick<Storage, "getItem"> = globalThis.localStorage,
 ): LivestockMigrationInventory[] {
   const keys = [LIVESTOCK_ANIMALS_KEY, ...LEGACY_POULTRY_KEYS];
-  const seen = new Map<string, string>();
+  const seen = new Map<string, { sourceKey: string; animal: AnimalIdentity }>();
   const inventory: LivestockMigrationInventory[] = [];
   for (const sourceKey of keys) {
     const records = parsedRecords(storage, sourceKey);
     if (records === null) continue;
-    if (records === false || sourceKey.endsWith("flocks.v1")) {
-      inventory.push({ sourceKey, recordCount: records === false ? 0 : records.length, status: "unsupported", conflicts: [] });
+    if (records === false) {
+      inventory.push({ sourceKey, recordCount: 0, status: "unsupported", conflicts: [] });
       continue;
     }
     const conflicts: LivestockMigrationConflict[] = [];
     records.forEach((record, index) => {
-      const result = normalizeAnimal(record, index, sourceKey);
+      const result = normalizeAnimalRecord(record, index, sourceKey);
       if (result.conflict) conflicts.push(result.conflict);
       if (result.animal) {
         const previous = seen.get(result.animal.id);
-        if (previous) conflicts.push({
+        if (previous && (previous.animal.name !== result.animal.name || previous.animal.speciesId !== result.animal.speciesId)) conflicts.push({
           sourceKey,
           recordId: result.animal.id,
           code: "duplicate-animal-id",
-          message: "Animal ID also exists in " + previous + ". Resolve the collision before migration.",
+          message: "Animal ID also exists in " + previous.sourceKey + ". Resolve the collision before migration.",
         });
-        else seen.set(result.animal.id, sourceKey);
+        else if (!previous) seen.set(result.animal.id, { sourceKey, animal: result.animal });
       }
     });
     inventory.push({
@@ -212,7 +212,7 @@ export function loadAnimalRecords(
   const records = parsedRecords(storage, LIVESTOCK_ANIMALS_KEY);
   if (!records) return [];
   return records.flatMap((record, index) => {
-    const normalized = normalizeAnimal(record, index, LIVESTOCK_ANIMALS_KEY);
+    const normalized = normalizeAnimalRecord(record, index, LIVESTOCK_ANIMALS_KEY);
     return normalized.animal ? [normalized.animal] : [];
   });
 }
