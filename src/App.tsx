@@ -28,6 +28,7 @@ import { SalesAdBuilder } from "./SalesAdBuilder";
 import { AnimalProfile } from "./AnimalProfile";
 import { TodoPage } from "./TodoPage";
 import { CalendarPage } from "./CalendarPage";
+import { MaintenanceOverview } from "./MaintenanceOverview";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
 import { PropertyPage } from "./PropertyPage";
@@ -334,6 +335,7 @@ export function App() {
                 ))}
               </div>
 
+              <MaintenanceOverview />
               <section className="section-head module-head"><div><h2>Upcoming events</h2><p>Standalone calendar events</p></div><a href="#calendar">Open calendar <ChevronRight /></a></section>
               <div className="chores">{calendarEvents.filter(event=>event.startDate>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
               <section className="section-head module-head">
