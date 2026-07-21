@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { AlertTriangle, Check, Save, SlidersHorizontal } from "lucide-react";
+import { capabilityRegistry, moduleRegistry, type SettingValue } from "./settingsRegistry";
+import {
+  environmentOptions, futureOptions, loadSettingsWorkflow, preferenceOptions, protectionOptions,
+  purposeOptions, saveSettingsWorkflow, speciesOptions, validateSettingsWorkflow, type SettingsWorkflowDraft,
+  type WorkflowIssue,
+} from "./settingsWorkflow";
+import "./settingsWorkflows.css";
+
+const labels: Record<string, string> = {
+  "module.shell": "Application shell", "module.setup": "Homestead setup", "module.tasks": "Tasks",
+  "module.calendar": "Calendar", "module.livestock": "Livestock & poultry", "module.garden": "Garden",
+  "module.property": "Property & assets", "module.weather": "Weather", "module.business": "Farm business",
+  "module.homeschool": "Homeschool",
+};
+const descriptions: Record<string, string> = {
+  "module.livestock": "Species, production, health, breeding, grazing, and withdrawal records.",
+  "module.garden": "Growing areas, environments, protection, and seed-starting workflows.",
+  "module.property": "Land map, property assets, infrastructure, and maintenance records.",
+  "module.business": "Sales, expenses, production, and farm-business records.",
+  "module.homeschool": "Learning plans, records, and activities.",
+  "module.weather": "Forecast, history, and weather-aware planning.",
+};
+const capLabels = Object.fromEntries(capabilityRegistry.map((item) => [item.id, item.name]));
+const boolCaps = ["capability.livestock-health", "capability.livestock-breeding", "capability.livestock-grazing", "capability.livestock-withdrawal", "capability.garden-heating", "capability.garden-seed-starting", "capability.workforce-management", "capability.business-records", "capability.homeschool-planning", "capability.calendar-events", "capability.property-assets"];
+
+function ChoiceList({ options, selected, onToggle }: { options: readonly (readonly [string, string])[]; selected: string[]; onToggle: (id: string) => void }) {
+  return <div className="settings-choice-grid">{options.map(([id, label]) => <label className={selected.includes(id) ? "settings-choice selected" : "settings-choice"} key={id}><input type="checkbox" checked={selected.includes(id)} onChange={() => onToggle(id)} /><span><b>{label}</b></span>{selected.includes(id) && <Check aria-hidden="true" />}</label>)}</div>;
+}
+
+export function SettingsWorkflows() {
+  const [draft, setDraft] = useState<SettingsWorkflowDraft>(() => loadSettingsWorkflow());
+  const [issues, setIssues] = useState<WorkflowIssue[]>([]);
+  const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    const refresh = () => setDraft(loadSettingsWorkflow());
+    window.addEventListener("hearthland-settings-change", refresh);
+    return () => window.removeEventListener("hearthland-settings-change", refresh);
+  }, []);
+  const setModule = (id: string, enabled: boolean) => { setDraft((current) => ({ ...current, modules: { ...current.modules, [id]: enabled } })); setSaved(false); };
+  const setCapability = (id: string, patch: { enabled?: boolean; value?: SettingValue }) => {
+    setDraft((current) => ({ ...current, capabilities: { ...current.capabilities, [id]: { ...current.capabilities[id], ...patch } } })); setSaved(false);
+  };
+  const selected = (id: string) => Array.isArray(draft.capabilities[id]?.value) ? draft.capabilities[id].value as string[] : [];
+  const toggle = (id: string, option: string) => { const current = selected(id); setCapability(id, { value: current.includes(option) ? current.filter((item) => item !== option) : [...current, option] }); };
+  const save = () => { try { const result = saveSettingsWorkflow(draft); setIssues(result.issues); setSaved(true); } catch (error) { setIssues(error instanceof Error && "issues" in error ? (error as { issues: WorkflowIssue[] }).issues : [{ path: "settings", code: "invalid-value", message: "Settings could not be saved.", severity: "error" }]); setSaved(false); } };
+  const previewIssues = validateSettingsWorkflow(draft);
+  return <div className="settings-workflows">
+    <section className="setup-card settings-workflow-card">
+      <div className="setup-card-title"><SlidersHorizontal /><div><h2>Modules & capabilities</h2><p>Choose what this homestead uses. Turning a module off keeps its historical records safe and makes its workflows inactive.</p></div></div>
+      <div className="settings-module-grid">{moduleRegistry.map((module) => <label className={draft.modules[module.id] ? "settings-module selected" : "settings-module"} key={module.id}><input type="checkbox" checked={draft.modules[module.id] === true} disabled={module.required} onChange={(event) => setModule(module.id, event.target.checked)} /><span><b>{labels[module.id] ?? module.name}</b><small>{descriptions[module.id] ?? (module.required ? "Required for the application." : "Optional homestead module.")}</small></span>{module.required && <em>Required</em>}</label>)}</div>
+    </section>
+    <section className="setup-card settings-workflow-card"><div className="setup-card-title"><SlidersHorizontal /><div><h2>Farm operations</h2><p>These preferences guide task visibility, workforce planning, and seasonal recommendations.</p></div></div>
+      <div className="settings-date-grid"><label>Average last spring frost<input type="date" value={String(draft.capabilities["capability.last-spring-frost"]?.value ?? "")} onChange={(event) => setCapability("capability.last-spring-frost", { value: event.target.value })} /><small>Override the zone-based estimate when you have local observations.</small></label><label>Average first fall frost<input type="date" value={String(draft.capabilities["capability.first-fall-frost"]?.value ?? "")} onChange={(event) => setCapability("capability.first-fall-frost", { value: event.target.value })} /><small>Used to make planting windows more precise.</small></label></div>
+      <ChoiceList options={preferenceOptions} selected={selected("capability.operational-preferences")} onToggle={(id) => toggle("capability.operational-preferences", id)} />
+    </section>
+    <section className="setup-card settings-workflow-card"><div className="setup-card-title"><SlidersHorizontal /><div><h2>Livestock & poultry</h2><p>Enable the species and production purposes that should appear in records and recommendations.</p></div></div>
+      <h3>Enabled species</h3><ChoiceList options={speciesOptions} selected={selected("capability.enabled-species")} onToggle={(id) => toggle("capability.enabled-species", id)} />
+      <h3>Production purposes</h3><ChoiceList options={purposeOptions} selected={selected("capability.production-purposes")} onToggle={(id) => toggle("capability.production-purposes", id)} />
+      <div className="settings-toggle-grid">{boolCaps.slice(0, 4).map((id) => <label className="settings-toggle" key={id}><input type="checkbox" checked={draft.capabilities[id]?.enabled === true && draft.capabilities[id]?.value === true} onChange={(event) => setCapability(id, { enabled: event.target.checked, value: event.target.checked })} /><span><b>{capLabels[id]}</b><small>Existing records remain available if this capability is later disabled.</small></span></label>)}</div>
+    </section>
+    <section className="setup-card settings-workflow-card"><div className="setup-card-title"><SlidersHorizontal /><div><h2>Garden environments & protection</h2><p>Tell planning which growing spaces and interventions are available.</p></div></div>
+      <h3>Growing environments</h3><ChoiceList options={environmentOptions} selected={selected("capability.growing-environments")} onToggle={(id) => toggle("capability.growing-environments", id)} />
+      <h3>Protection capabilities</h3><ChoiceList options={protectionOptions} selected={selected("capability.growing-protection")} onToggle={(id) => toggle("capability.growing-protection", id)} />
+      <div className="settings-toggle-grid">{boolCaps.slice(4, 6).map((id) => <label className="settings-toggle" key={id}><input type="checkbox" checked={draft.capabilities[id]?.enabled === true && draft.capabilities[id]?.value === true} onChange={(event) => setCapability(id, { enabled: event.target.checked, value: event.target.checked })} /><span><b>{capLabels[id]}</b><small>Use this capability in future garden planning.</small></span></label>)}</div>
+    </section>
+    <section className="setup-card settings-workflow-card"><div className="setup-card-title"><SlidersHorizontal /><div><h2>Household, property & future flags</h2><p>Configure optional workflows without changing any existing records.</p></div></div>
+      <div className="settings-toggle-grid">{boolCaps.slice(6).map((id) => <label className="settings-toggle" key={id}><input type="checkbox" checked={draft.capabilities[id]?.enabled === true && draft.capabilities[id]?.value === true} onChange={(event) => setCapability(id, { enabled: event.target.checked, value: event.target.checked })} /><span><b>{capLabels[id]}</b><small>Keep records even when this workflow is inactive.</small></span></label>)}</div>
+      <h3>Future module interests</h3><ChoiceList options={futureOptions} selected={selected("capability.future-module-previews")} onToggle={(id) => toggle("capability.future-module-previews", id)} />
+    </section>
+    {(issues.length || previewIssues.length) > 0 && <section className="settings-validation" role="status"><AlertTriangle /><div><b>Review configuration</b>{(issues.length ? issues : previewIssues).map((item, index) => <p className={item.severity} key={item.path + index}>{item.message}</p>)}</div></section>}
+    <div className="setup-save"><span>{saved && "Settings saved to the shared authority. Historical records were not changed."}</span><button className="primary" type="button" onClick={save}><Save /> Save settings</button></div>
+  </div>;
+}

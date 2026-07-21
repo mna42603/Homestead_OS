@@ -23,6 +23,10 @@ export type SettingsDocument = {
   [key: string]: unknown;
 };
 export type SettingsValidationIssue = { path: string; code: "invalid-document" | "unsupported-version" | "foreign-context" | "unknown-id" | "invalid-value" | "invalid-legacy-source"; message: string };
+export type SettingsConfigurationPatch = {
+  modules?: Record<string, boolean>;
+  capabilities?: Record<string, Partial<Pick<CapabilitySetting, "enabled" | "value">>>;
+};
 
 export class SettingsValidationError extends Error {
   readonly issues: SettingsValidationIssue[];
@@ -50,11 +54,25 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.overview", moduleId: "module.shell", name: "Overview", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.homestead-profile", moduleId: "module.setup", name: "Homestead profile", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.module-selection", moduleId: "module.setup", name: "Selected operating areas", kind: "string-list", defaultEnabled: true, defaultValue: [] },
+  { id: "capability.operational-preferences", moduleId: "module.setup", name: "Operational preferences", kind: "string-list", defaultEnabled: true, defaultValue: ["household-visible-work"], allowedValues: ["household-visible-work", "workforce-assignment", "completion-verification", "seasonal-planning"] },
+  { id: "capability.last-spring-frost", moduleId: "module.setup", name: "Average last spring frost", kind: "string", defaultEnabled: true, defaultValue: "" },
+  { id: "capability.first-fall-frost", moduleId: "module.setup", name: "Average first fall frost", kind: "string", defaultEnabled: true, defaultValue: "" },
   { id: "capability.task-lifecycle", moduleId: "module.tasks", name: "Task lifecycle", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.workforce-management", moduleId: "module.tasks", name: "Workforce assignment", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.calendar-events", moduleId: "module.calendar", name: "Calendar events", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.livestock-records", moduleId: "module.livestock", name: "Livestock records", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.poultry-records", moduleId: "module.livestock", name: "Poultry records", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.enabled-species", moduleId: "module.livestock", name: "Enabled species", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["cattle", "goats", "sheep", "pigs", "horses", "rabbits", "bees", "chickens", "ducks", "turkeys", "geese", "quail"] },
+  { id: "capability.production-purposes", moduleId: "module.livestock", name: "Production purposes", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["milk", "meat", "eggs", "fiber", "breeding", "draft", "pollination", "companionship"] },
+  { id: "capability.livestock-health", moduleId: "module.livestock", name: "Health and treatment records", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.livestock-breeding", moduleId: "module.livestock", name: "Breeding records", kind: "boolean", defaultEnabled: false, defaultValue: false },
+  { id: "capability.livestock-grazing", moduleId: "module.livestock", name: "Grazing and movement", kind: "boolean", defaultEnabled: false, defaultValue: false },
+  { id: "capability.livestock-withdrawal", moduleId: "module.livestock", name: "Medication withdrawal tracking", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.growing-areas", moduleId: "module.garden", name: "Garden growing areas", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.growing-environments", moduleId: "module.garden", name: "Growing environments", kind: "string-list", defaultEnabled: true, defaultValue: ["outdoor-beds"], allowedValues: ["outdoor-beds", "raised-beds", "containers", "greenhouse", "high-tunnel", "low-tunnel", "cold-frame", "indoor"] },
+  { id: "capability.growing-protection", moduleId: "module.garden", name: "Growing protection", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["row-cover", "frost-cloth", "shade-cloth", "irrigation", "supplemental-heat", "grow-lights"] },
+  { id: "capability.garden-heating", moduleId: "module.garden", name: "Protected-space heating", kind: "boolean", defaultEnabled: false, defaultValue: false },
+  { id: "capability.garden-seed-starting", moduleId: "module.garden", name: "Indoor seed starting", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.property-assets", moduleId: "module.property", name: "Property assets", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.land-map", moduleId: "module.property", name: "Land map", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.weather-history", moduleId: "module.weather", name: "Weather history", kind: "boolean", defaultEnabled: true, defaultValue: true },
@@ -64,6 +82,7 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.basemap-offline", moduleId: "module.property", name: "Offline basemap", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.business-records", moduleId: "module.business", name: "Farm business records", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.homeschool-planning", moduleId: "module.homeschool", name: "Homeschool planning", kind: "boolean", defaultEnabled: false, defaultValue: false },
+  { id: "capability.future-module-previews", moduleId: "module.shell", name: "Future module interests", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["farm-store", "food-preservation", "equipment-maintenance", "forestry"] },
 ]);
 
 const moduleById = new Map(moduleRegistry.map((item) => [item.id, item]));
@@ -75,7 +94,7 @@ const failure = (path: string, code: SettingsValidationIssue["code"], message: s
 function valueMatches(definition: CapabilityDefinition, value: unknown): value is SettingValue {
   if (definition.kind === "boolean") return typeof value === "boolean";
   if (definition.kind === "number") return typeof value === "number" && Number.isFinite(value);
-  if (definition.kind === "string-list") return Array.isArray(value) && value.every((item) => typeof item === "string");
+  if (definition.kind === "string-list") return Array.isArray(value) && value.every((item) => typeof item === "string" && (!definition.allowedValues || definition.allowedValues.includes(item)));
   return typeof value === "string" && (!definition.allowedValues || definition.allowedValues.includes(value));
 }
 function createDefaults(farmContextId: string): SettingsDocument {
@@ -191,6 +210,7 @@ export function updateModuleState(moduleId: string, enabled: boolean, storage: P
   const definition = moduleById.get(moduleId);
   if (!definition) throw failure("moduleId", "unknown-id", `Unknown module ID: ${moduleId}.`);
   if (typeof enabled !== "boolean") throw failure(`modules.${moduleId}.enabled`, "invalid-value", `The enabled state for ${moduleId} must be true or false.`);
+  if (definition.required && !enabled) throw failure("modules." + moduleId + ".enabled", "invalid-value", definition.name + " is required and cannot be disabled.");
   const document = loadSettings(storage);
   if (document.modules[moduleId].enabled === enabled) return { ...definition, enabled };
   document.modules[moduleId] = { ...document.modules[moduleId], enabled };
@@ -198,6 +218,33 @@ export function updateModuleState(moduleId: string, enabled: boolean, storage: P
   document.updatedAt = stamp();
   write(storage, document);
   return { ...definition, enabled };
+}
+export function updateSettingsConfiguration(patch: SettingsConfigurationPatch, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const document = loadSettings(storage);
+  const modules = Object.fromEntries(Object.entries(document.modules).map(([id, value]) => [id, { ...value }]));
+  const capabilities = Object.fromEntries(Object.entries(document.capabilities).map(([id, value]) => [id, { ...value, value: Array.isArray(value.value) ? [...value.value] : value.value }]));
+  const issues: SettingsValidationIssue[] = [];
+  for (const [id, enabled] of Object.entries(patch.modules ?? {})) {
+    const definition = moduleById.get(id);
+    if (!definition) issues.push({ path: "modules." + id, code: "unknown-id", message: "Unknown module ID: " + id + "." });
+    else if (typeof enabled !== "boolean" || (definition.required && !enabled)) issues.push({ path: "modules." + id + ".enabled", code: "invalid-value", message: definition.required ? definition.name + " is required and cannot be disabled." : "The enabled state for " + id + " must be true or false." });
+    else modules[id] = { ...modules[id], enabled };
+  }
+  for (const [id, patchValue] of Object.entries(patch.capabilities ?? {})) {
+    const definition = capabilityById.get(id);
+    if (!definition) {
+      issues.push({ path: "capabilities." + id, code: "unknown-id", message: "Unknown capability ID: " + id + "." });
+      continue;
+    }
+    if (patchValue.enabled !== undefined && typeof patchValue.enabled !== "boolean") issues.push({ path: "capabilities." + id + ".enabled", code: "invalid-value", message: "The enabled state for " + id + " must be true or false." });
+    if (patchValue.value !== undefined && !valueMatches(definition, patchValue.value)) issues.push({ path: "capabilities." + id + ".value", code: "invalid-value", message: "The value for " + id + " must be a registered " + definition.kind + "." });
+    if (!issues.some((issue) => issue.path.startsWith("capabilities." + id + "."))) capabilities[id] = { ...capabilities[id], ...patchValue };
+  }
+  if (issues.length) throw new SettingsValidationError(issues);
+  const before = JSON.stringify({ modules: document.modules, capabilities: document.capabilities });
+  document.modules = modules;
+  document.capabilities = capabilities;
+  return changed(document, before, storage);
 }
 export function listCapabilityStates(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   const document = loadSettings(storage);

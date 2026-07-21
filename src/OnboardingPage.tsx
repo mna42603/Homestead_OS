@@ -4,6 +4,7 @@ import {lookupHardinessZone,officialZoneLookupUrl} from "./hardinessZone";
 import {dominantBrandPalette} from "./brandPalette";
 import {loadHomesteadProfile,practiceOptions,saveHomesteadProfile,type HomesteadProfile,type PracticeArea} from "./homesteadProfile";
 import "./onboarding.css";
+import { SettingsWorkflows } from "./SettingsWorkflows";
 
 const areaDetails:Record<PracticeArea,{title:string;intro:string;icon:typeof PawPrint}>={
  animals:{title:"Animal management",intro:"Choose the practices that should shape records, reminders, and recommendations.",icon:PawPrint},
@@ -55,6 +56,7 @@ export function OnboardingPage(){
   </section>
   <section className="setup-card"><div className="setup-card-title"><Check/><div><h2>What do you want to manage?</h2><p>Select any areas you are interested in. Hearthland will emphasize these modules and their planning tools.</p></div></div><div className="interest-grid">{interests.map(item=>{const Icon=item.icon,selected=profile.interests.includes(item.id);return <button type="button" className={selected?"interest-choice selected":"interest-choice"} onClick={()=>toggleInterest(item.id)} key={item.id}><span><Icon/></span><div><b>{item.label}</b><small>{item.detail}</small></div>{selected&&<Check/>}</button>})}</div></section>
   {(Object.keys(areaDetails) as PracticeArea[]).map(area=>{const detail=areaDetails[area],Icon=detail.icon;return <section className="setup-card" key={area}><div className="setup-card-title"><Icon/><div><h2>{detail.title}</h2><p>{detail.intro}</p></div></div><div className="practice-grid">{practiceOptions[area].map(option=>{const selected=profile.practices[area].includes(option.id);return <button type="button" className={selected?"practice-choice selected":"practice-choice"} onClick={()=>toggle(area,option.id)} key={option.id}><span>{selected&&<Check/>}</span><div><b>{option.label}</b><small>{option.detail}</small></div></button>})}</div></section>})}
+  <SettingsWorkflows/>
   <section className="land-foundation"><MapPinned/><div><b>Land mapping foundation is ready</b><p>The shared model supports property boundaries, paddocks, fences, creek banks, water and mineral stations, buildings, gates, utilities, and hazards. A full address and acreage enable the cached USGS aerial baseline.</p><p className="legal-disclaimer" role="note"><strong>Planning use only:</strong> This map is not a survey and cannot be used for legal purposes. Boundaries and locations are approximate.</p></div></section>
   <div className="setup-save"><span>{saved&&"Homestead setup saved locally and shared with enabled modules."}</span><button className="primary" type="submit"><Save/>Save setup</button></div>
  </form>
