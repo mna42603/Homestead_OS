@@ -252,11 +252,19 @@ struct DataContract {
     migration: &'static str,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DataContext {
+    installation_id: String,
+    farm_context_id: String,
+}
+
 type ApiResult<T> = auth::ApiResult<T>;
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/data/contract", get(contract))
+        .route("/api/data/context", get(data_context))
         .route("/api/data/records", get(list_records))
         .route("/api/data/records/{id}", get(get_record))
         .route("/api/data/transactions", post(write_transaction))
@@ -267,6 +275,23 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/data/migrations/browser", post(import_browser))
         .route("/api/data/diagnostics", get(diagnostics))
+}
+
+async fn data_context(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<DataContext>> {
+    let (_actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    let installation_id =
+        sqlx::query_scalar("SELECT installation_id FROM active_contexts WHERE farm_context_id = ?")
+            .bind(&farm)
+            .fetch_one(&state.database)
+            .await
+            .map_err(auth::internal_error)?;
+    Ok(Json(DataContext {
+        installation_id,
+        farm_context_id: farm,
+    }))
 }
 
 async fn read_journal(

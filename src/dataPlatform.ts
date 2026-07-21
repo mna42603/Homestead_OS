@@ -2,6 +2,7 @@ import { localApiRequest } from "./userAccounts";
 
 export const DATA_PLATFORM_SCHEMA_VERSION = 5;
 export const BROWSER_MIGRATION_SOURCE_VERSION = "browser-storage.v1";
+export const RETIRED_BROWSER_SOURCES_KEY = "hearthland.data-platform.cache.v1";
 
 export type DataOwner =
   | "context" | "identity" | "settings" | "tasks" | "calendar" | "scheduling" | "audit"
@@ -38,6 +39,7 @@ export type DataWrite = {
 };
 
 export type DataPage = { items: DataRecord[]; nextCursor: string | null; limit: number };
+export type DataContext = { installationId: string; farmContextId: string };
 export type DataTransactionResult = { operationId: string; records: DataRecord[]; replayed: boolean };
 export type JournalEntry = { position: number; operationId: string; owner: DataOwner; recordType: string; recordId: string; recordVersion: number; action: string; changedByUserId: string | null; changedAt: string };
 export type JournalPage = { items: JournalEntry[]; highWatermark: number; nextPosition: number };
@@ -58,6 +60,9 @@ export type DataDiagnostics = {
 };
 
 export class DataPlatformClient {
+  context() {
+    return localApiRequest<DataContext>("/api/data/context");
+  }
   list(input: { farmContextId: string; owner?: DataOwner; recordType?: string; status?: string; afterId?: string; limit?: number }) {
     const query = new URLSearchParams({ farmContextId: input.farmContextId });
     if (input.owner) query.set("owner", input.owner);
@@ -152,7 +157,7 @@ const sourceId = (value: unknown, index: number) =>
   value && typeof value === "object" && typeof (value as Record<string, unknown>).id === "string"
     ? String((value as Record<string, unknown>).id)
     : `document-${index + 1}`;
-const stableId = (farmContextId: string, owner: DataOwner, key: string, id: string) =>
+export const browserStableRecordId = (farmContextId: string, owner: DataOwner, key: string, id: string) =>
   [farmContextId, owner, key, id].map(encodeURIComponent).join(":");
 
 export type BrowserMigrationItem = {
@@ -173,6 +178,12 @@ export type BrowserMigrationPlan = {
 export async function planBrowserMigration(storage: Pick<Storage, "length" | "key" | "getItem">, farmContextId: string): Promise<BrowserMigrationPlan> {
   const errors: string[] = [];
   const items: BrowserMigrationItem[] = [];
+  let retired: Record<string, string> = {};
+  try {
+    retired = JSON.parse(storage.getItem(RETIRED_BROWSER_SOURCES_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    errors.push("The retired browser-source ledger is unreadable.");
+  }
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter((key): key is string => Boolean(key)).sort();
   for (const storageKey of keys) {
     if (ignored(storageKey)) continue;
@@ -188,6 +199,11 @@ export async function planBrowserMigration(storage: Pick<Storage, "length" | "ke
     let decoded: unknown;
     try { decoded = JSON.parse(raw); }
     catch { errors.push(`Storage key ${storageKey} contains unreadable JSON; no migration writes were planned.`); continue; }
+    const contentHash = await sha256(canonical(decoded));
+    if (retired[storageKey]) {
+      if (retired[storageKey] !== contentHash) errors.push(`Retired browser source ${storageKey} changed after SQLite cutover.`);
+      continue;
+    }
     const values = Array.isArray(decoded) ? decoded : [decoded];
     if (values.some(value => !value || typeof value !== "object" || Array.isArray(value))) {
       errors.push(`Storage key ${storageKey} contains a non-record value; no migration writes were planned.`);
@@ -196,7 +212,7 @@ export async function planBrowserMigration(storage: Pick<Storage, "length" | "ke
     const writes = values.map((payload, index): DataWrite => {
       const originalId = sourceId(payload, index);
       return {
-        id: stableId(farmContextId, owner!, storageKey, originalId),
+        id: browserStableRecordId(farmContextId, owner!, storageKey, originalId),
         owner: owner!,
         recordType: recordType(storageKey),
         schemaVersion: DATA_PLATFORM_SCHEMA_VERSION,
@@ -207,7 +223,7 @@ export async function planBrowserMigration(storage: Pick<Storage, "length" | "ke
         sourceRoutineId: null,
       };
     });
-    items.push({ storageKey, contentHash: await sha256(canonical(decoded)), authoritativeOwner: owner, records: writes });
+    items.push({ storageKey, contentHash, authoritativeOwner: owner, records: writes });
   }
   const fingerprint = await sha256(canonical(items.map(item => [item.storageKey, item.contentHash])));
   return {

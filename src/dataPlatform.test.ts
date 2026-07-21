@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { executeBrowserMigration, planBrowserMigration, sha256 } from "./dataPlatform";
+import { executeBrowserMigration, planBrowserMigration, RETIRED_BROWSER_SOURCES_KEY, sha256 } from "./dataPlatform";
 
 describe("SQLite data platform migration", () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
@@ -58,6 +58,16 @@ describe("SQLite data platform migration", () => {
     localStorage.setItem("homestead.demo.preview.v1.dataset", JSON.stringify({ records: {} }));
     const plan = await planBrowserMigration(localStorage, "farm:home");
     expect(plan).toMatchObject({ state: "ready", items: [], errors: [] });
+  });
+
+  it("skips unchanged retired sources and blocks changed retired bytes", async () => {
+    const raw = JSON.stringify([{ id: "task-1" }]);
+    localStorage.setItem("homestead.chores.v1", raw);
+    const first = await planBrowserMigration(localStorage, "farm:home");
+    localStorage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify({ "homestead.chores.v1": first.items[0].contentHash }));
+    await expect(planBrowserMigration(localStorage, "farm:home")).resolves.toMatchObject({ state: "ready", items: [] });
+    localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1", changed: true }]));
+    await expect(planBrowserMigration(localStorage, "farm:home")).resolves.toMatchObject({ state: "blocked", items: [] });
   });
 
   it("sends one plan-level import request with the current session", async () => {

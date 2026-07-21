@@ -1,5 +1,6 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export const IDENTITY_STORAGE_KEY = "hearthland.identity.v1";
 export const LEGACY_PARTICIPANTS_KEY = "hearthland.participants.cache.v1";
@@ -46,6 +47,10 @@ function normalize(value: unknown, farmContextId: string): IdentityDocument {
 }
 function write(storage: Pick<Storage, "getItem" | "setItem">, document: IdentityDocument) {
   document.updatedAt = now();
+  if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("identity", IDENTITY_STORAGE_KEY, "identity-document", document)) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-identity-change"));
+    return document;
+  }
   storage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(document));
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-identity-change"));
   return document;
@@ -79,7 +84,10 @@ function applyParticipant(document: IdentityDocument, source: Record<string, unk
 
 export function initializeIdentityAuthority(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): IdentityDocument {
   const farmContextId = activeFarmContextId(storage);
-  const raw = storage.getItem(IDENTITY_STORAGE_KEY);
+  const authoritative = typeof localStorage !== "undefined" && storage === localStorage
+    ? productionDataPlatform.readDocument<IdentityDocument>("identity", IDENTITY_STORAGE_KEY)
+    : null;
+  const raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(IDENTITY_STORAGE_KEY);
   const document = raw === null ? defaults(farmContextId) : normalize(JSON.parse(raw) as unknown, farmContextId);
   const pending = [LEGACY_PARTICIPANTS_KEY, LEGACY_SESSION_ACCOUNT_KEY].filter((key) => !document.migratedLegacyKeys.includes(key));
   if (raw !== null && pending.length === 0) return document;

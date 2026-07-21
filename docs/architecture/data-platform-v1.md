@@ -52,6 +52,8 @@ Migration is plan-first:
 
 An interrupted run is deterministic to resume: transaction operation IDs and content hashes prevent duplicate records, while incomplete runs remain visible in diagnostics.
 
+After a successful import, the browser records each source hash in a non-authoritative retirement ledger. Unchanged snapshots are ignored on restart. If retired browser bytes change, startup blocks rather than allowing the old store to overwrite newer SQLite versions.
+
 ## Compatibility and recovery
 
 GET /api/data/contract reports the contract and schema version. GET /api/data/diagnostics runs SQLite integrity checking and reports orphan history, orphan attachments, history/version mismatches, incompatible future records, incomplete migrations, journal position, and unresolved diagnostic facts. A degraded result must be reviewed before backup or synchronization.
