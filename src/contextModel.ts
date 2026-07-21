@@ -145,6 +145,8 @@ export const BROWSER_CONTEXT_MIGRATION_TARGETS: ContextMigrationTarget[] = [
   { key: "homestead.livestock.breeding.v1", shape: "array" },
   { key: "homestead.livestock.incubation.v1", shape: "array" },
   { key: "homestead.livestock.offspring.v1", shape: "array" },
+  { key: "homestead.livestock.production.v1", shape: "array" },
+  { key: "homestead.livestock.production-corrections.v1", shape: "array" },
   { key: "hearthland.assets.v1", shape: "array" },
   { key: "hearthland.receipts.v1", shape: "array" },
   { key: "hearthland.expenses.v1", shape: "array" },
