@@ -39,7 +39,8 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -85,6 +86,7 @@ export function App() {
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
@@ -219,6 +221,13 @@ export function App() {
           onClick={closeMenu}
         />
       )}
+      <nav className="mobile-navigation" aria-label="Mobile navigation">
+        {eligibleModules.filter((item) => item.allowed).map((item) => {
+          const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : WifiOff;
+          const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route || (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route));
+          return <a className={active ? "active" : ""} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
+        })}
+      </nav>
 
       <main>
         <header>
@@ -231,7 +240,7 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : <>
-            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" /></label>
+            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
             <button className="icon-button" aria-label="Notifications"><Bell /><i /></button>
           </>}
           <div className="avatar">{avatar}</div>
@@ -264,14 +273,14 @@ export function App() {
                   <h1>Welcome to {homesteadName}.</h1>
                   <span>Here’s what’s happening around the homestead.</span>
                 </div>
-                <button
+                {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
                   data-feedback-id="page.overview.primary-action"
                   onClick={() => setComposerOpen(true)}
                 >
                   <CirclePlus />
                   Add a task
-                </button>
+                </button>}
               </section>
               {appRuntime.isDemo ? <DemoUnavailable title="Live weather is unavailable in preview">No external weather provider is contacted. The dedicated demo build blocks all network connections.</DemoUnavailable> : <WeatherCard />}
 
