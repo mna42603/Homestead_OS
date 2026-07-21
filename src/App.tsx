@@ -60,6 +60,7 @@ function setupTabForRoute(route: string): SetupTab {
   if (route === "landmap" || route === "setup/land") return "land";
   if (route === "weather-settings" || route === "setup/weather") return "weather";
   if (route === "setup/users") return "users";
+  if (route === "setup/backup") return "backup";
   if (route === "setup/network") return "network";
   return "profile";
 }
