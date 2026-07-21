@@ -1382,6 +1382,43 @@ mod tests {
     }
 
     #[test]
+    fn lost_destination_recovers_without_overwriting_the_only_good_copy() {
+        let directory = TempDir::new().expect("temporary destination root should open");
+        let destination_path = directory.path().join("destination");
+        let offline_path = directory.path().join("destination-offline");
+        fs::create_dir(&destination_path).expect("destination should be created");
+        let destination = FolderDestination::new(&destination_path, DestinationKind::Folder)
+            .expect("destination should be valid");
+        let archive = destination
+            .finalize("backup-disaster-drill", b"only-good-encrypted-copy")
+            .expect("good archive should finalize");
+        let archive_name = archive
+            .file_name()
+            .expect("archive should have a name")
+            .to_owned();
+
+        fs::rename(&destination_path, &offline_path)
+            .expect("destination should become unavailable");
+        assert!(destination.test().is_err());
+        assert_eq!(
+            fs::read(offline_path.join(&archive_name)).expect("offline archive should survive"),
+            b"only-good-encrypted-copy"
+        );
+
+        fs::create_dir(&destination_path).expect("empty replacement mount should appear");
+        assert!(destination.test().is_ok());
+        assert!(!destination_path.join(&archive_name).exists());
+        fs::remove_dir(&destination_path).expect("replacement mount should detach");
+        fs::rename(&offline_path, &destination_path).expect("original destination should return");
+        assert!(destination.test().is_ok());
+        assert_eq!(
+            fs::read(destination_path.join(&archive_name))
+                .expect("restored destination archive should survive"),
+            b"only-good-encrypted-copy"
+        );
+    }
+
+    #[test]
     fn unsafe_entry_paths_are_rejected() {
         for path in ["../secret", "/absolute", "nested\\..\\secret", ""] {
             assert!(validate_bundle_path(path).is_err(), "{path} should fail");
