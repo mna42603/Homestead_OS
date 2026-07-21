@@ -1,3 +1,6 @@
+import { synchronizeBasemapSettings } from "./settingsRegistry";
+import { getCapabilityState } from "./settingsRegistry";
+
 export type GeoPoint = { type: "Point"; coordinates: [number, number] };
 export type GeoLine = { type: "LineString"; coordinates: Array<[number, number]> };
 export type GeoPolygon = { type: "Polygon"; coordinates: Array<Array<[number, number]>> };
@@ -51,7 +54,7 @@ export const defaultBasemapSettings: BasemapSettings = {
   allowOffline: false,
 };
 
-export function readBasemapSettings(): BasemapSettings {
+function readLegacyBasemapSettings(): BasemapSettings {
   try {
     return { ...defaultBasemapSettings, ...JSON.parse(localStorage.getItem(mapSettingsKey) ?? "{}") };
   } catch {
@@ -59,7 +62,15 @@ export function readBasemapSettings(): BasemapSettings {
   }
 }
 
+export function readBasemapSettings(): BasemapSettings {
+  const legacy = readLegacyBasemapSettings();
+  const provider = getCapabilityState("capability.basemap-provider");
+  const offline = getCapabilityState("capability.basemap-offline");
+  return { ...legacy, provider: provider.value as BasemapSettings["provider"], allowOffline: offline.enabled && offline.value === true };
+}
+
 export function saveBasemapSettings(settings: BasemapSettings): void {
+  synchronizeBasemapSettings(settings);
   localStorage.setItem(mapSettingsKey, JSON.stringify(settings));
 }
 

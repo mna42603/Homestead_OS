@@ -1,4 +1,6 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
+import { synchronizeModuleInterests } from "./settingsRegistry";
+import { getCapabilityState } from "./settingsRegistry";
 
 export type PracticeArea = "animals" | "garden" | "property";
 
@@ -88,11 +90,15 @@ export function emptyHomesteadProfile(): HomesteadProfile {
 export function loadHomesteadProfile(): HomesteadProfile {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as Partial<HomesteadProfile> | null;
-    if (!saved) return emptyHomesteadProfile();
+    if (!saved) {
+      const empty = emptyHomesteadProfile(), interests = getCapabilityState("capability.module-selection").value;
+      return { ...empty, interests: Array.isArray(interests) ? interests : [] };
+    }
     const empty = emptyHomesteadProfile();
     const farmContextId = saved.farmContextId && saved.farmContextId !== "local" ? saved.farmContextId : empty.farmContextId;
     assertContextAccess(farmContextId);
-    return { ...empty, ...saved, version: 2, farmContextId, practices: { ...empty.practices, ...saved.practices } };
+    const interests = getCapabilityState("capability.module-selection").value;
+    return { ...empty, ...saved, version: 2, farmContextId, interests: Array.isArray(interests) ? interests : [], practices: { ...empty.practices, ...saved.practices } };
   } catch {
     return emptyHomesteadProfile();
   }
@@ -101,6 +107,7 @@ export function loadHomesteadProfile(): HomesteadProfile {
 export function saveHomesteadProfile(profile: HomesteadProfile): HomesteadProfile {
   assertContextAccess(profile.farmContextId);
   const next = { ...profile, version: 2 as const, updatedAt: new Date().toISOString() };
+  synchronizeModuleInterests(next.interests);
   localStorage.setItem(storageKey, JSON.stringify(next));
   try {
     const weatherKey = "hearthland.weather.config.v1";
