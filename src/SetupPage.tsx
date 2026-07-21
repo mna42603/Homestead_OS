@@ -1,5 +1,6 @@
 
-import { Database, MapPinned, Network, Settings, UsersRound, CloudSun } from "lucide-react";
+import { Database, DatabaseBackup, MapPinned, Network, Settings, UsersRound, CloudSun } from "lucide-react";
+import { BackupSettings } from "./BackupSettings";
 import { LandMapPage } from "./LandMapPage";
 import { OnboardingPage } from "./OnboardingPage";
 import { UserAccountsPage } from "./UserAccountsPage";
@@ -8,13 +9,14 @@ import "./setupPage.css";
 import { appRuntime } from "./demo/appMode";
 import { DemoUnavailable } from "./demo/DemoExperience";
 
-export type SetupTab = "profile" | "land" | "weather" | "users" | "network";
+export type SetupTab = "profile" | "land" | "weather" | "users" | "backup" | "network";
 
 const tabs: Array<{ id: SetupTab; label: string; icon: typeof Settings }> = [
   { id: "profile", label: "Homestead profile", icon: Settings },
   { id: "land", label: "Land management", icon: MapPinned },
   { id: "weather", label: "Weather", icon: CloudSun },
   { id: "users", label: "Users & access", icon: UsersRound },
+  { id: "backup", label: "Backups", icon: DatabaseBackup },
   { id: "network", label: "Network & data", icon: Network },
 ];
 
@@ -27,10 +29,11 @@ export function SetupPage({ tab }: { tab: SetupTab }) {
     land: ["Land mapping is unavailable in preview", "The demo does not contact map, imagery, geocoding, or property-data providers."],
     weather: ["Live weather is unavailable in preview", "The demo does not contact weather, geocoding, or hardiness-zone providers."],
     users: ["Accounts are supplied by tester access", "Phase 1 uses a LOCAL tester marker. Authentication and tester access are owned by #110."],
+    backup: ["Backups are unavailable in preview", "The demo never reads production data or writes to local, removable, NAS, or cloud-sync folders."],
     network: ["Network connections are unavailable in preview", "The demo never connects to production APIs, sync, backups, remote access, or external services."],
   };
   const content = appRuntime.isDemo && tab !== "profile"
     ? <DemoUnavailable title={explanations[tab][0]}>{explanations[tab][1]}</DemoUnavailable>
-    : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="users"?<UserAccountsPage/>:tab==="network"?<NetworkSetup/>:<OnboardingPage/>;
+    : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="users"?<UserAccountsPage/>:tab==="backup"?<BackupSettings/>:tab==="network"?<NetworkSetup/>:<OnboardingPage/>;
   return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{tabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
 }

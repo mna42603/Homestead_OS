@@ -49,3 +49,11 @@ The destination must already exist and be an absolute directory. Creation writes
 Both operations require an authenticated owner or manager with active-farm membership. Creation uses SQLite VACUUM INTO for a consistent file snapshot, then attaches the snapshot on the same connection to purge sessions and compact deleted bytes before encryption. Active attachment metadata must resolve to readable files or creation fails without finalizing an archive.
 
 Verification authenticates the ciphertext, parses the manifest, enforces compatibility and lineage, and recomputes every entry length and SHA-256 checksum. Truncated, corrupted, incomplete, incorrectly credentialed, or structurally unsafe archives are rejected.
+
+## Destination management and run history
+
+Issue #65 adds farm-scoped destination and run records without changing the archive format. An owner or manager can save and test an existing local folder, removable drive, mounted NAS path, or folder managed by an external cloud-sync client. The probe performs a create, flush, and delete cycle and records availability, free bytes, time, and a safe error message. It does not create missing folders, mount media, or call a cloud vendor API. Windows drive-letter and UNC paths and macOS /Volumes/... paths use the same mounted-filesystem contract.
+
+Each manual full backup has a stable run ID and persisted phase (planned, snapshotting, encrypting, inalizing, erifying, or a terminal state), progress, destination, timestamps, final archive path, and encrypted-archive manifest summary. History therefore survives a UI reload. Runs found in an active phase during service startup become interrupted; they are never presented as complete. Cancellation is cooperative and prevents finalization when observed. A finalized archive is marked complete only after it has been read back, decrypted, and fully verified; failed verification removes that archive.
+
+The service rejects an unavailable destination before snapshotting and requires at least 64 MiB to begin. It tests again before finalization and reserves 16 MiB beyond the encrypted archive size. V1 always includes the sanitized SQLite database and every active attachment; a missing active attachment fails the run. Session tokens and provider credentials continue to follow the secret-exclusion rules above.

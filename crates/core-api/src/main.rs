@@ -114,6 +114,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .connect_with(storage.database_options)
         .await?;
     sqlx::migrate!("../../migrations").run(&database).await?;
+    let interrupted_backups = backup::recover_interrupted(&database).await?;
+    if interrupted_backups > 0 {
+        tracing::warn!(interrupted_backups, "recovered interrupted backup history");
+    }
     let port = env::var("HOMESTEAD_PORT")
         .ok()
         .and_then(|value| value.parse().ok())

@@ -4,14 +4,15 @@ use age::{
     secrecy::SecretString,
 };
 use axum::{
-    extract::State,
+    extract::{Path as AxumPath, State},
     http::{HeaderMap, StatusCode},
-    routing::post,
+    routing::{get, post},
     Json, Router,
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use sqlx::FromRow;
 use std::{
     collections::HashSet,
     fs::{self, OpenOptions},
@@ -41,6 +42,27 @@ enum DestinationKind {
     RemovableDrive,
     MountedNas,
     CloudSyncFolder,
+}
+
+impl DestinationKind {
+    fn as_str(&self) -> &'static str {
+        match self {
+            Self::Folder => "folder",
+            Self::RemovableDrive => "removable-drive",
+            Self::MountedNas => "mounted-nas",
+            Self::CloudSyncFolder => "cloud-sync-folder",
+        }
+    }
+
+    fn parse(value: &str) -> BackupResult<Self> {
+        match value {
+            "folder" => Ok(Self::Folder),
+            "removable-drive" => Ok(Self::RemovableDrive),
+            "mounted-nas" => Ok(Self::MountedNas),
+            "cloud-sync-folder" => Ok(Self::CloudSyncFolder),
+            _ => Err("The saved backup destination kind is unsupported.".to_owned()),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -122,9 +144,99 @@ struct ManifestInput {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateBackupRequest {
-    destination_path: String,
-    destination_kind: DestinationKind,
+    run_id: Option<String>,
+    destination_id: Option<String>,
+    destination_path: Option<String>,
+    destination_kind: Option<DestinationKind>,
     passphrase: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveDestinationRequest {
+    id: Option<String>,
+    label: String,
+    kind: DestinationKind,
+    path: String,
+}
+
+#[derive(Clone, FromRow, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DestinationView {
+    id: String,
+    farm_context_id: String,
+    label: String,
+    kind: String,
+    path: String,
+    status: String,
+    available_bytes: Option<i64>,
+    last_checked_at: Option<String>,
+    last_error: Option<String>,
+    created_at: String,
+    updated_at: String,
+}
+
+#[derive(FromRow)]
+struct BackupRunRow {
+    id: String,
+    farm_context_id: String,
+    destination_id: String,
+    kind: String,
+    parent_backup_id: Option<String>,
+    status: String,
+    progress_percent: i64,
+    cancellation_requested: bool,
+    archive_path: Option<String>,
+    manifest_json: Option<String>,
+    error_code: Option<String>,
+    error_message: Option<String>,
+    created_at: String,
+    started_at: Option<String>,
+    completed_at: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupRunView {
+    id: String,
+    farm_context_id: String,
+    destination_id: String,
+    kind: String,
+    parent_backup_id: Option<String>,
+    status: String,
+    progress_percent: i64,
+    cancellation_requested: bool,
+    archive_path: Option<String>,
+    manifest: Option<BackupManifest>,
+    error_code: Option<String>,
+    error_message: Option<String>,
+    created_at: String,
+    started_at: Option<String>,
+    completed_at: Option<String>,
+}
+
+impl From<BackupRunRow> for BackupRunView {
+    fn from(row: BackupRunRow) -> Self {
+        Self {
+            id: row.id,
+            farm_context_id: row.farm_context_id,
+            destination_id: row.destination_id,
+            kind: row.kind,
+            parent_backup_id: row.parent_backup_id,
+            status: row.status,
+            progress_percent: row.progress_percent,
+            cancellation_requested: row.cancellation_requested,
+            archive_path: row.archive_path,
+            manifest: row
+                .manifest_json
+                .and_then(|value| serde_json::from_str(&value).ok()),
+            error_code: row.error_code,
+            error_message: row.error_message,
+            created_at: row.created_at,
+            started_at: row.started_at,
+            completed_at: row.completed_at,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -183,7 +295,38 @@ impl FolderDestination {
         }
     }
 
+    fn test(&self) -> BackupResult<u64> {
+        let capabilities = self.capabilities();
+        tracing::debug!(
+            removable = capabilities.removable,
+            network_mounted = capabilities.network_mounted,
+            externally_synchronized = capabilities.externally_synchronized,
+            "testing backup destination"
+        );
+        let available = fs4::available_space(&self.root)
+            .map_err(|_| "The destination's available space could not be read.".to_owned())?;
+        let probe = self
+            .root
+            .join(format!(".homestead-backup-probe-{}", Uuid::new_v4()));
+        let result = (|| -> BackupResult<()> {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&probe)
+                .map_err(|_| "The destination is not writable.".to_owned())?;
+            file.write_all(b"homestead-backup-probe")
+                .map_err(|_| "The destination write test failed.".to_owned())?;
+            file.sync_all()
+                .map_err(|_| "The destination flush test failed.".to_owned())?;
+            Ok(())
+        })();
+        let _ = fs::remove_file(&probe);
+        result.map(|_| available)
+    }
+
     fn finalize(&self, backup_id: &str, encrypted: &[u8]) -> BackupResult<PathBuf> {
+        let capabilities = self.capabilities();
+        debug_assert!(capabilities.folder_semantics && capabilities.atomic_finalize);
         if !backup_id
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-'))
@@ -224,8 +367,14 @@ impl FolderDestination {
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/api/backups", post(create_backup))
+        .route("/api/backups", get(list_backups).post(create_backup))
         .route("/api/backups/verify", post(verify_backup))
+        .route("/api/backups/{id}/cancel", post(cancel_backup))
+        .route(
+            "/api/backup-destinations",
+            get(list_destinations).post(save_destination),
+        )
+        .route("/api/backup-destinations/{id}/test", post(test_destination))
 }
 
 async fn manager_and_farm(
@@ -254,26 +403,275 @@ async fn manager_and_farm(
     Ok((actor, farm))
 }
 
+pub(crate) async fn recover_interrupted(database: &sqlx::SqlitePool) -> Result<u64, sqlx::Error> {
+    Ok(sqlx::query(
+        "UPDATE backup_runs
+         SET status = 'interrupted', error_code = 'host-interrupted',
+             error_message = 'The host stopped before this backup completed.',
+             completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE status IN ('planned', 'snapshotting', 'encrypting', 'finalizing', 'verifying')",
+    )
+    .execute(database)
+    .await?
+    .rows_affected())
+}
+
+async fn list_destinations(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<DestinationView>>> {
+    let (_actor, farm) = manager_and_farm(&state, &headers).await?;
+    let rows = sqlx::query_as::<_, DestinationView>(
+        "SELECT id, farm_context_id, label, kind, path, status, available_bytes,
+                last_checked_at, last_error, created_at, updated_at
+         FROM backup_destinations WHERE farm_context_id = ? ORDER BY label, id",
+    )
+    .bind(farm)
+    .fetch_all(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(Json(rows))
+}
+
+async fn save_destination(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<SaveDestinationRequest>,
+) -> ApiResult<(StatusCode, Json<DestinationView>)> {
+    let (actor, farm) = manager_and_farm(&state, &headers).await?;
+    let label = request.label.trim();
+    if label.is_empty() || label.chars().count() > 80 {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "A destination label must contain 1 to 80 characters.",
+        ));
+    }
+    let destination =
+        FolderDestination::new(PathBuf::from(request.path.trim()), request.kind.clone())
+            .map_err(bad_request)?;
+    let id = request
+        .id
+        .filter(|value| value.starts_with("backup-destination:"))
+        .unwrap_or_else(|| format!("backup-destination:{}", Uuid::new_v4()));
+    sqlx::query(
+        "INSERT INTO backup_destinations
+         (id, farm_context_id, label, kind, path, created_by_user_id)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(farm_context_id, path) DO UPDATE SET
+           label = excluded.label, kind = excluded.kind,
+           updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
+    )
+    .bind(&id)
+    .bind(&farm)
+    .bind(label)
+    .bind(request.kind.as_str())
+    .bind(destination.root.to_string_lossy().as_ref())
+    .bind(&actor.id)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    let row = destination_by_path(&state, &farm, &destination.root).await?;
+    Ok((StatusCode::CREATED, Json(row)))
+}
+
+async fn test_destination(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> ApiResult<Json<DestinationView>> {
+    let (_actor, farm) = manager_and_farm(&state, &headers).await?;
+    let row = destination_by_id(&state, &farm, &id).await?;
+    let kind = DestinationKind::parse(&row.kind).map_err(bad_request)?;
+    let destination = FolderDestination::new(&row.path, kind);
+    let checked = destination.and_then(|value| value.test());
+    let (status, available, error) = match checked {
+        Ok(bytes) if bytes < 64 * 1024 * 1024 => (
+            "low-space",
+            Some(bytes.min(i64::MAX as u64) as i64),
+            Some("Less than 64 MiB is available at this destination.".to_owned()),
+        ),
+        Ok(bytes) => ("available", Some(bytes.min(i64::MAX as u64) as i64), None),
+        Err(message) => ("unavailable", None, Some(message)),
+    };
+    sqlx::query(
+        "UPDATE backup_destinations
+         SET status = ?, available_bytes = ?, last_error = ?,
+             last_checked_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(status)
+    .bind(available)
+    .bind(error)
+    .bind(&id)
+    .bind(&farm)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(Json(destination_by_id(&state, &farm, &id).await?))
+}
+
+async fn destination_by_id(state: &AppState, farm: &str, id: &str) -> ApiResult<DestinationView> {
+    sqlx::query_as::<_, DestinationView>(
+        "SELECT id, farm_context_id, label, kind, path, status, available_bytes,
+                last_checked_at, last_error, created_at, updated_at
+         FROM backup_destinations WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(id)
+    .bind(farm)
+    .fetch_optional(&state.database)
+    .await
+    .map_err(auth::internal_error)?
+    .ok_or_else(|| auth::api_error(StatusCode::NOT_FOUND, "Backup destination was not found."))
+}
+
+async fn destination_by_path(
+    state: &AppState,
+    farm: &str,
+    path: &Path,
+) -> ApiResult<DestinationView> {
+    sqlx::query_as::<_, DestinationView>(
+        "SELECT id, farm_context_id, label, kind, path, status, available_bytes,
+                last_checked_at, last_error, created_at, updated_at
+         FROM backup_destinations WHERE farm_context_id = ? AND path = ?",
+    )
+    .bind(farm)
+    .bind(path.to_string_lossy().as_ref())
+    .fetch_one(&state.database)
+    .await
+    .map_err(auth::internal_error)
+}
+
+async fn list_backups(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<BackupRunView>>> {
+    let (_actor, farm) = manager_and_farm(&state, &headers).await?;
+    let rows = sqlx::query_as::<_, BackupRunRow>(
+        "SELECT id, farm_context_id, destination_id, kind, parent_backup_id, status,
+                progress_percent, cancellation_requested, archive_path, manifest_json,
+                error_code, error_message, created_at, started_at, completed_at
+         FROM backup_runs WHERE farm_context_id = ? ORDER BY created_at DESC, id DESC LIMIT 100",
+    )
+    .bind(farm)
+    .fetch_all(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(Json(rows.into_iter().map(BackupRunView::from).collect()))
+}
+
+async fn cancel_backup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    AxumPath(id): AxumPath<String>,
+) -> ApiResult<StatusCode> {
+    let (_actor, farm) = manager_and_farm(&state, &headers).await?;
+    let affected = sqlx::query(
+        "UPDATE backup_runs SET cancellation_requested = 1
+         WHERE id = ? AND farm_context_id = ?
+           AND status IN ('planned', 'snapshotting', 'encrypting', 'finalizing', 'verifying')",
+    )
+    .bind(id)
+    .bind(farm)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?
+    .rows_affected();
+    if affected == 0 {
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "This backup is not currently cancellable.",
+        ));
+    }
+    Ok(StatusCode::ACCEPTED)
+}
+
 async fn create_backup(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(request): Json<CreateBackupRequest>,
 ) -> ApiResult<(StatusCode, Json<BackupCreated>)> {
-    let (_actor, farm) = manager_and_farm(&state, &headers).await?;
+    let (actor, farm) = manager_and_farm(&state, &headers).await?;
     validate_passphrase(&request.passphrase).map_err(bad_request)?;
-    let destination = FolderDestination::new(&request.destination_path, request.destination_kind)
-        .map_err(bad_request)?;
-    if !destination.capabilities().atomic_finalize {
+    let destination_row = if let Some(id) = request.destination_id.as_deref() {
+        destination_by_id(&state, &farm, id).await?
+    } else {
+        let path = request.destination_path.as_deref().ok_or_else(|| {
+            auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "Choose a saved backup destination.",
+            )
+        })?;
+        let kind = request.destination_kind.clone().ok_or_else(|| {
+            auth::api_error(StatusCode::BAD_REQUEST, "Choose a backup destination kind.")
+        })?;
+        let destination = FolderDestination::new(path, kind.clone()).map_err(bad_request)?;
+        let id = format!("backup-destination:{}", Uuid::new_v4());
+        sqlx::query(
+            "INSERT OR IGNORE INTO backup_destinations
+             (id, farm_context_id, label, kind, path, created_by_user_id)
+             VALUES (?, ?, 'Manual destination', ?, ?, ?)",
+        )
+        .bind(id)
+        .bind(&farm)
+        .bind(kind.as_str())
+        .bind(destination.root.to_string_lossy().as_ref())
+        .bind(&actor.id)
+        .execute(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+        destination_by_path(&state, &farm, &destination.root).await?
+    };
+    let kind = DestinationKind::parse(&destination_row.kind).map_err(bad_request)?;
+    let destination = FolderDestination::new(&destination_row.path, kind).map_err(bad_request)?;
+    let available = destination
+        .test()
+        .map_err(|message| auth::api_error(StatusCode::SERVICE_UNAVAILABLE, message))?;
+    if !has_space(available, 64 * 1024 * 1024) {
         return Err(auth::api_error(
-            StatusCode::BAD_REQUEST,
-            "The destination cannot finalize a backup atomically.",
+            StatusCode::INSUFFICIENT_STORAGE,
+            "The destination has less than 64 MiB available.",
         ));
     }
-    let backup_id = format!("backup:{}", Uuid::new_v4());
+    let backup_id = request
+        .run_id
+        .filter(|value| {
+            value.starts_with("backup:")
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b':' | b'-'))
+        })
+        .unwrap_or_else(|| format!("backup:{}", Uuid::new_v4()));
+    sqlx::query(
+        "INSERT INTO backup_runs
+         (id, farm_context_id, destination_id, kind, status, progress_percent, created_by_user_id, started_at)
+         VALUES (?, ?, ?, 'full', 'planned', 0, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    )
+    .bind(&backup_id)
+    .bind(&farm)
+    .bind(&destination_row.id)
+    .bind(&actor.id)
+    .execute(&state.database)
+    .await
+    .map_err(|error| {
+        if error.to_string().contains("UNIQUE") {
+            auth::api_error(StatusCode::CONFLICT, "This backup run ID already exists.")
+        } else {
+            auth::internal_error(error)
+        }
+    })?;
+    update_run_phase(&state, &farm, &backup_id, "snapshotting", 10).await?;
+    ensure_not_cancelled(&state, &farm, &backup_id).await?;
     let staging_root = PathBuf::from(&state.data_directory).join(".backup-staging");
     fs::create_dir_all(&staging_root).map_err(auth::internal_error)?;
     let snapshot_path = staging_root.join(format!("{}.db", Uuid::new_v4()));
     if let Err(error) = create_sanitized_snapshot(&state, &snapshot_path).await {
+        let _ = fs::remove_file(&snapshot_path);
+        mark_run_failed(&state, &farm, &backup_id, "snapshot-failed").await?;
+        return Err(error);
+    }
+    update_run_phase(&state, &farm, &backup_id, "encrypting", 40).await?;
+    if let Err(error) = ensure_not_cancelled(&state, &farm, &backup_id).await {
         let _ = fs::remove_file(&snapshot_path);
         return Err(error);
     }
@@ -285,10 +683,37 @@ async fn create_backup(
         &snapshot_path,
         &request.passphrase,
         &destination,
+        Some(&backup_id),
     )
     .await;
     let _ = fs::remove_file(&snapshot_path);
-    let (archive_path, manifest) = result?;
+    let (archive_path, manifest) = match result {
+        Ok(value) => value,
+        Err(error) => {
+            let status: Option<String> =
+                sqlx::query_scalar("SELECT status FROM backup_runs WHERE id = ?")
+                    .bind(&backup_id)
+                    .fetch_optional(&state.database)
+                    .await
+                    .map_err(auth::internal_error)?;
+            if status.as_deref() != Some("cancelled") {
+                mark_run_failed(&state, &farm, &backup_id, "backup-failed").await?;
+            }
+            return Err(error);
+        }
+    };
+    sqlx::query(
+        "UPDATE backup_runs SET status = 'complete', progress_percent = 100,
+             archive_path = ?, manifest_json = ?, completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(archive_path.to_string_lossy().as_ref())
+    .bind(serde_json::to_string(&manifest).map_err(auth::internal_error)?)
+    .bind(&backup_id)
+    .bind(&farm)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
     Ok((
         StatusCode::CREATED,
         Json(BackupCreated {
@@ -299,6 +724,71 @@ async fn create_backup(
     ))
 }
 
+async fn update_run_phase(
+    state: &AppState,
+    farm: &str,
+    run_id: &str,
+    status: &str,
+    progress: i64,
+) -> ApiResult<()> {
+    sqlx::query(
+        "UPDATE backup_runs SET status = ?, progress_percent = ?
+         WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(status)
+    .bind(progress)
+    .bind(run_id)
+    .bind(farm)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(())
+}
+
+async fn ensure_not_cancelled(state: &AppState, farm: &str, run_id: &str) -> ApiResult<()> {
+    let requested: bool = sqlx::query_scalar(
+        "SELECT cancellation_requested FROM backup_runs WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(run_id)
+    .bind(farm)
+    .fetch_one(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    if requested {
+        sqlx::query(
+            "UPDATE backup_runs SET status = 'cancelled', progress_percent = 0,
+                 completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+             WHERE id = ? AND farm_context_id = ?",
+        )
+        .bind(run_id)
+        .bind(farm)
+        .execute(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "The backup was cancelled before finalization.",
+        ));
+    }
+    Ok(())
+}
+
+async fn mark_run_failed(state: &AppState, farm: &str, run_id: &str, code: &str) -> ApiResult<()> {
+    sqlx::query(
+        "UPDATE backup_runs SET status = 'failed', error_code = ?,
+             error_message = 'The backup did not complete and was not finalized.',
+             completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ? AND farm_context_id = ?",
+    )
+    .bind(code)
+    .bind(run_id)
+    .bind(farm)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(())
+}
+
 async fn create_encrypted_archive(
     state: &AppState,
     farm: &str,
@@ -306,6 +796,7 @@ async fn create_encrypted_archive(
     snapshot_path: &Path,
     passphrase: &str,
     destination: &FolderDestination,
+    run_id: Option<&str>,
 ) -> ApiResult<(PathBuf, BackupManifest)> {
     let installation_id: String =
         sqlx::query_scalar("SELECT installation_id FROM active_contexts WHERE farm_context_id = ?")
@@ -363,9 +854,40 @@ async fn create_encrypted_archive(
     };
     let (encrypted, manifest) =
         encrypt_backup(input, files, passphrase).map_err(internal_backup_error)?;
+    if let Some(run_id) = run_id {
+        ensure_not_cancelled(state, farm, run_id).await?;
+        update_run_phase(state, farm, run_id, "finalizing", 75).await?;
+    }
+    let required = encrypted.len() as u64 + 16 * 1024 * 1024;
+    let available = destination
+        .test()
+        .map_err(|message| auth::api_error(StatusCode::SERVICE_UNAVAILABLE, message))?;
+    if !has_space(available, required) {
+        return Err(auth::api_error(
+            StatusCode::INSUFFICIENT_STORAGE,
+            "The destination does not have enough space to finalize this backup.",
+        ));
+    }
     let archive_path = destination
         .finalize(backup_id, &encrypted)
         .map_err(internal_backup_error)?;
+    if let Some(run_id) = run_id {
+        update_run_phase(state, farm, run_id, "verifying", 90).await?;
+    }
+    let verified = fs::read(&archive_path)
+        .map_err(auth::internal_error)
+        .and_then(|bytes| {
+            decrypt_and_verify(&bytes, passphrase).map_err(|_| {
+                auth::api_error(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "The finalized backup did not pass verification.",
+                )
+            })
+        });
+    if let Err(error) = verified {
+        let _ = fs::remove_file(&archive_path);
+        return Err(error);
+    }
     Ok((archive_path, manifest))
 }
 
@@ -617,6 +1139,10 @@ fn internal_backup_error(message: String) -> (StatusCode, Json<auth::ErrorRespon
     )
 }
 
+fn has_space(available: u64, required: u64) -> bool {
+    available >= required
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -740,6 +1266,15 @@ mod tests {
     }
 
     #[test]
+    fn destination_probe_reports_unavailable_paths_and_space_boundaries() {
+        let directory = TempDir::new().expect("temporary destination should open");
+        let missing = directory.path().join("not-mounted");
+        assert!(FolderDestination::new(&missing, DestinationKind::RemovableDrive).is_err());
+        assert!(!has_space(63 * 1024 * 1024, 64 * 1024 * 1024));
+        assert!(has_space(64 * 1024 * 1024, 64 * 1024 * 1024));
+    }
+
+    #[test]
     fn unsafe_entry_paths_are_rejected() {
         for path in ["../secret", "/absolute", "nested\\..\\secret", ""] {
             assert!(validate_bundle_path(path).is_err(), "{path} should fail");
@@ -822,6 +1357,7 @@ mod tests {
             &snapshot,
             passphrase,
             &destination,
+            None,
         )
         .await
         .expect("archive should be created");
@@ -829,5 +1365,55 @@ mod tests {
             decrypt_and_verify(&fs::read(archive).expect("archive should read"), passphrase)
                 .expect("archive should verify");
         assert_eq!(verified, expected);
+
+        sqlx::query(
+            "INSERT INTO backup_destinations
+             (id, farm_context_id, label, kind, path, status)
+             VALUES ('backup-destination:test', ?, 'Test', 'folder', ?, 'available')",
+        )
+        .bind(&farm)
+        .bind(directory.path().to_string_lossy().as_ref())
+        .execute(&state.database)
+        .await
+        .expect("destination history fixture should insert");
+        sqlx::query(
+            "INSERT INTO backup_runs
+             (id, farm_context_id, destination_id, status, cancellation_requested)
+             VALUES ('backup:cancel', ?, 'backup-destination:test', 'encrypting', 1)",
+        )
+        .bind(&farm)
+        .execute(&state.database)
+        .await
+        .expect("cancel fixture should insert");
+        assert!(ensure_not_cancelled(&state, &farm, "backup:cancel")
+            .await
+            .is_err());
+        let cancelled: String =
+            sqlx::query_scalar("SELECT status FROM backup_runs WHERE id = 'backup:cancel'")
+                .fetch_one(&state.database)
+                .await
+                .expect("cancelled status should be queryable");
+        assert_eq!(cancelled, "cancelled");
+
+        sqlx::query(
+            "INSERT INTO backup_runs (id, farm_context_id, destination_id, status)
+             VALUES ('backup:interrupted', ?, 'backup-destination:test', 'snapshotting')",
+        )
+        .bind(&farm)
+        .execute(&state.database)
+        .await
+        .expect("interruption fixture should insert");
+        assert_eq!(
+            recover_interrupted(&state.database)
+                .await
+                .expect("recovery should succeed"),
+            1
+        );
+        let interrupted: String =
+            sqlx::query_scalar("SELECT status FROM backup_runs WHERE id = 'backup:interrupted'")
+                .fetch_one(&state.database)
+                .await
+                .expect("interrupted status should be queryable");
+        assert_eq!(interrupted, "interrupted");
     }
 }
