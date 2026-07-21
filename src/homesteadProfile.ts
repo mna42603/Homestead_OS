@@ -1,6 +1,8 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { synchronizeModuleInterests } from "./settingsRegistry";
 import { getCapabilityState } from "./settingsRegistry";
+import { assertCanManageSettings } from "./settingsAuthorization";
+import { loadSessionAccount, type UserAccount } from "./userAccounts";
 
 export type PracticeArea = "animals" | "garden" | "property";
 
@@ -104,10 +106,11 @@ export function loadHomesteadProfile(): HomesteadProfile {
   }
 }
 
-export function saveHomesteadProfile(profile: HomesteadProfile): HomesteadProfile {
+export function saveHomesteadProfile(profile: HomesteadProfile, account: UserAccount | null = loadSessionAccount()): HomesteadProfile {
+  assertCanManageSettings(account);
   assertContextAccess(profile.farmContextId);
   const next = { ...profile, version: 2 as const, updatedAt: new Date().toISOString() };
-  synchronizeModuleInterests(next.interests);
+  synchronizeModuleInterests(next.interests, localStorage, account);
   localStorage.setItem(storageKey, JSON.stringify(next));
   try {
     const weatherKey = "hearthland.weather.config.v1";

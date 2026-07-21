@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
-import { navigationEligibility } from "./navigationEligibility";
+import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute, type NavigationClient } from "./navigationEligibility";
 
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
@@ -21,5 +21,30 @@ describe("navigation eligibility", () => {
     const garden = navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.garden")!;
     expect(garden.allowed).toBe(false);
     expect(garden.reason).toBe("disabled");
+  });
+
+  it("uses the same registry for desktop, responsive, mobile, and native clients", () => {
+    initializeSettingsAuthority(localStorage);
+    const clients: NavigationClient[] = ["desktop", "responsive", "mobile", "native"];
+    const snapshots = clients.map((client) => navigationEligibility(account, localStorage, client).map(({ moduleId, route, allowed, reason }) => ({ moduleId, route, allowed, reason })));
+    expect(snapshots.every((snapshot) => JSON.stringify(snapshot) === JSON.stringify(snapshots[0]))).toBe(true);
+    expect(snapshots[0].map((item) => item.moduleId)).toEqual(expect.arrayContaining(["module.shell", "module.setup", "module.tasks", "module.calendar", "module.livestock", "module.garden", "module.property", "module.weather"]));
+  });
+
+  it("resolves deep-link aliases without colliding with placeholder modules", () => {
+    initializeSettingsAuthority(localStorage);
+    updateSettingsConfiguration({ modules: { "module.business": true }, capabilities: { "capability.business-records": { enabled: true, value: true } } }, localStorage);
+    expect(navigationEligibilityForRoute("property", account, localStorage)?.moduleId).toBe("module.property");
+    expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");
+    expect(navigationEligibilityForRoute("weather-history", account, localStorage)?.moduleId).toBe("module.weather");
+    expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.business")).toMatchObject({ allowed: false, reason: "unsupported" });
+  });
+
+  it("combines module, capability, and participant checks for navigation and creation", () => {
+    initializeSettingsAuthority(localStorage);
+    updateSettingsConfiguration({ capabilities: { "capability.growing-areas": { enabled: false, value: true } } }, localStorage);
+    expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.garden")).toMatchObject({ allowed: false, reason: "disabled" });
+    expect(canCreateForCapability("capability.growing-areas", account, localStorage)).toBe(false);
+    expect(navigationEligibilityForRoute("setup/profile", restricted, localStorage)).toMatchObject({ allowed: false, reason: "unauthorized" });
   });
 });

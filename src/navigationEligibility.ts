@@ -1,27 +1,61 @@
 import { getCapabilityState, getModuleState, moduleRegistry } from "./settingsRegistry";
 import { canAccess, type UserAccount } from "./userAccounts";
 
-export type NavigationEligibility = { moduleId: string; route: string; label: string; capabilityId?: string; allowed: boolean; reason: "enabled" | "disabled" | "unauthorized" };
-const routes: Record<string, { route: string; label: string; capabilityId?: string }> = {
-  "module.livestock": { route: "livestock", label: "Livestock" },
-  "module.garden": { route: "garden", label: "Garden" },
-  "module.property": { route: "property", label: "Property" },
-  "module.weather": { route: "weather-settings", label: "Weather", capabilityId: "capability.weather-history" },
-  "module.business": { route: "property", label: "Farm business", capabilityId: "capability.business-records" },
-  "module.homeschool": { route: "overview", label: "Homeschool", capabilityId: "capability.homeschool-planning" },
+export type NavigationClient = "desktop" | "responsive" | "mobile" | "native";
+export type NavigationReason = "enabled" | "disabled" | "unauthorized" | "unsupported";
+export type NavigationEligibility = {
+  moduleId: string;
+  route: string;
+  label: string;
+  capabilityId?: string;
+  section: "homestead" | "modules";
+  allowed: boolean;
+  reason: NavigationReason;
 };
-export function navigationEligibility(account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): NavigationEligibility[] {
-  return moduleRegistry.filter((module) => routes[module.id]).map((module) => {
-    const entry = routes[module.id], enabled = getModuleState(module.id, storage).enabled, capabilityEnabled = !entry.capabilityId || getCapabilityState(entry.capabilityId, storage).enabled;
+
+type RouteDefinition = Omit<NavigationEligibility, "allowed" | "reason"> & {
+  aliases?: readonly string[];
+  supportedClients?: readonly NavigationClient[];
+};
+
+const everyClient: readonly NavigationClient[] = ["desktop", "responsive", "mobile", "native"];
+const routes: Record<string, RouteDefinition> = {
+  "module.shell": { moduleId: "module.shell", route: "overview", label: "Overview", capabilityId: "capability.overview", section: "homestead", supportedClients: everyClient },
+  "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/land", "setup/weather", "setup/users", "setup/network", "landmap", "weather-settings"], supportedClients: everyClient },
+  "module.tasks": { moduleId: "module.tasks", route: "tasks", label: "Tasks", capabilityId: "capability.task-lifecycle", section: "homestead", supportedClients: everyClient },
+  "module.calendar": { moduleId: "module.calendar", route: "calendar", label: "Calendar", capabilityId: "capability.calendar-events", section: "homestead", supportedClients: everyClient },
+  "module.livestock": { moduleId: "module.livestock", route: "livestock", label: "Livestock", capabilityId: "capability.livestock-records", section: "modules", aliases: ["animal-profile", "sales-ad"], supportedClients: everyClient },
+  "module.garden": { moduleId: "module.garden", route: "garden", label: "Garden", capabilityId: "capability.growing-areas", section: "modules", supportedClients: everyClient },
+  "module.property": { moduleId: "module.property", route: "property", label: "Property", capabilityId: "capability.property-assets", section: "modules", supportedClients: everyClient },
+  "module.weather": { moduleId: "module.weather", route: "weather-history", label: "Weather", capabilityId: "capability.weather-history", section: "modules", supportedClients: everyClient },
+  // These registry entries intentionally remain unavailable until their real routes ship.
+  "module.business": { moduleId: "module.business", route: "business", label: "Farm business", capabilityId: "capability.business-records", section: "modules", supportedClients: [] },
+  "module.homeschool": { moduleId: "module.homeschool", route: "homeschool", label: "Homeschool", capabilityId: "capability.homeschool-planning", section: "modules", supportedClients: [] },
+};
+
+export function navigationEligibility(account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop"): NavigationEligibility[] {
+  return moduleRegistry.map((module) => {
+    const entry = routes[module.id];
+    const enabled = getModuleState(module.id, storage).enabled;
+    const capabilityEnabled = !entry.capabilityId || getCapabilityState(entry.capabilityId, storage).enabled;
     const authorized = !account || canAccess(account, module.id.replace("module.", ""));
-    return { moduleId: module.id, ...entry, allowed: enabled && capabilityEnabled && authorized, reason: !enabled || !capabilityEnabled ? "disabled" : !authorized ? "unauthorized" : "enabled" };
+    const supported = (entry.supportedClients ?? everyClient).includes(client);
+    const reason: NavigationReason = !supported ? "unsupported" : !enabled || !capabilityEnabled ? "disabled" : !authorized ? "unauthorized" : "enabled";
+    return { moduleId: module.id, route: entry.route, label: entry.label, capabilityId: entry.capabilityId, section: entry.section, allowed: reason === "enabled", reason };
   });
 }
+
+export function navigationEligibilityForRoute(route: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop") {
+  const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
+  return definition ? navigationEligibility(account, storage, client).find((item) => item.moduleId === definition.moduleId) ?? null : null;
+}
+
 export function canCreateForCapability(capabilityId: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   const capability = getCapabilityState(capabilityId, storage);
   const module = moduleRegistry.find((item) => item.id === capability.moduleId);
   return Boolean(capability.enabled && module && getModuleState(module.id, storage).enabled && (!account || canAccess(account, module.id.replace("module.", ""))));
 }
+
 export function assertCapabilityAvailable(capabilityId: string, account: UserAccount | null = null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   if (!canCreateForCapability(capabilityId, account, storage)) throw new Error("This workflow is disabled or unavailable for the current participant.");
 }

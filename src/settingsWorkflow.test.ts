@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getCapabilityState, initializeSettingsAuthority } from "./settingsRegistry";
 import { loadSettingsWorkflow, saveSettingsWorkflow, validateSettingsWorkflow } from "./settingsWorkflow";
+import { SettingsAuthorizationError } from "./settingsAuthorization";
 
 afterEach(() => localStorage.clear());
 
@@ -38,5 +39,13 @@ describe("settings configuration workflow", () => {
     draft.capabilities["capability.garden-heating"] = { enabled: true, value: true };
     expect(validateSettingsWorkflow(draft).filter((item) => item.severity === "error").map((item) => item.path)).toEqual(expect.arrayContaining(["capabilities.first-fall-frost", "capabilities.garden-heating"]));
     expect(() => saveSettingsWorkflow(draft, localStorage)).toThrow(/must occur after/);
+  });
+
+  it("rejects settings changes from a participant without manage permission", () => {
+    const draft = loadSettingsWorkflow(localStorage);
+    const restricted = { id: "worker-1", username: "worker", display_name: "Worker", role: "employee" as const, birth_date: null, sex: null, color: "#345678", permissions: { setup: "view" as const }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
+    draft.modules["module.garden"] = false;
+    expect(() => saveSettingsWorkflow(draft, localStorage, restricted)).toThrow(SettingsAuthorizationError);
+    expect(loadSettingsWorkflow(localStorage).modules["module.garden"]).toBe(true);
   });
 });

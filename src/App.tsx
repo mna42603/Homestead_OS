@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CalendarDays,
@@ -39,7 +39,7 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { navigationEligibility } from "./navigationEligibility";
+import { navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -80,6 +80,7 @@ export function App() {
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
@@ -123,6 +124,12 @@ export function App() {
     return () => { window.removeEventListener("hearthland-auth-change", refresh); window.removeEventListener("hearthland-settings-change", refresh); window.removeEventListener("hearthland-policy-change", refresh); window.removeEventListener("hearthland-context-change", refresh); };
   }, []);
   useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") closeMenu(); };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
+  useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
@@ -143,7 +150,8 @@ export function App() {
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
   const routeMetadata = demoRouteFor(route);
-  const blockedModule = eligibleModules.find((item) => (item.route === route || (item.moduleId === "module.livestock" && route === "sales-ad")) && !item.allowed);
+  const routeEligibility = navigationEligibilityForRoute(route, account);
+  const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
 
@@ -156,6 +164,11 @@ export function App() {
     setChores(loadChores(initialChores));
     setNewChore("");
     setComposerOpen(false);
+  }
+
+  function closeMenu() {
+    setMenuOpen(false);
+    window.requestAnimationFrame(() => menuButtonRef.current?.focus());
   }
 
   return (
@@ -173,31 +186,21 @@ export function App() {
         <button
           className="close-menu"
           aria-label="Close navigation"
-          onClick={() => setMenuOpen(false)}
+          onClick={closeMenu}
         >
           <X />
         </button>
         <nav aria-label="Main navigation" data-feedback-id="app.navigation" data-feedback-type="section" data-feedback-label="Main navigation">
           <p className="nav-label">Homestead</p>
-          <a className={route === "overview" ? "active" : ""} href="#overview">
-<Home />Overview
-          </a>
-          <a className={isSetupRoute(route) ? "active" : ""} href="#setup/profile">
-            <Settings />
-            Homestead setup
-          </a>
-          <a className={route === "tasks" ? "active" : ""} href="#tasks">
-            <Check />
-            Tasks <b>{remaining}</b>
-          </a>
-          <a className={route === "calendar" ? "active" : ""} href="#calendar">
-            <CalendarDays />
-            Calendar
-          </a>
+          {eligibleModules.filter((item) => item.allowed && item.section === "homestead").map((item) => {
+            const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : CalendarDays;
+            const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route;
+            return <a className={active ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}{item.moduleId === "module.tasks" && <b>{remaining}</b>}</a>;
+          })}
           <p className="nav-label">Modules</p>
-          {eligibleModules.filter((item) => item.allowed).map((item) => {
+          {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId}><Icon />{item.label}</a>;
+            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
@@ -207,27 +210,20 @@ export function App() {
             <small>{appRuntime.isDemo ? "Not backed up or synchronized" : "Backend migration in progress"}</small>
           </div>
         </div>
-        <a
-          className={
-            isSetupRoute(route) ? "settings active" : "settings"
-          }
-          href="#setup/profile"
-        >
-          <Settings />
-          Settings
-        </a>
+        {eligibleModules.some((item) => item.moduleId === "module.setup" && item.allowed) && <a className={isSetupRoute(route) ? "settings active" : "settings"} href="#setup/profile" onClick={() => setMenuOpen(false)}><Settings />Settings</a>}
       </aside>
       {menuOpen && (
         <button
           className="scrim"
           aria-label="Close menu"
-          onClick={() => setMenuOpen(false)}
+          onClick={closeMenu}
         />
       )}
 
       <main>
         <header>
           <button
+            ref={menuButtonRef}
             className="menu-button"
             aria-label="Open navigation"
             onClick={() => setMenuOpen(true)}
