@@ -4,6 +4,7 @@ import { activeBackup, cancelBackup, createFullBackup, listBackupDestinations, l
 import "./backupSettings.css";
 import { RestorePanel } from "./RestorePanel";
 import { BackupOperationsPanel } from "./BackupOperationsPanel";
+import { RemoteBackupPanel } from "./RemoteBackupPanel";
 
 const kindLabels: Record<BackupDestinationKind, string> = {
   folder: "Local folder", "removable-drive": "Removable drive",
@@ -120,6 +121,7 @@ export function BackupSettings() {
     </section>
     <RestorePanel destinations={destinations} />
     <BackupOperationsPanel destinations={destinations} />
+    <RemoteBackupPanel history={history} />
     <section className="backup-panel backup-history">
       <div className="backup-heading"><Archive/><div><h2>Backup history</h2><p>Only finalized and verified archives are marked complete.</p></div></div>
       {history.length ? history.map(run => <article key={run.id}>

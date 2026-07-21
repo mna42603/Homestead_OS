@@ -128,3 +128,39 @@ export const applyBackupRepair = (plan: RepairPlan) =>
   });
 export const createSupportBundle = () =>
   localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST" });
+
+export type RemoteBackupDestination = {
+  id: string; farmContextId: string; label: string; adapter: "s3-compatible";
+  endpoint: string; region: string; bucket: string; prefix: string;
+  status: "unknown" | "available" | "unavailable"; lastCheckedAt: string | null;
+  lastErrorCode: string | null; createdAt: string; updatedAt: string;
+};
+export type RemoteUploadResult = {
+  uploadId: string; objectKey: string; status: "complete";
+  resumedParts: number; uploadedParts: number; verifiedSha256: string;
+};
+export type RemoteRetentionPlan = {
+  operationId: string; destinationId: string; keep: string[]; prune: string[];
+};
+export const listRemoteDestinations = () =>
+  localApiRequest<RemoteBackupDestination[]>("/api/remote-backup-destinations");
+export const saveRemoteDestination = (input: {
+  id?: string; label: string; endpoint: string; region: string; bucket: string; prefix: string;
+  accessKeyId: string; secretAccessKey: string; sessionToken?: string;
+}) => localApiRequest<RemoteBackupDestination>("/api/remote-backup-destinations", {
+  method: "POST", body: JSON.stringify(input),
+});
+export const testRemoteDestination = (id: string) =>
+  localApiRequest<RemoteBackupDestination>("/api/remote-backup-destinations/" + encodeURIComponent(id) + "/test", { method: "POST" });
+export const uploadRemoteBackup = (destinationId: string, backupRunId: string) =>
+  localApiRequest<RemoteUploadResult>("/api/remote-backup-destinations/" + encodeURIComponent(destinationId) + "/upload", {
+    method: "POST", body: JSON.stringify({ backupRunId }),
+  });
+export const previewRemoteRetention = (destinationId: string, keepLast: number) =>
+  localApiRequest<RemoteRetentionPlan>("/api/remote-backup-destinations/" + encodeURIComponent(destinationId) + "/retention/preview", {
+    method: "POST", body: JSON.stringify({ keepLast }),
+  });
+export const applyRemoteRetention = (plan: RemoteRetentionPlan) =>
+  localApiRequest<RemoteRetentionPlan>("/api/remote-backup-retention/" + encodeURIComponent(plan.operationId) + "/apply", {
+    method: "POST", body: JSON.stringify({ confirmation: "DELETE REMOTE " + plan.operationId }),
+  });
