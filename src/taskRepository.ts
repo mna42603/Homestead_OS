@@ -2,6 +2,7 @@ import { loadChores, saveChores } from "./choreStorage";
 import { migrateTask, type LegacyTask, type Task, type TaskPriority } from "./taskDomain";
 import { assertCapabilityAvailable } from "./navigationEligibility";
 import { loadSessionAccount } from "./userAccounts";
+import { captureAssignmentSnapshots, refreshTaskLinks } from "./taskAssetLocation";
 
 export type TaskFilter = {
   archived?: boolean;
@@ -16,8 +17,10 @@ export type TaskFilter = {
   generated?: boolean;
   from?: string;
   to?: string;
+  assetId?: string;
+  locationId?: string;
 };
-const read = () => loadChores([]);
+const read = () => loadChores([]).map(refreshTaskLinks);
 export function replaceTasks(tasks: Task[]) {
   saveChores(tasks.map(task => migrateTask(task)));
   return tasks;
@@ -35,7 +38,9 @@ export function listTasks(filter: TaskFilter = {}) {
     (filter.recurring === undefined || (task.recurrence !== "none") === filter.recurring) &&
     (filter.generated === undefined || task.generated === filter.generated) &&
     (!filter.from || task.dueDate >= filter.from) &&
-    (!filter.to || task.dueDate <= filter.to)
+    (!filter.to || task.dueDate <= filter.to) &&
+    (!filter.assetId || task.primaryAssetId === filter.assetId || task.relatedAssetIds.includes(filter.assetId)) &&
+    (!filter.locationId || task.derivedCurrentLocationId === filter.locationId || task.explicitLocationId === filter.locationId)
   );
 }
 export const getTask = (id: string) => read().find(task => task.id === id) ?? null;
@@ -46,7 +51,7 @@ export const getTaskByDedupKey = (dedupKey: string) => read().find(task => task.
 export function createTask(input: LegacyTask) {
   assertCapabilityAvailable("capability.task-lifecycle", loadSessionAccount());
   if (!input.title.trim()) throw new Error("Task title is required.");
-  const task = migrateTask(input);
+  const task = captureAssignmentSnapshots(migrateTask(input));
   const existing = task.dedupKey ? getTaskByDedupKey(task.dedupKey) : null;
   if (existing) return existing;
   const tasks = read();
@@ -56,7 +61,7 @@ export function createTask(input: LegacyTask) {
 }
 export function updateTask(id: string, patch: Partial<Task>) {
   if (patch.title !== undefined && !patch.title.trim()) throw new Error("Task title is required.");
-  const next = read().map(task => task.id === id ? migrateTask({
+  const next = read().map(task => task.id === id ? captureAssignmentSnapshots(migrateTask({
     ...task,
     ...patch,
     id: task.id,
@@ -64,8 +69,11 @@ export function updateTask(id: string, patch: Partial<Task>) {
     completionHistory: task.completionHistory,
     verificationHistory: task.verificationHistory,
     auditHistory: task.auditHistory,
+    assignmentAssetSnapshot: task.assignmentAssetSnapshot,
+    assignmentLocationSnapshot: task.assignmentLocationSnapshot,
+    assignmentCapturedAt: task.assignmentCapturedAt,
     updatedAt: new Date().toISOString(),
-  }) : task);
+  })) : task);
   saveChores(next);
   return next.find(task => task.id === id) ?? null;
 }
