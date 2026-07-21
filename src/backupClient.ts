@@ -42,3 +42,38 @@ export const createFullBackup = (runId: string, destinationId: string, passphras
   });
 export const cancelBackup = (runId: string) =>
   localApiRequest<void>("/api/backups/" + encodeURIComponent(runId) + "/cancel", { method: "POST" });
+
+export type RestoreConflict = {
+  recordId: string; owner: string; kind: "divergent-id" | "source-collision";
+  currentVersion: number | null; backupVersion: number;
+};
+export type RestorePreview = {
+  restoreId: string; backupId: string; mode: "full" | "selected" | "new-installation";
+  sourceInstallationId: string; sourceFarmContextId: string;
+  migrationFrom: number; migrationTo: number; migrationRequired: boolean;
+  selectedOwners: string[]; conflicts: RestoreConflict[];
+  recordCount: number; attachmentCount: number; confirmation: string;
+};
+export type RecoveryReport = {
+  restoreId: string; status: "complete" | "rolled-back"; mode: string; sourceBackupId: string;
+  safetyBackupPath: string; restoredRecords: number; restoredAttachments: number;
+  keptCurrentConflicts: number; foreignKeyViolations: number; missingAttachments: number;
+  ownerMemberships: number; migrationFrom: number; migrationTo: number; rollbackAvailable: boolean;
+};
+
+export const previewRestore = (input: {
+  archivePath: string; passphrase: string; mode: RestorePreview["mode"]; selectedOwners: string[];
+}) => localApiRequest<RestorePreview>("/api/restores/preview", {
+  method: "POST", body: JSON.stringify(input),
+});
+export const applyRestore = (
+  id: string,
+  input: { passphrase: string; safetyDestinationId: string; confirmation: string; resolutions: Record<string, "use-backup" | "keep-current"> },
+) => localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/apply", {
+  method: "POST", body: JSON.stringify(input),
+});
+export const rollbackRestore = (id: string, passphrase: string) =>
+  localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/rollback", {
+    method: "POST", body: JSON.stringify({ passphrase, confirmation: "ROLLBACK " + id }),
+  });
+export const listRestoreReports = () => localApiRequest<RecoveryReport[]>("/api/restores");

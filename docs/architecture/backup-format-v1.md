@@ -57,3 +57,17 @@ Issue #65 adds farm-scoped destination and run records without changing the arch
 Each manual full backup has a stable run ID and persisted phase (planned, snapshotting, encrypting, inalizing, erifying, or a terminal state), progress, destination, timestamps, final archive path, and encrypted-archive manifest summary. History therefore survives a UI reload. Runs found in an active phase during service startup become interrupted; they are never presented as complete. Cancellation is cooperative and prevents finalization when observed. A finalized archive is marked complete only after it has been read back, decrypted, and fully verified; failed verification removes that archive.
 
 The service rejects an unavailable destination before snapshotting and requires at least 64 MiB to begin. It tests again before finalization and reserves 16 MiB beyond the encrypted archive size. V1 always includes the sanitized SQLite database and every active attachment; a missing active attachment fails the run. Session tokens and provider credentials continue to follow the secret-exclusion rules above.
+
+## Verified restore and rollback
+
+Restore is a manager-only, preview-then-apply workflow. Preview decrypts and verifies the archive, writes its SQLite entry to a unique temporary workspace, applies known migrations there, and runs quick-check, foreign-key, attachment-count, schema, and active-owner authorization checks. Incorrect credentials, corruption, future-incompatible schema, invalid links, and backups without an active owner are rejected before live data changes.
+
+Modes are explicit:
+
+- full replaces canonical settings, accounts, memberships, properties, records, history, journal, attachments, and diagnostics for the single active farm while retaining the target installation/farm identity and operational backup/restore history;
+- new-installation uses the same deterministic replacement only when the target contains no canonical records and at most its bootstrap owner;
+- selected restores only named canonical record owners. Divergent stable IDs and source-identity collisions are classified during preview, and every conflict must say use-backup or keep-current. No default merge exists.
+
+Apply reopens and revalidates the original archive, requires its stable backup ID as confirmation, and creates a finalized, read-back-verified encrypted safety backup at a tested destination before entering the database transaction. Database changes use one deferred-foreign-key transaction. Active attachment files are staged under the data directory and only selected/restored paths are committed. Completion requires zero foreign-key violations, zero missing active attachments, and at least one active owner membership.
+
+The persisted recovery report records schema movement, restored record and attachment counts, kept conflicts, integrity results, and the safety archive path. Rollback is a separate confirmed operation that restores that safety archive and repeats the same integrity checks. Passphrases remain request-only for preview, apply, and rollback.
