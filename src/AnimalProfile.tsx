@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { CirclePlus, HeartPulse, MapPin, Scale, Stethoscope } from "lucide-react";
+import { livestockStorage as localStorage } from "./livestockStorage";
 
 export type AnimalRecord={id:string;name:string;species:string;breed?:string;tag?:string;image?:string};
 type Animal={id:string;name:string;species:string;breed:string;tag:string;age:string;sex:string;location:string;weight:string;status:"Healthy"|"Watch"};

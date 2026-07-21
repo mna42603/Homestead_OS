@@ -1,6 +1,7 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const SETTINGS_STORAGE_KEY = "hearthland.settings.v1";
@@ -155,6 +156,10 @@ function applyInterests(document: SettingsDocument, interests: string[]) {
   if (interests.includes("homeschooling")) document.capabilities["capability.homeschool-planning"] = { ...document.capabilities["capability.homeschool-planning"], enabled: true, value: true };
 }
 function write(storage: Pick<Storage, "getItem" | "setItem">, document: SettingsDocument) {
+  if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("settings", SETTINGS_STORAGE_KEY, "settings-document", document)) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-settings-change"));
+    return document;
+  }
   storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(document));
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-settings-change"));
   return document;
@@ -168,7 +173,10 @@ function changed(document: SettingsDocument, before: string, storage: Pick<Stora
 
 export function initializeSettingsAuthority(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): SettingsDocument {
   const farmContextId = activeFarmContextId(storage);
-  const raw = storage.getItem(SETTINGS_STORAGE_KEY);
+  const authoritative = typeof localStorage !== "undefined" && storage === localStorage
+    ? productionDataPlatform.readDocument<SettingsDocument>("settings", SETTINGS_STORAGE_KEY)
+    : null;
+  const raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(SETTINGS_STORAGE_KEY);
   let current: SettingsDocument;
   if (raw === null) current = createDefaults(farmContextId);
   else {

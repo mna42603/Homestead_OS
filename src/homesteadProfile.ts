@@ -3,6 +3,7 @@ import { synchronizeModuleInterests } from "./settingsRegistry";
 import { getCapabilityState } from "./settingsRegistry";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type PracticeArea = "animals" | "garden" | "property";
 
@@ -91,7 +92,8 @@ export function emptyHomesteadProfile(): HomesteadProfile {
 
 export function loadHomesteadProfile(): HomesteadProfile {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey) ?? "null") as Partial<HomesteadProfile> | null;
+    const saved = productionDataPlatform.readDocument<HomesteadProfile>("settings", storageKey)
+      ?? JSON.parse(localStorage.getItem(storageKey) ?? "null") as Partial<HomesteadProfile> | null;
     if (!saved) {
       const empty = emptyHomesteadProfile(), interests = getCapabilityState("capability.module-selection").value;
       return { ...empty, interests: Array.isArray(interests) ? interests : [] };
@@ -111,11 +113,14 @@ export function saveHomesteadProfile(profile: HomesteadProfile, account: UserAcc
   assertContextAccess(profile.farmContextId);
   const next = { ...profile, version: 2 as const, updatedAt: new Date().toISOString() };
   synchronizeModuleInterests(next.interests, localStorage, account);
-  localStorage.setItem(storageKey, JSON.stringify(next));
+  if (!productionDataPlatform.writeDocument("settings", storageKey, "homestead-profile", next)) localStorage.setItem(storageKey, JSON.stringify(next));
   try {
     const weatherKey = "hearthland.weather.config.v1";
-    const weather = JSON.parse(localStorage.getItem(weatherKey) ?? "null") as Record<string, unknown> | null;
-    if (weather) localStorage.setItem(weatherKey, JSON.stringify({ ...weather, locationMode: next.address.trim() ? "address" : "postal", address: next.address, postalCode: next.postalCode, latitude: next.latitude, longitude: next.longitude }));
+    const weather = productionDataPlatform.readDocument<Record<string, unknown>>("settings", weatherKey) ?? JSON.parse(localStorage.getItem(weatherKey) ?? "null") as Record<string, unknown> | null;
+    if (weather) {
+      const updated = { ...weather, locationMode: next.address.trim() ? "address" : "postal", address: next.address, postalCode: next.postalCode, latitude: next.latitude, longitude: next.longitude };
+      if (!productionDataPlatform.writeDocument("settings", weatherKey, "weather-config", updated)) localStorage.setItem(weatherKey, JSON.stringify(updated));
+    }
   } catch { /* Weather settings remain independently recoverable. */ }
   window.dispatchEvent(new Event("hearthland-profile-change"));
   return next;

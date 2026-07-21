@@ -1,5 +1,6 @@
 import { loadAssets, type FarmAsset } from "./assetStorage";
 import { loadGrowingAreas, type GrowingArea } from "./growingAreaStorage";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 
 export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "interval";
@@ -97,6 +98,8 @@ function migrate(value: Partial<ScheduleItem> & { id: string; title: string; due
   };
 }
 function readAll() {
+  const authoritative = productionDataPlatform.readCollection<ScheduleItem>("scheduling");
+  if (authoritative) return authoritative.map(migrate);
   try {
     const data = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<ScheduleItem> & { id: string; title: string; dueDate: string }>;
     return Array.isArray(data) ? data.map(migrate) : [];
@@ -108,6 +111,10 @@ function read() { const contextId = activeFarmContextId(); return readAll().filt
 function write(items: ScheduleItem[]) {
   const contextId = activeFarmContextId();
   items.forEach(item => assertContextAccess(item.farmContextId, contextId));
+  if (productionDataPlatform.writeCollection("scheduling", "schedule", items)) {
+    window.dispatchEvent(new Event("hearthland-schedule-change"));
+    return;
+  }
   const foreign = readAll().filter(item => item.farmContextId !== contextId);
   localStorage.setItem(key, JSON.stringify([...foreign, ...items]));
   window.dispatchEvent(new Event("hearthland-schedule-change"));

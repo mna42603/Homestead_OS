@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { CirclePlus, HeartPulse, MapPin, Search, Tag, Weight } from "lucide-react";
 import { synchronizeLivestockRecord, type ModuleRoutineMetadata } from "./moduleScheduleAdapters";
+import { livestockStorage as localStorage } from "./livestockStorage";
 
 export type Animal={id:string;name:string;species:string;breed:string;tag:string;age:string;sex:string;location:string;weight:string;status:"Healthy"|"Watch";careRoutines?:ModuleRoutineMetadata[]};
 const initial:Animal[]=[];

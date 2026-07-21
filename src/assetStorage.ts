@@ -1,6 +1,7 @@
 import { assetRegistry } from "./assetConfig";
 import { activeFarmContextId, assertContextAccess, migrateOwnedRecord } from "./contextModel";
 import type { OcrProcessingState } from "./ocrProvider";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type AssetRelationship = "installed-in" | "attached-to" | "stored-in" | "powers" | "serves" | "part-of" | "located-on" | "replacement-for";
 export type FarmAsset = { id: string; farmContextId?: string; homesteadId: string; assetTypeId: string; configurationSchemaVersion: number; name: string; description: string; assetTag: string; parentAssetId: string | null; relationshipType: AssetRelationship | null; currentLocation: string; ownershipStatus: string; lifecycleStatus: string; conditionRating: string; acquisitionDate: string; inServiceDate: string; acquisitionCostCents: number | null; currentEstimatedValueCents: number | null; attributes: Record<string, unknown>; createdAt: string; updatedAt: string; archivedAt: string | null };
@@ -12,11 +13,21 @@ export type AuditEvent = { id: string; farmContextId?: string; recordType: "asse
 const keys = { assets: "hearthland.assets.v1", receipts: "hearthland.receipts.v1", expenses: "hearthland.expenses.v1", audit: "hearthland.audit.v1" };
 type Owned = Record<string, unknown> & { farmContextId?: string; homesteadId?: string };
 
-function read<T>(key: string): T[] {
+function read<T extends object>(key: string): T[] {
+  const owner = key === keys.audit ? "audit" : "accounting";
+  {
+    const authoritative = productionDataPlatform.readSourceCollection<T>(owner, key);
+    if (authoritative) return authoritative;
+  }
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T[] : []; }
   catch { return []; }
 }
-function write<T>(key: string, values: T[]) { localStorage.setItem(key, JSON.stringify(values)); }
+function write<T extends object>(key: string, values: T[]) {
+  const owner = key === keys.audit ? "audit" : "accounting";
+  const recordType = key === keys.audit ? "audit-event" : key === keys.assets ? "asset" : key === keys.receipts ? "receipt" : "expense";
+  if (productionDataPlatform.writeSourceCollection(owner, key, recordType, values)) return;
+  localStorage.setItem(key, JSON.stringify(values));
+}
 function scoped<T extends Owned>(values: T[]) {
   const farmContextId = activeFarmContextId();
   return values.map(value => migrateOwnedRecord(value, farmContextId)).filter(value => value.farmContextId === farmContextId) as Array<T & { farmContextId: string }>;

@@ -1,5 +1,6 @@
 import type { DateWindow, TimingOperation } from "./gardenTiming";
 import type { PlantSpacingProfile } from "./agricultureConfig";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export const GARDEN_RECORDS_STORAGE_KEY = "hearthland.garden.records.v1";
 
@@ -93,12 +94,17 @@ const validDate = (value: string | null) => value === null || /^\d{4}-\d{2}-\d{2
 const isCoordinates = (value: GardenCoordinates | null) => !value || (value.latitude >= -90 && value.latitude <= 90 && value.longitude >= -180 && value.longitude <= 180);
 
 function write(document: GardenRecordsDocument, storage: Storage = localStorage) {
+  if (storage === localStorage && productionDataPlatform.writeDocument("garden", GARDEN_RECORDS_STORAGE_KEY, "garden-records", document)) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-garden-records-change"));
+    return;
+  }
   storage.setItem(GARDEN_RECORDS_STORAGE_KEY, JSON.stringify(document));
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-garden-records-change"));
 }
 export function loadGardenRecords(storage: Storage = localStorage): GardenRecordsDocument {
   try {
-    const parsed = JSON.parse(storage.getItem(GARDEN_RECORDS_STORAGE_KEY) || "null") as Partial<GardenRecordsDocument> | null;
+    const authoritative = storage === localStorage ? productionDataPlatform.readDocument<GardenRecordsDocument>("garden", GARDEN_RECORDS_STORAGE_KEY) : null;
+    const parsed = authoritative ?? JSON.parse(storage.getItem(GARDEN_RECORDS_STORAGE_KEY) || "null") as Partial<GardenRecordsDocument> | null;
     if (!parsed || !Array.isArray(parsed.placements) || !Array.isArray(parsed.specimens) || !Array.isArray(parsed.plans)) return empty();
     return { schemaVersion: 2, placements: parsed.placements, specimens: parsed.specimens, plans: parsed.plans, riskObservations: Array.isArray(parsed.riskObservations) ? parsed.riskObservations : [], mitigationPlans: Array.isArray(parsed.mitigationPlans) ? parsed.mitigationPlans : [] };
   } catch { return empty(); }

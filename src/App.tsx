@@ -40,6 +40,7 @@ import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
@@ -88,6 +89,7 @@ export function App() {
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
+  const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
     () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
@@ -116,6 +118,15 @@ export function App() {
     window.addEventListener("hearthland-profile-change", updateBrand);
     window.addEventListener("hearthland-theme-preview", previewTheme);
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setPlatformState(productionDataPlatform.state);
+    window.addEventListener("hearthland-data-platform-ready", refresh);
+    window.addEventListener("hearthland-data-platform-error", refresh);
+    return () => {
+      window.removeEventListener("hearthland-data-platform-ready", refresh);
+      window.removeEventListener("hearthland-data-platform-error", refresh);
+    };
   }, []);
   useEffect(() => {
     const refresh = () => { const next = loadSessionAccount(); setAccount(next); setEligibleModules(navigationEligibility(next)); };
@@ -208,8 +219,8 @@ export function App() {
         <div className="local-card">
           <WifiOff />
           <div>
-            <strong>{appRuntime.isDemo ? "Demo data stays in this browser" : "Browser storage in use"}</strong>
-            <small>{appRuntime.isDemo ? "Not backed up or synchronized" : "Backend migration in progress"}</small>
+            <strong>{appRuntime.isDemo ? "Demo data stays in this browser" : platformState === "authoritative" ? "SQLite data platform active" : platformState === "blocked" ? "Data migration needs attention" : "Local setup compatibility"}</strong>
+            <small>{appRuntime.isDemo ? "Not backed up or synchronized" : platformState === "authoritative" ? "Transactional local API" : platformState === "blocked" ? productionDataPlatform.error ?? "Review data diagnostics" : "Sign in to complete migration"}</small>
           </div>
         </div>
         {eligibleModules.some((item) => item.moduleId === "module.setup" && item.allowed) && <a className={isSetupRoute(route) ? "settings active" : "settings"} href="#setup/profile" onClick={() => setMenuOpen(false)}><Settings />Settings</a>}
