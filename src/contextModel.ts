@@ -2,13 +2,13 @@ export const CONTEXT_REGISTRY_STORAGE_KEY = "hearthland.context.registry.v1";
 export const CONTEXT_SCHEMA_VERSION = 1;
 export const CONTEXT_PRODUCT_MODE = "single-farm-v1" as const;
 
-export type ContextStatus = "active" | "archived";
+export type ContextStatus = "active" | "inactive" | "suspended" | "pending" | "archived";
 export type MembershipRole = "owner" | "manager" | "member" | "worker" | "advisor" | "veterinarian" | "educator" | "contractor" | "administrator";
 export type InstallationContext = { id: string; label: string; createdAt: string };
 export type HouseholdContext = { id: string; installationId: string; name: string; status: ContextStatus; createdAt: string };
 export type FarmContext = { id: string; householdId: string; name: string; status: ContextStatus; createdAt: string; archivedAt: string | null };
 export type PropertyContext = { id: string; farmContextId: string; name: string; status: ContextStatus; createdAt: string; archivedAt: string | null };
-export type ContextMembership = { id: string; participantId: string; farmContextId: string; roles: MembershipRole[]; status: ContextStatus; createdAt: string; archivedAt: string | null };
+export type ContextMembership = { id: string; participantId: string; farmContextId: string; roles: MembershipRole[]; status: ContextStatus; createdAt: string; updatedAt?: string; archivedAt: string | null };
 export type ContextRegistry = {
   schemaVersion: 1;
   productMode: typeof CONTEXT_PRODUCT_MODE;
@@ -72,6 +72,12 @@ export function loadContextRegistry(storage: Pick<Storage, "getItem" | "setItem"
   const registry = create();
   storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(registry));
   return registry;
+}
+export function saveContextRegistry(registry: ContextRegistry, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const validated = validateContextRegistry(registry);
+  storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(validated));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-context-change"));
+  return validated;
 }
 
 export const activeFarmContextId = (storage: Pick<Storage, "getItem" | "setItem"> = localStorage) => loadContextRegistry(storage).activeFarmContextId;
