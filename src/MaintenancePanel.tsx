@@ -7,6 +7,7 @@ import {
   synchronizeMaintenancePlan, updateMaintenancePlan, type MaintenanceIntervalType, type MaintenancePlan,
 } from "./maintenanceStorage";
 import { listTasks } from "./taskRepository";
+import { deriveAssetCostSummary } from "./financialAssetLinks";
 
 const unit = (type: MaintenanceIntervalType): MaintenancePlan["intervalUnit"] =>
   type === "hours" ? "hours" : type === "mileage" ? "miles" : type === "usage" ? "uses"
@@ -23,6 +24,7 @@ export function MaintenancePanel({ asset, canManage }: { asset: FarmAsset; canMa
   const history = useMemo(() => listMaintenanceHistory(asset.id), [asset.id, revision]);
   const readings = useMemo(() => listMeterReadings(asset.id), [asset.id, revision]);
   const corrections = useMemo(() => listMaintenanceCorrections(), [revision]);
+  const costs = useMemo(() => canManage ? deriveAssetCostSummary(asset.id) : null, [asset.id, canManage, revision]);
   const editing = editingId === "new" ? null : plans.find((plan) => plan.id === editingId) ?? null;
 
   useEffect(() => {
@@ -109,9 +111,11 @@ export function MaintenancePanel({ asset, canManage }: { asset: FarmAsset; canMa
     </div>}
     <div className="maintenance-history"><h4>Maintenance history</h4>{history.length ? [...history].reverse().map((item) => {
       const correction = corrections.find((entry) => entry.historyId === item.id);
+      const linkedCosts = costs?.entries.filter((entry) => entry.maintenanceHistoryId === item.id) ?? [];
+      const linkedTotal = linkedCosts.reduce((sum, entry) => sum + entry.amountCents, 0);
       return <article key={item.id}><b>{plans.find((plan) => plan.id === item.planId)?.title ?? "Historical maintenance"}</b>
         <small>{item.completedAt.slice(0, 10)} · {item.completedById}{item.actualReading !== null ? ` · reading ${item.actualReading}` : ""}{item.actualDurationMinutes !== null ? ` · ${item.actualDurationMinutes} min` : ""}</small>
-        <span>{item.notes || "Completed through Tasks"}</span>{correction && <em>Corrected: reopened · {correction.reason || "No reason recorded"}</em>}
+        <span>{item.notes || "Completed through Tasks"}{linkedCosts.length ? ` · $${(linkedTotal / 100).toFixed(2)} linked costs (${linkedCosts.filter((entry) => entry.category === "parts").length} parts allocation${linkedCosts.filter((entry) => entry.category === "parts").length === 1 ? "" : "s"})` : ""}</span>{correction && <em>Corrected: reopened · {correction.reason || "No reason recorded"}</em>}
         <button onClick={() => { sessionStorage.setItem("hearthland.open-task", item.taskId); window.location.hash = "tasks"; }}>Open Task</button>
       </article>;
     }) : <p>No completed maintenance yet.</p>}</div>
