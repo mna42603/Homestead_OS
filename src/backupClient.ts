@@ -77,3 +77,54 @@ export const rollbackRestore = (id: string, passphrase: string) =>
     method: "POST", body: JSON.stringify({ passphrase, confirmation: "ROLLBACK " + id }),
   });
 export const listRestoreReports = () => localApiRequest<RecoveryReport[]>("/api/restores");
+
+export type BackupPolicy = {
+  id: string; farmContextId: string; destinationId: string; label: string;
+  cadence: "manual" | "daily" | "weekly" | "on-exit"; localTime: string; weekday: number | null;
+  timezoneOffsetMinutes: number; keepLast: number; tieredRetention: boolean; enabled: boolean;
+  lastEvaluatedAt: string | null; lastDueAt: string | null; lastCompletedAt: string | null;
+};
+export type PolicyEvaluation = {
+  policyId: string; label: string; destinationId: string; dueAt: string | null;
+  due: boolean; missed: boolean; destinationStatus: string; executionCapability: string;
+};
+export type BackupHealth = {
+  generatedAt: string; status: "ok" | "degraded"; databaseIntegrity: string;
+  foreignKeyViolations: number; schemaVersion: number; destinationsUnavailable: number;
+  destinationsLowSpace: number; missedSchedules: number; missingAttachments: number;
+  orphanAttachmentMetadata: number; orphanAttachmentFiles: number; incompleteWrites: number;
+  activeIncompleteRuns: number; storage: Record<string, number>;
+};
+export type RetentionPlan = {
+  operationId: string; policyId: string; destinationId: string;
+  keep: string[]; prune: string[]; reclaimBytes: number;
+};
+export type RepairPlan = {
+  operationId: string; actions: Array<{ kind: string; target: string; bytes: number }>; reclaimBytes: number;
+};
+export type SupportBundle = {
+  format: string; generatedAt: string; applicationVersion: string; platform: string;
+  installationFingerprint: string; health: BackupHealth;
+  openDiagnosticCodes: Array<[string, number]>; recentBackupStates: Array<[string, number]>; privacy: string;
+};
+
+export const listBackupPolicies = () => localApiRequest<BackupPolicy[]>("/api/backup-policies");
+export const saveBackupPolicy = (input: Omit<BackupPolicy, "id" | "farmContextId" | "lastEvaluatedAt" | "lastDueAt" | "lastCompletedAt"> & { id?: string }) =>
+  localApiRequest<BackupPolicy>("/api/backup-policies", { method: "POST", body: JSON.stringify(input) });
+export const evaluateBackupPolicies = () =>
+  localApiRequest<PolicyEvaluation[]>("/api/backup-policies/evaluate", { method: "POST" });
+export const getBackupHealth = () => localApiRequest<BackupHealth>("/api/backup-health");
+export const previewRetention = (policyId: string) =>
+  localApiRequest<RetentionPlan>("/api/backup-retention/preview", { method: "POST", body: JSON.stringify({ policyId }) });
+export const applyRetention = (plan: RetentionPlan) =>
+  localApiRequest("/api/backup-retention/" + encodeURIComponent(plan.operationId) + "/apply", {
+    method: "POST", body: JSON.stringify({ confirmation: "PRUNE " + plan.operationId }),
+  });
+export const previewBackupRepair = () =>
+  localApiRequest<RepairPlan>("/api/backup-repair/preview", { method: "POST" });
+export const applyBackupRepair = (plan: RepairPlan) =>
+  localApiRequest("/api/backup-repair/" + encodeURIComponent(plan.operationId) + "/apply", {
+    method: "POST", body: JSON.stringify({ confirmation: "REPAIR " + plan.operationId }),
+  });
+export const createSupportBundle = () =>
+  localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST" });
