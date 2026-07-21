@@ -25,10 +25,10 @@ export function AnimalProfile() {
   const [animals, setAnimals] = useState<AnimalIdentity[]>(loadAnimalRecords);
   const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem("hearthland.open-animal") || loadAnimalRecords()[0]?.id || "");
   const [history, setHistory] = useState<HistoryItem[]>(loadHistory);
-  const [kind, setKind] = useState<HistoryItem["kind"]>("Weight");
+  const [kind, setKind] = useState<Exclude<HistoryItem["kind"], "Health">>("Weight");
   const [detail, setDetail] = useState("");
   const selected = animals.find((animal) => animal.id === selectedId);
-  const entries = useMemo(() => history.filter((item) => item.animalId === selectedId).sort((left, right) => right.date.localeCompare(left.date)), [history, selectedId]);
+  const entries = useMemo(() => history.filter((item) => item.animalId === selectedId && item.kind !== "Health").sort((left, right) => right.date.localeCompare(left.date)), [history, selectedId]);
 
   function addHistory() {
     if (!selectedId || !detail.trim()) return;
@@ -47,7 +47,7 @@ export function AnimalProfile() {
     <aside className="animal-picker"><h2>Animals</h2>{animals.length ? animals.map((animal) => <button className={animal.id === selectedId ? "active" : ""} key={animal.id} onClick={() => setSelectedId(animal.id)}><b>{animal.name}</b><small>{animal.tag || "No tag"} / {animalSpeciesLabel(animal)}</small></button>) : <p>No animals yet. Add one from Livestock.</p>}</aside>
     <section className="animal-detail-panel">{selected ? <><div className="animal-detail-head"><span className="animal-avatar">{selected.name[0]}</span><div><h2>{selected.name}</h2><p>{selected.tag || "No tag"} / {animalBreedLabel(selected)}</p></div><span className={"status-pill " + selected.status.toLowerCase()}>{selected.status}</span></div>
       <div className="animal-facts"><article><small>Species</small><b>{animalSpeciesLabel(selected)}</b></article><article><small>Age / sex</small><b>{selected.age} / {selected.sex}</b></article><article><small>Location</small><b>{selected.location}</b></article><article><small>Last weight</small><b>{selected.weight}</b></article>{selected.poultry?.legBand && <article><small>Leg band</small><b>{selected.poultry.legBand}</b></article>}</div>
-      <div className="history-entry"><h3>Add record</h3><div><label>Record type<select value={kind} onChange={(event) => setKind(event.target.value as HistoryItem["kind"])}><option>Weight</option><option>Health</option><option>Move</option><option>Note</option></select></label><label>Details<input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder={kind === "Weight" ? "e.g. 146 lb" : "Describe this record"} /></label><button className="primary" onClick={addHistory}><CirclePlus />Save record</button></div></div>
+      <div className="history-entry"><h3>Add general record</h3><p>Clinical observations and treatment are private records managed from Livestock Health.</p><div><label>Record type<select value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}><option>Weight</option><option>Move</option><option>Note</option></select></label><label>Details<input value={detail} onChange={(event) => setDetail(event.target.value)} placeholder={kind === "Weight" ? "e.g. 146 lb" : "Describe this record"} /></label><button className="primary" onClick={addHistory}><CirclePlus />Save record</button></div></div>
       <section className="animal-history"><div className="garden-panel-head"><div><h2>History</h2><p>{entries.length} records for {selected.name}</p></div></div>{entries.length ? entries.map((item) => <article key={item.id}><span>{item.kind === "Weight" ? <Scale /> : item.kind === "Health" ? <HeartPulse /> : item.kind === "Move" ? <MapPin /> : <Stethoscope />}</span><div><b>{item.kind}</b><small>{item.detail}</small></div><time>{item.date}</time></article>) : <p className="property-empty">No history yet. Add the first record above.</p>}</section>
     </> : <p className="property-empty">Select an animal to view its record.</p>}</section>
   </div></div>;
