@@ -30,6 +30,7 @@ import { CalendarPage } from "./CalendarPage";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
 import { PropertyPage } from "./PropertyPage";
+import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
@@ -274,7 +275,7 @@ export function App() {
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
           ) : route === "property" ? (
-            <PropertyPage />
+            <><AssetWorkspace /><PropertyPage /></>
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "weather-history" ? (
             <WeatherHistoryPage />
