@@ -1,9 +1,360 @@
 import { useMemo, useState } from "react";
-import { CirclePlus, HeartPulse, MapPin, Search, Tag, Weight } from "lucide-react";
-import { synchronizeLivestockRecord, type ModuleRoutineMetadata } from "./moduleScheduleAdapters";
+import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users } from "lucide-react";
+import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
+import {
+  animalBreedLabel,
+  animalSpeciesLabel,
+  enabledSpecies,
+  inventoryLivestockMigration,
+  loadAnimalRecords,
+  saveAnimalRecords,
+  type AnimalIdentity,
+} from "./livestockDomain";
+import { breedsForSpecies, purposeCatalog, speciesDefinition } from "./livestockCatalog";
+import { getCapabilityState } from "./settingsRegistry";
+import "./livestockGroups.css";
+import { LivestockHealthPanel } from "./LivestockHealthPanel";
+import { LivestockBreedingPanel } from "./LivestockBreedingPanel";
+import { LivestockProductionPanel } from "./LivestockProductionPanel";
+import { LivestockCarePanel } from "./LivestockCarePanel";
+import { LivestockHousingPanel } from "./LivestockHousingPanel";
+import { migrateLegacyPoultryRecords } from "./livestockMigration";
+import {
+  adjustLivestockCount,
+  createLivestockGroup,
+  currentGroupComposition,
+  currentGroupCount,
+  loadCountAdjustments,
+  loadLivestockGroups,
+  moveLivestockCount,
+  promoteGroupMember,
+  reconcileLivestock,
+  type CountAdjustmentKind,
+  type LivestockGroupType,
+} from "./livestockGroups";
 
-export type Animal={id:string;name:string;species:string;breed:string;tag:string;age:string;sex:string;location:string;weight:string;status:"Healthy"|"Watch";careRoutines?:ModuleRoutineMetadata[]};
-const initial:Animal[]=[];
-const loadAnimals=()=>{try{const animals=JSON.parse(localStorage.getItem("homestead.livestock.animals.full")||"")||initial;animals.forEach((animal:Animal)=>synchronizeLivestockRecord(animal));return animals}catch{return initial}};
-export function LivestockPage(){const [animals,setAnimals]=useState<Animal[]>(loadAnimals);const [query,setQuery]=useState("");const [filter,setFilter]=useState("All");const [adding,setAdding]=useState(false);const [name,setName]=useState("");const [species,setSpecies]=useState("Sheep");const [routineTitle,setRoutineTitle]=useState("");const [routineDate,setRoutineDate]=useState("");const [routineRepeat,setRoutineRepeat]=useState<"none"|"daily"|"weekly"|"monthly">("none");const visible=useMemo(()=>animals.filter(a=>(filter==="All"||a.species===filter)&&(`${a.name} ${a.tag} ${a.breed}`.toLowerCase().includes(query.toLowerCase()))),[animals,filter,query]);function save(){if(!name.trim())return;const next=[...animals,{id:crypto.randomUUID(),name:name.trim(),species,breed:"",tag:"",age:"New",sex:"Unknown",location:"Unassigned",weight:"Not recorded",status:"Healthy" as const,careRoutines:routineTitle.trim()&&routineDate?[{id:crypto.randomUUID(),title:routineTitle.trim(),dueDate:routineDate,recurrence:routineRepeat,category:"care",enabled:true,outputType:"actionable" as const}]:[]}];setAnimals(next);localStorage.setItem("homestead.livestock.animals.full",JSON.stringify(next));synchronizeLivestockRecord(next[next.length-1]);setName("");setRoutineTitle("");setRoutineDate("");setRoutineRepeat("none");setAdding(false)}return <div className="livestock-page"><section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Records, health, weights, pasture assignments, and sales in one place.</p></div><div className="livestock-actions"><a href="#sales-ad">Create sales ad</a><button className="primary" onClick={()=>setAdding(true)}><CirclePlus/>Add animal</button></div></section><div className="livestock-stats"><article><span className="stat-icon"><Tag/></span><div><small>Total animals</small><strong>{animals.length}</strong><p>Across {new Set(animals.map(a=>a.species)).size} species</p></div></article><article><span className="stat-icon green"><HeartPulse/></span><div><small>Health status</small><strong>{animals.filter(a=>a.status==="Healthy").length} healthy</strong><p>{animals.filter(a=>a.status!=="Healthy").length} needs watching</p></div></article><article><span className="stat-icon gold"><MapPin/></span><div><small>Active pastures</small><strong>4 areas</strong><p>Next rotation in 3 days</p></div></article><article><span className="stat-icon blue"><Weight/></span><div><small>Weights due</small><strong>3 animals</strong><p>Scheduled this week</p></div></article></div><section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search/><input placeholder="Search name, tag, or breed" value={query} onChange={e=>setQuery(e.target.value)}/></label><label><select value={filter} onChange={e=>setFilter(e.target.value)}><option>All</option><option>Sheep</option><option>Cattle</option><option>Goat</option><option>Poultry</option></select></label></div></div>{visible.map(a=><article className="animal-row animal-row-link" key={a.id} onClick={()=>{sessionStorage.setItem("hearthland.open-animal",a.id);window.location.hash="animal-profile"}}><span className={`animal-avatar ${a.species.toLowerCase()}`}>{a.name[0]}</span><div className="animal-name"><h3>{a.name}</h3><p>{a.tag} · {a.breed}</p></div><div><small>Species</small><b>{a.species}</b></div><div><small>Age / sex</small><b>{a.age} · {a.sex}</b></div><div><small>Location</small><b>{a.location}</b></div><div><small>Last weight</small><b>{a.weight}</b></div><span className={`status-pill ${a.status.toLowerCase()}`}>{a.status}</span></article>)}</section>{adding&&<div className="modal-backdrop" onMouseDown={()=>setAdding(false)}><div className="garden-modal" onMouseDown={e=>e.stopPropagation()}><span className="eyebrow">Livestock setup</span><h2>Add an animal</h2><label>Name<input autoFocus value={name} onChange={e=>setName(e.target.value)} placeholder="e.g. Dolly"/></label><label>Species<select value={species} onChange={e=>setSpecies(e.target.value)}><option>Sheep</option><option>Cattle</option><option>Goat</option><option>Poultry</option></select></label><label>First care reminder (optional)<input value={routineTitle} onChange={e=>setRoutineTitle(e.target.value)} placeholder="e.g. Weigh-in"/></label><label>First care date<input type="date" value={routineDate} onChange={e=>setRoutineDate(e.target.value)}/></label><label>Care repeats<select value={routineRepeat} onChange={e=>setRoutineRepeat(e.target.value as typeof routineRepeat)}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label><div className="modal-actions"><button onClick={()=>setAdding(false)}>Cancel</button><button className="primary" onClick={save}>Save animal</button></div></div></div>}</div>}
+export type Animal = AnimalIdentity;
 
+const selectedPurposes = () => {
+  const value = getCapabilityState("capability.production-purposes").value;
+  const ids = Array.isArray(value) ? value : [];
+  return purposeCatalog.filter((item) => ids.includes(item.id));
+};
+
+export function LivestockPage() {
+  const [migrationResult] = useState(migrateLegacyPoultryRecords);
+  const [animals, setAnimals] = useState<AnimalIdentity[]>(() => {
+    const records = loadAnimalRecords();
+    records.forEach(synchronizeLivestockRecord);
+    return records;
+  });
+  const species = enabledSpecies();
+  const purposes = selectedPurposes();
+  const migration = inventoryLivestockMigration();
+  const conflicts = [...migration.flatMap((item) => item.conflicts), ...migrationResult.conflicts].filter((item, index, all) => all.findIndex((candidate) => candidate.sourceKey === item.sourceKey && candidate.recordId === item.recordId && candidate.code === item.code) === index);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [speciesId, setSpeciesId] = useState(species[0]?.id ?? "");
+  const [breedId, setBreedId] = useState("");
+  const [purposeIds, setPurposeIds] = useState<string[]>([]);
+  const [routineTitle, setRoutineTitle] = useState("");
+  const [routineDate, setRoutineDate] = useState("");
+  const [routineRepeat, setRoutineRepeat] = useState<"none" | "daily" | "weekly" | "monthly">("none");
+  const [groups, setGroups] = useState(() => {
+    const records = loadLivestockGroups();
+    records.forEach(synchronizeLivestockRecord);
+    return records;
+  });
+  const [adjustments, setAdjustments] = useState(loadCountAdjustments);
+  const [addingGroup, setAddingGroup] = useState(false);
+  const [groupName, setGroupName] = useState("");
+  const [groupType, setGroupType] = useState<LivestockGroupType>("herd");
+  const [groupSpeciesId, setGroupSpeciesId] = useState(species[0]?.id ?? "");
+  const [groupBreedId, setGroupBreedId] = useState("");
+  const [groupCount, setGroupCount] = useState("1");
+  const [groupFemaleCount, setGroupFemaleCount] = useState("0");
+  const [groupMaleCount, setGroupMaleCount] = useState("0");
+  const [groupSource, setGroupSource] = useState("");
+  const [groupLocation, setGroupLocation] = useState("");
+  const [groupPurposeIds, setGroupPurposeIds] = useState<string[]>([]);
+  const [groupAgeMinimum, setGroupAgeMinimum] = useState("");
+  const [groupAgeMaximum, setGroupAgeMaximum] = useState("");
+  const [groupAgeUnit, setGroupAgeUnit] = useState<"days" | "weeks" | "months" | "years">("months");
+  const [groupHatchStart, setGroupHatchStart] = useState("");
+  const [groupHatchEnd, setGroupHatchEnd] = useState("");
+  const [groupRoutineTitle, setGroupRoutineTitle] = useState("");
+  const [groupRoutineDate, setGroupRoutineDate] = useState("");
+  const [actionGroupId, setActionGroupId] = useState<string | null>(null);
+  const [groupAction, setGroupAction] = useState<"count" | "transfer" | "merge" | "split" | "promote">("count");
+  const [countKind, setCountKind] = useState<Extract<CountAdjustmentKind, "birth" | "hatch" | "acquisition" | "mortality" | "sale" | "removal">>("acquisition");
+  const [actionQuantity, setActionQuantity] = useState("1");
+  const [actionSpeciesId, setActionSpeciesId] = useState("");
+  const [actionBreedId, setActionBreedId] = useState("");
+  const [targetGroupId, setTargetGroupId] = useState("");
+  const [actionNote, setActionNote] = useState("");
+  const [promotedName, setPromotedName] = useState("");
+  const [promotedTag, setPromotedTag] = useState("");
+  const [groupError, setGroupError] = useState("");
+
+  const allFilterSpecies = useMemo(() => {
+    const ids = new Set([...species.map((item) => item.id), ...animals.map((item) => item.speciesId).filter(Boolean)]);
+    return [...ids].flatMap((id) => {
+      const definition = speciesDefinition(id);
+      return definition ? [definition] : [];
+    });
+  }, [animals, species]);
+  const visible = useMemo(() => animals.filter((animal) => {
+    const matchesSpecies = !filter || animal.speciesId === filter;
+    const haystack = [
+      animal.name,
+      animal.tag,
+      animalSpeciesLabel(animal),
+      animalBreedLabel(animal),
+    ].join(" ").toLowerCase();
+    return matchesSpecies && haystack.includes(query.toLowerCase());
+  }), [animals, filter, query]);
+  const breeds = breedsForSpecies(speciesId);
+  const groupBreeds = breedsForSpecies(groupSpeciesId);
+  const selectedGroup = groups.find((group) => group.id === actionGroupId) ?? null;
+  const selectedComposition = selectedGroup ? currentGroupComposition(selectedGroup.id, adjustments) : [];
+  const reconciliation = reconcileLivestock(groups, adjustments, animals);
+
+  function refreshGroups() {
+    setGroups(loadLivestockGroups());
+    setAdjustments(loadCountAdjustments());
+    setAnimals(loadAnimalRecords());
+  }
+
+  function saveGroup() {
+    const count = Number(groupCount);
+    const female = Number(groupFemaleCount);
+    const male = Number(groupMaleCount);
+    const result = createLivestockGroup({
+      name: groupName,
+      groupType,
+      composition: [{ speciesId: groupSpeciesId, breedId: groupBreedId || null, count }],
+      sexDistribution: { female, male, unknown: count - female - male },
+      ageRange: {
+        minimum: groupAgeMinimum === "" ? null : Number(groupAgeMinimum),
+        maximum: groupAgeMaximum === "" ? null : Number(groupAgeMaximum),
+        unit: groupAgeUnit,
+      },
+      hatchRange: groupHatchStart || groupHatchEnd ? { start: groupHatchStart, end: groupHatchEnd } : null,
+      purposeIds: groupPurposeIds,
+      status: groupType === "treatment-cohort" ? "treatment" : groupType === "quarantine-cohort" ? "quarantine" : "active",
+      source: groupSource.trim(),
+      location: groupLocation.trim() || "Unassigned",
+      careRoutines: groupRoutineTitle.trim() && groupRoutineDate ? [{
+        id: crypto.randomUUID(),
+        title: groupRoutineTitle.trim(),
+        dueDate: groupRoutineDate,
+        recurrence: "none",
+        category: "care",
+        enabled: true,
+        outputType: "actionable",
+      }] : [],
+    }, { operationId: crypto.randomUUID() });
+    if (!result.ok) { setGroupError(result.error); return; }
+    synchronizeLivestockRecord(result.value);
+    refreshGroups();
+    setAddingGroup(false);
+    setGroupName("");
+    setGroupCount("1");
+    setGroupFemaleCount("0");
+    setGroupMaleCount("0");
+    setGroupPurposeIds([]);
+    setGroupSource("");
+    setGroupLocation("");
+    setGroupAgeMinimum("");
+    setGroupAgeMaximum("");
+    setGroupHatchStart("");
+    setGroupHatchEnd("");
+    setGroupRoutineTitle("");
+    setGroupRoutineDate("");
+    setGroupError("");
+  }
+
+  function openGroupAction(groupId: string) {
+    const composition = currentGroupComposition(groupId, adjustments)[0];
+    setActionGroupId(groupId);
+    setGroupAction("count");
+    setActionSpeciesId(composition?.speciesId ?? "");
+    setActionBreedId(composition?.breedId ?? "");
+    setTargetGroupId(groups.find((group) => group.id !== groupId && group.status !== "merged")?.id ?? "");
+    setActionQuantity("1");
+    setActionNote("");
+    setPromotedName("");
+    setPromotedTag("");
+    setGroupError("");
+  }
+
+  function applyGroupAction() {
+    if (!selectedGroup) return;
+    const operationId = crypto.randomUUID();
+    const quantity = Number(actionQuantity);
+    const common = { operationId, speciesId: actionSpeciesId, breedId: actionBreedId || null, note: actionNote };
+    const result = groupAction === "count"
+      ? adjustLivestockCount({ ...common, groupId: selectedGroup.id, kind: countKind, quantity })
+      : groupAction === "promote"
+        ? promoteGroupMember({
+          ...common,
+          groupId: selectedGroup.id,
+          animal: {
+            name: promotedName,
+            purposeIds: selectedGroup.purposeIds,
+            tag: promotedTag,
+            age: "Not recorded",
+            sex: "Unknown",
+            location: selectedGroup.location,
+            weight: "Not recorded",
+            status: "Healthy",
+            careRoutines: selectedGroup.careRoutines,
+          },
+        })
+        : moveLivestockCount({
+          ...common,
+          fromGroupId: selectedGroup.id,
+          toGroupId: targetGroupId,
+          quantity: groupAction === "merge" ? currentGroupCount(selectedGroup.id, adjustments) : quantity,
+          kind: groupAction,
+        });
+    if (!result.ok) { setGroupError(result.error); return; }
+    refreshGroups();
+    setActionGroupId(null);
+    setGroupError("");
+  }
+
+  function save() {
+    if (!name.trim() || !speciesDefinition(speciesId) || !species.some((item) => item.id === speciesId)) return;
+    const selectedSpecies = speciesDefinition(speciesId);
+    const poultryFieldsEnabled = getCapabilityState("capability.poultry-records").enabled;
+    const animal: AnimalIdentity = {
+      schemaVersion: 1,
+      trackingMode: "individual",
+      id: crypto.randomUUID(),
+      name: name.trim(),
+      speciesId,
+      breedId: breedId || null,
+      purposeIds,
+      tag: "",
+      age: "New",
+      sex: "Unknown",
+      location: "Unassigned",
+      weight: "Not recorded",
+      status: "Healthy",
+      ...(selectedSpecies?.poultry && poultryFieldsEnabled ? { poultry: { layingStatus: "not-recorded" as const } } : {}),
+      careRoutines: routineTitle.trim() && routineDate ? [{
+        id: crypto.randomUUID(),
+        title: routineTitle.trim(),
+        dueDate: routineDate,
+        recurrence: routineRepeat,
+        category: "care",
+        enabled: true,
+        outputType: "actionable",
+      }] : [],
+    };
+    const next = [...animals, animal];
+    setAnimals(next);
+    saveAnimalRecords(next);
+    synchronizeLivestockRecord(animal);
+    setName("");
+    setBreedId("");
+    setPurposeIds([]);
+    setRoutineTitle("");
+    setRoutineDate("");
+    setRoutineRepeat("none");
+    setAdding(false);
+  }
+
+  return <div className="livestock-page">
+    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#sales-ad">Create sales ad</a><button disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className="primary" disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
+    {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
+    {(migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
+    {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
+    <div className="livestock-stats">
+      <article><span className="stat-icon"><Tag /></span><div><small>Reconciled total</small><strong>{reconciliation.total}</strong><p>{reconciliation.individualTotal} individual · {reconciliation.groupTotal} group-managed</p></div></article>
+      <article><span className="stat-icon green"><HeartPulse /></span><div><small>Health status</small><strong>{animals.filter((animal) => animal.status === "Healthy").length} healthy</strong><p>{animals.filter((animal) => animal.status !== "Healthy").length} needs watching</p></div></article>
+      <article><div><small>Active groups</small><strong>{groups.filter((group) => group.status !== "closed" && group.status !== "merged").length}</strong><p>Herds, flocks, and cohorts</p></div></article>
+      <article><div><small>Count integrity</small><strong>{reconciliation.invalidGroups.length ? "Review" : "Balanced"}</strong><p>{adjustments.length} immutable adjustments</p></div></article>
+    </div>
+    <section className="records-panel livestock-groups"><div className="records-heading"><div><h2>Groups and cohorts</h2><p>Counts are derived from immutable births, acquisitions, removals, movements, and promotions.</p></div></div>
+      {groups.length === 0 && <p className="empty-records">No herds, flocks, or cohorts yet.</p>}
+      {groups.map((group) => {
+        const count = currentGroupCount(group.id, adjustments);
+        const composition = currentGroupComposition(group.id, adjustments);
+        return <article className="group-row" key={group.id}>
+          <span className="group-avatar"><Users /></span>
+          <div><h3>{group.name}</h3><p>{group.groupType.replaceAll("-", " ")} · {group.location}</p></div>
+          <div><small>Count</small><b>{count}</b></div>
+          <div><small>Composition</small><b>{composition.map((item) => speciesDefinition(item.speciesId)?.label + " " + item.count).join(", ") || "Empty"}</b></div>
+          <div><small>Status / source</small><b>{group.status} · {group.source || "Not recorded"}</b></div>
+          <button disabled={group.status === "merged" || group.status === "closed"} onClick={() => openGroupAction(group.id)}><ArrowRightLeft />Record change</button>
+        </article>;
+      })}
+    </section>
+    <LivestockHousingPanel />
+    <LivestockHealthPanel />
+    <LivestockBreedingPanel />
+    <LivestockProductionPanel />
+    <LivestockCarePanel />
+    <section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
+      {visible.map((animal) => <article className="animal-row animal-row-link" key={animal.id} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
+        <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
+        <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} · {animalBreedLabel(animal)}</p></div>
+        <div><small>Species</small><b>{animalSpeciesLabel(animal)}</b></div>
+        <div><small>Age / sex</small><b>{animal.age} · {animal.sex}</b></div>
+        <div><small>Location</small><b>{animal.location}</b></div>
+        <div><small>Last weight</small><b>{animal.weight}</b></div>
+        <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
+      </article>)}
+    </section>
+    {adding && <div className="modal-backdrop" onMouseDown={() => setAdding(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Livestock setup</span><h2>Add an animal</h2>
+      <label>Name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dolly" /></label>
+      <label>Species<select value={speciesId} onChange={(event) => { setSpeciesId(event.target.value); setBreedId(""); }} required>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+      <label>Breed<select value={breedId} onChange={(event) => setBreedId(event.target.value)}><option value="">Not recorded</option>{breeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+      {purposes.length > 0 && <fieldset><legend>Purposes</legend>{purposes.map((item) => <label key={item.id}><input type="checkbox" checked={purposeIds.includes(item.id)} onChange={() => setPurposeIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} /> {item.label}</label>)}</fieldset>}
+      <label>First care reminder (optional)<input value={routineTitle} onChange={(event) => setRoutineTitle(event.target.value)} placeholder="e.g. Weigh-in" /></label>
+      <label>First care date<input type="date" value={routineDate} onChange={(event) => setRoutineDate(event.target.value)} /></label>
+      <label>Care repeats<select value={routineRepeat} onChange={(event) => setRoutineRepeat(event.target.value as typeof routineRepeat)}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+      <div className="modal-actions"><button onClick={() => setAdding(false)}>Cancel</button><button className="primary" disabled={!name.trim() || !speciesId} onClick={save}>Save animal</button></div>
+    </div></div>}
+    {addingGroup && <div className="modal-backdrop" onMouseDown={() => setAddingGroup(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Group tracking</span><h2>Add a herd, flock, or cohort</h2>
+      <div className="form-grid">
+        <label className="wide">Group name<input autoFocus value={groupName} onChange={(event) => setGroupName(event.target.value)} /></label>
+        <label>Type<select value={groupType} onChange={(event) => setGroupType(event.target.value as LivestockGroupType)}><option value="herd">Herd</option><option value="flock">Flock</option><option value="breeding-group">Breeding group</option><option value="production-group">Production group</option><option value="treatment-cohort">Treatment cohort</option><option value="quarantine-cohort">Quarantine cohort</option></select></label>
+        <label>Species<select value={groupSpeciesId} onChange={(event) => { setGroupSpeciesId(event.target.value); setGroupBreedId(""); }}>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+        <label>Breed<select value={groupBreedId} onChange={(event) => setGroupBreedId(event.target.value)}><option value="">Mixed / not recorded</option>{groupBreeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+        <label>Opening count<input type="number" min="1" step="1" value={groupCount} onChange={(event) => setGroupCount(event.target.value)} /></label>
+        <label>Female count<input type="number" min="0" step="1" value={groupFemaleCount} onChange={(event) => setGroupFemaleCount(event.target.value)} /></label>
+        <label>Male count<input type="number" min="0" step="1" value={groupMaleCount} onChange={(event) => setGroupMaleCount(event.target.value)} /></label>
+        <label>Source<input value={groupSource} onChange={(event) => setGroupSource(event.target.value)} placeholder="Opening inventory, purchase…" /></label>
+        <label>Location<input value={groupLocation} onChange={(event) => setGroupLocation(event.target.value)} /></label>
+        <label>Youngest age<input type="number" min="0" value={groupAgeMinimum} onChange={(event) => setGroupAgeMinimum(event.target.value)} /></label>
+        <label>Oldest age<input type="number" min="0" value={groupAgeMaximum} onChange={(event) => setGroupAgeMaximum(event.target.value)} /></label>
+        <label>Age unit<select value={groupAgeUnit} onChange={(event) => setGroupAgeUnit(event.target.value as typeof groupAgeUnit)}><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label>
+        {speciesDefinition(groupSpeciesId)?.poultry && <><label>Earliest hatch date<input type="date" value={groupHatchStart} onChange={(event) => setGroupHatchStart(event.target.value)} /></label><label>Latest hatch date<input type="date" value={groupHatchEnd} onChange={(event) => setGroupHatchEnd(event.target.value)} /></label></>}
+        <label>First care reminder<input value={groupRoutineTitle} onChange={(event) => setGroupRoutineTitle(event.target.value)} placeholder="Optional" /></label>
+        <label>Care date<input type="date" value={groupRoutineDate} onChange={(event) => setGroupRoutineDate(event.target.value)} /></label>
+      </div>
+      {purposes.length > 0 && <fieldset><legend>Purposes</legend>{purposes.map((item) => <label key={item.id}><input type="checkbox" checked={groupPurposeIds.includes(item.id)} onChange={() => setGroupPurposeIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} /> {item.label}</label>)}</fieldset>}
+      {groupError && <p className="form-error" role="alert">{groupError}</p>}
+      <div className="modal-actions"><button onClick={() => setAddingGroup(false)}>Cancel</button><button className="primary" disabled={!groupName.trim() || !groupSpeciesId} onClick={saveGroup}>Save group</button></div>
+    </div></div>}
+    {selectedGroup && <div className="modal-backdrop" onMouseDown={() => setActionGroupId(null)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Count integrity</span><h2>Record change for {selectedGroup.name}</h2>
+      <div className="form-grid">
+        <label>Workflow<select value={groupAction} onChange={(event) => setGroupAction(event.target.value as typeof groupAction)}><option value="count">Birth, acquisition, or removal</option><option value="transfer">Transfer</option><option value="split">Split into another group</option><option value="merge">Merge into another group</option><option value="promote">Promote to individual</option></select></label>
+        {groupAction === "count" && <label>Change<select value={countKind} onChange={(event) => setCountKind(event.target.value as typeof countKind)}><option value="birth">Birth</option><option value="hatch">Hatch</option><option value="acquisition">Acquisition</option><option value="mortality">Mortality</option><option value="sale">Sale</option><option value="removal">Other removal</option></select></label>}
+        <label>Species / breed<select value={actionSpeciesId + ":" + actionBreedId} onChange={(event) => { const [nextSpecies, nextBreed] = event.target.value.split(":"); setActionSpeciesId(nextSpecies); setActionBreedId(nextBreed); }}>{selectedComposition.map((item) => <option value={item.speciesId + ":" + (item.breedId ?? "")} key={item.speciesId + ":" + item.breedId}>{speciesDefinition(item.speciesId)?.label} · {item.count}</option>)}</select></label>
+        {groupAction !== "promote" && groupAction !== "merge" && <label>Quantity<input type="number" min="1" step="1" value={actionQuantity} onChange={(event) => setActionQuantity(event.target.value)} /></label>}
+        {groupAction === "merge" && <p className="wide">All {currentGroupCount(selectedGroup.id, adjustments)} group-managed animals will move to the destination.</p>}
+        {(groupAction === "transfer" || groupAction === "split" || groupAction === "merge") && <label>Destination<select value={targetGroupId} onChange={(event) => setTargetGroupId(event.target.value)}>{groups.filter((group) => group.id !== selectedGroup.id && group.status !== "merged" && group.status !== "closed").map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></label>}
+        {groupAction === "promote" && <><label>Individual name<input value={promotedName} onChange={(event) => setPromotedName(event.target.value)} /></label><label>Tag / band<input value={promotedTag} onChange={(event) => setPromotedTag(event.target.value)} /></label></>}
+        <label className="wide">Note<input value={actionNote} onChange={(event) => setActionNote(event.target.value)} /></label>
+      </div>
+      {groupError && <p className="form-error" role="alert">{groupError}</p>}
+      <div className="modal-actions"><button onClick={() => setActionGroupId(null)}>Cancel</button><button className="primary" disabled={!actionSpeciesId || (groupAction === "promote" ? !promotedName.trim() : !Number(actionQuantity))} onClick={applyGroupAction}>Record adjustment</button></div>
+    </div></div>}
+  </div>;
+}

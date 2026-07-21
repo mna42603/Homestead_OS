@@ -1,0 +1,238 @@
+import { getCapabilityState } from "./settingsRegistry";
+import {
+  breedCatalog,
+  breedDefinition,
+  purposeIds,
+  speciesCatalog,
+  speciesDefinition,
+} from "./livestockCatalog";
+import {
+  LIVESTOCK_ANIMALS_KEY,
+  livestockStorage,
+} from "./livestockStorage";
+import type { ModuleRoutineMetadata } from "./moduleScheduleAdapters";
+
+export type PoultryIdentityFields = {
+  flockId?: string;
+  hatchDate?: string;
+  legBand?: string;
+  layingStatus?: "not-recorded" | "not-laying" | "laying";
+};
+
+export type AnimalIdentity = {
+  schemaVersion: 1;
+  trackingMode?: "individual";
+  id: string;
+  name: string;
+  speciesId: string | null;
+  breedId: string | null;
+  purposeIds: string[];
+  tag: string;
+  age: string;
+  sex: string;
+  location: string;
+  currentLocationId?: string | null;
+  housingAssetIds?: string[];
+  weight: string;
+  status: "Healthy" | "Watch";
+  poultry?: PoultryIdentityFields;
+  legacySpeciesLabel?: string;
+  legacyBreedLabel?: string;
+  careRoutines?: ModuleRoutineMetadata[];
+};
+
+export type LivestockMigrationConflict = {
+  sourceKey: string;
+  recordId: string;
+  code: "ambiguous-poultry-species" | "duplicate-animal-id" | "duplicate-group-id" | "unknown-species" | "invalid-record";
+  message: string;
+};
+
+export type LivestockMigrationInventory = {
+  sourceKey: string;
+  recordCount: number;
+  status: "ready" | "conflict" | "unsupported";
+  conflicts: LivestockMigrationConflict[];
+};
+
+export const LEGACY_POULTRY_KEYS = [
+  "homestead.poultry.animals.v1",
+  "hearthland.poultry.animals.v1",
+  "homestead.poultry.flocks.v1",
+] as const;
+
+const speciesAliases: Record<string, string> = {
+  cattle: "cattle", cow: "cattle", cows: "cattle",
+  goat: "goats", goats: "goats", sheep: "sheep",
+  pig: "pigs", pigs: "pigs", swine: "pigs",
+  horse: "horses", horses: "horses",
+  rabbit: "rabbits", rabbits: "rabbits",
+  bee: "bees", bees: "bees",
+  chicken: "chickens", chickens: "chickens", hen: "chickens", hens: "chickens",
+  duck: "ducks", ducks: "ducks", turkey: "turkeys", turkeys: "turkeys",
+  goose: "geese", geese: "geese", quail: "quail",
+};
+
+const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
+const array = (value: unknown) => Array.isArray(value) ? value : [];
+const recordId = (value: unknown, index: number) => text(value) || "legacy-animal-" + (index + 1);
+
+function resolveSpecies(value: unknown) {
+  const label = text(value);
+  const normalized = label.toLowerCase();
+  if (normalized === "poultry") return { id: null, label, code: "ambiguous-poultry-species" as const };
+  const id = speciesAliases[normalized] ?? (speciesDefinition(normalized) ? normalized : null);
+  return id ? { id, label, code: null } : { id: null, label, code: "unknown-species" as const };
+}
+
+function resolveBreed(value: unknown, speciesId: string | null) {
+  const label = text(value);
+  if (!label || !speciesId) return { id: null, label };
+  const normalized = label.toLowerCase();
+  const match = breedCatalog.find((item) =>
+    item.speciesId === speciesId && (item.id === normalized || item.label.toLowerCase() === normalized),
+  );
+  return { id: match?.id ?? null, label };
+}
+
+export function normalizeAnimalRecord(value: unknown, index: number, sourceKey: string) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return {
+      animal: null,
+      conflict: {
+        sourceKey,
+        recordId: "legacy-animal-" + (index + 1),
+        code: "invalid-record" as const,
+        message: "The legacy animal entry is not an object.",
+      },
+    };
+  }
+  const input = value as Record<string, unknown>;
+  const id = recordId(input.id, index);
+  const stableSpecies = text(input.speciesId);
+  const resolvedSpecies = speciesDefinition(stableSpecies)
+    ? { id: stableSpecies, label: "", code: null }
+    : resolveSpecies(input.species);
+  const stableBreed = text(input.breedId);
+  const resolvedBreed = breedDefinition(stableBreed)?.speciesId === resolvedSpecies.id
+    ? { id: stableBreed, label: "" }
+    : resolveBreed(input.breed, resolvedSpecies.id);
+  const validPurposes = array(input.purposeIds)
+    .map(text)
+    .filter((purpose): purpose is string => purposeIds.includes(purpose));
+  const poultry = input.poultry && typeof input.poultry === "object"
+    ? input.poultry as PoultryIdentityFields
+    : undefined;
+  const animal: AnimalIdentity = {
+    schemaVersion: 1,
+    trackingMode: "individual",
+    id,
+    name: text(input.name) || "Unnamed animal",
+    speciesId: resolvedSpecies.id,
+    breedId: resolvedBreed.id,
+    purposeIds: validPurposes,
+    tag: text(input.tag),
+    age: text(input.age) || "Not recorded",
+    sex: text(input.sex) || "Unknown",
+    location: text(input.location) || "Unassigned",
+    ...(Object.prototype.hasOwnProperty.call(input, "currentLocationId") ? { currentLocationId: text(input.currentLocationId) || null } : {}),
+    ...(Array.isArray(input.housingAssetIds) ? { housingAssetIds: array(input.housingAssetIds).map(text).filter(Boolean) } : {}),
+    weight: text(input.weight) || "Not recorded",
+    status: input.status === "Watch" ? "Watch" : "Healthy",
+    ...(poultry ? { poultry } : {}),
+    ...(resolvedSpecies.label ? { legacySpeciesLabel: resolvedSpecies.label } : {}),
+    ...(resolvedBreed.label && !resolvedBreed.id ? { legacyBreedLabel: resolvedBreed.label } : {}),
+    ...(Array.isArray(input.careRoutines) ? { careRoutines: input.careRoutines as ModuleRoutineMetadata[] } : {}),
+  };
+  return {
+    animal,
+    conflict: resolvedSpecies.code ? {
+      sourceKey,
+      recordId: id,
+      code: resolvedSpecies.code,
+      message: resolvedSpecies.code === "ambiguous-poultry-species"
+        ? "Choose a specific poultry species before migrating this animal."
+        : "Map the legacy species label to a catalog species before migration.",
+    } : null,
+  };
+}
+
+function parsedRecords(storage: Pick<Storage, "getItem">, key: string) {
+  const raw = storage.getItem(key);
+  if (raw === null) return null;
+  try {
+    const value = JSON.parse(raw);
+    return Array.isArray(value) ? value : false;
+  } catch {
+    return false;
+  }
+}
+
+export function inventoryLivestockMigration(
+  storage: Pick<Storage, "getItem"> = globalThis.localStorage,
+): LivestockMigrationInventory[] {
+  const keys = [LIVESTOCK_ANIMALS_KEY, ...LEGACY_POULTRY_KEYS];
+  const seen = new Map<string, { sourceKey: string; animal: AnimalIdentity }>();
+  const inventory: LivestockMigrationInventory[] = [];
+  for (const sourceKey of keys) {
+    const records = parsedRecords(storage, sourceKey);
+    if (records === null) continue;
+    if (records === false) {
+      inventory.push({ sourceKey, recordCount: 0, status: "unsupported", conflicts: [] });
+      continue;
+    }
+    const conflicts: LivestockMigrationConflict[] = [];
+    records.forEach((record, index) => {
+      const result = normalizeAnimalRecord(record, index, sourceKey);
+      if (result.conflict) conflicts.push(result.conflict);
+      if (result.animal) {
+        const previous = seen.get(result.animal.id);
+        if (previous && (previous.animal.name !== result.animal.name || previous.animal.speciesId !== result.animal.speciesId)) conflicts.push({
+          sourceKey,
+          recordId: result.animal.id,
+          code: "duplicate-animal-id",
+          message: "Animal ID also exists in " + previous.sourceKey + ". Resolve the collision before migration.",
+        });
+        else if (!previous) seen.set(result.animal.id, { sourceKey, animal: result.animal });
+      }
+    });
+    inventory.push({
+      sourceKey,
+      recordCount: records.length,
+      status: conflicts.length ? "conflict" : "ready",
+      conflicts,
+    });
+  }
+  return inventory;
+}
+
+export function loadAnimalRecords(
+  storage: Pick<Storage, "getItem"> = livestockStorage,
+): AnimalIdentity[] {
+  const records = parsedRecords(storage, LIVESTOCK_ANIMALS_KEY);
+  if (!records) return [];
+  return records.flatMap((record, index) => {
+    const normalized = normalizeAnimalRecord(record, index, LIVESTOCK_ANIMALS_KEY);
+    return normalized.animal ? [normalized.animal] : [];
+  });
+}
+
+export function saveAnimalRecords(
+  animals: AnimalIdentity[],
+  storage: Pick<Storage, "setItem"> = livestockStorage,
+) {
+  storage.setItem(LIVESTOCK_ANIMALS_KEY, JSON.stringify(animals));
+}
+
+export function enabledSpecies(
+  storage: Pick<Storage, "getItem" | "setItem"> = globalThis.localStorage,
+) {
+  const configured = getCapabilityState("capability.enabled-species", storage).value;
+  const ids = Array.isArray(configured) ? configured.filter((id): id is string => typeof id === "string") : [];
+  return speciesCatalog.filter((species) => ids.includes(species.id));
+}
+
+export const animalSpeciesLabel = (animal: Pick<AnimalIdentity, "speciesId" | "legacySpeciesLabel">) =>
+  speciesDefinition(animal.speciesId)?.label ?? animal.legacySpeciesLabel ?? "Species needs review";
+export const animalBreedLabel = (animal: Pick<AnimalIdentity, "breedId" | "legacyBreedLabel">) =>
+  breedDefinition(animal.breedId)?.label ?? animal.legacyBreedLabel ?? "Breed not recorded";

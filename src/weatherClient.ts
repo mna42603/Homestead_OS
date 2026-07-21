@@ -1,4 +1,4 @@
-import type { WeatherConfig } from "./WeatherSettings";
+import { loadWeatherConfig, type WeatherConfig } from "./WeatherSettings";
 import {loadHomesteadProfile} from "./homesteadProfile";
 
 export type Forecast = {
@@ -78,9 +78,7 @@ export function weatherDescription(code: number): string {
 }
 export function readWeatherConfig(): WeatherConfig | null {
   try {
-    const value = localStorage.getItem("hearthland.weather.config.v1");
-    if(!value)return null;
-    const saved=JSON.parse(value) as WeatherConfig;
+    const saved=loadWeatherConfig();
     const profile=loadHomesteadProfile();
     return {...saved,address:saved.address||profile.address,postalCode:saved.postalCode||profile.postalCode,latitude:saved.latitude??profile.latitude,longitude:saved.longitude??profile.longitude};
   } catch {

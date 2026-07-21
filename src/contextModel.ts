@@ -1,3 +1,4 @@
+import { productionDataPlatform } from "./dataPlatformRuntime";
 export const CONTEXT_REGISTRY_STORAGE_KEY = "hearthland.context.registry.v1";
 export const CONTEXT_SCHEMA_VERSION = 1;
 export const CONTEXT_PRODUCT_MODE = "single-farm-v1" as const;
@@ -64,18 +65,25 @@ export function validateContextRegistry(value: unknown): ContextRegistry {
 }
 
 export function loadContextRegistry(storage: Pick<Storage, "getItem" | "setItem"> = localStorage, create = createContextRegistry): ContextRegistry {
-  const raw = storage.getItem(CONTEXT_REGISTRY_STORAGE_KEY);
+  const authoritative = typeof localStorage !== "undefined" && storage === localStorage
+    ? productionDataPlatform.readDocument<ContextRegistry>("context", CONTEXT_REGISTRY_STORAGE_KEY)
+    : null;
+  const raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(CONTEXT_REGISTRY_STORAGE_KEY);
   if (raw !== null) {
     try { return validateContextRegistry(JSON.parse(raw)); }
     catch (error) { if (error instanceof ContextRegistryError) throw error; throw new ContextRegistryError("The saved context registry is unreadable and was not replaced."); }
   }
   const registry = create();
-  storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(registry));
+  if (!(typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("context", CONTEXT_REGISTRY_STORAGE_KEY, "context-registry", registry))) {
+    storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(registry));
+  }
   return registry;
 }
 export function saveContextRegistry(registry: ContextRegistry, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   const validated = validateContextRegistry(registry);
-  storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(validated));
+  if (!(typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("context", CONTEXT_REGISTRY_STORAGE_KEY, "context-registry", validated))) {
+    storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(validated));
+  }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-context-change"));
   return validated;
 }
@@ -129,6 +137,16 @@ export const BROWSER_CONTEXT_MIGRATION_TARGETS: ContextMigrationTarget[] = [
   { key: "homestead.chores.v1", shape: "array" },
   { key: "hearthland.calendar.events.v1", shape: "array" },
   { key: "hearthland.schedule.v2", shape: "array" },
+  { key: "homestead.livestock.animals.full", shape: "array" },
+  { key: "homestead.livestock.history.v1", shape: "array" },
+  { key: "homestead.livestock.groups.v1", shape: "array" },
+  { key: "homestead.livestock.count-adjustments.v1", shape: "array" },
+  { key: "homestead.livestock.health.v1", shape: "array" },
+  { key: "homestead.livestock.breeding.v1", shape: "array" },
+  { key: "homestead.livestock.incubation.v1", shape: "array" },
+  { key: "homestead.livestock.offspring.v1", shape: "array" },
+  { key: "homestead.livestock.production.v1", shape: "array" },
+  { key: "homestead.livestock.production-corrections.v1", shape: "array" },
   { key: "hearthland.assets.v1", shape: "array" },
   { key: "hearthland.receipts.v1", shape: "array" },
   { key: "hearthland.expenses.v1", shape: "array" },

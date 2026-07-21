@@ -2,6 +2,7 @@ import type { RecurrenceRule, ScheduleSource } from "./scheduling";
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCapabilityAvailable } from "./navigationEligibility";
 import { loadSessionAccount } from "./userAccounts";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type CalendarEvent = {
   farmContextId: string;
@@ -74,6 +75,8 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
   };
 }
 function readAll() {
+  const authoritative = productionDataPlatform.readCollection<CalendarEvent>("calendar");
+  if (authoritative) return authoritative.map(migrate);
   try {
     const value = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<CalendarEvent> & { id: string; title: string }>;
     return Array.isArray(value) ? value.map(migrate) : [];
@@ -85,6 +88,10 @@ function read() { const contextId = activeFarmContextId(); return readAll().filt
 function write(items: CalendarEvent[]) {
   const contextId = activeFarmContextId();
   items.forEach(item => assertContextAccess(item.farmContextId, contextId));
+  if (productionDataPlatform.writeCollection("calendar", "calendar-event", items)) {
+    window.dispatchEvent(new Event("hearthland-calendar-change"));
+    return;
+  }
   const foreign = readAll().filter(item => item.farmContextId !== contextId);
   localStorage.setItem(key, JSON.stringify([...foreign, ...items]));
   window.dispatchEvent(new Event("hearthland-calendar-change"));

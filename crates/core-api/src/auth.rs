@@ -1,4 +1,3 @@
-
 use crate::AppState;
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -18,27 +17,35 @@ use sqlx::FromRow;
 use std::collections::HashMap;
 use uuid::Uuid;
 
-type ApiResult<T> = Result<T, (StatusCode, Json<ErrorResponse>)>;
+pub(crate) type ApiResult<T> = Result<T, (StatusCode, Json<ErrorResponse>)>;
 
-#[derive(Serialize)]
-struct ErrorResponse {
-    error: String,
+#[derive(Debug, Serialize)]
+pub(crate) struct ErrorResponse {
+    pub(crate) error: String,
 }
 
-fn api_error(status: StatusCode, message: impl Into<String>) -> (StatusCode, Json<ErrorResponse>) {
-    (status, Json(ErrorResponse { error: message.into() }))
+pub(crate) fn api_error(
+    status: StatusCode,
+    message: impl Into<String>,
+) -> (StatusCode, Json<ErrorResponse>) {
+    (
+        status,
+        Json(ErrorResponse {
+            error: message.into(),
+        }),
+    )
 }
 
 #[derive(Clone, Debug, Serialize, FromRow)]
 pub(crate) struct UserRecord {
-    id: String,
+    pub(crate) id: String,
     username: String,
     display_name: String,
-    role: String,
+    pub(crate) role: String,
     birth_date: Option<String>,
     sex: Option<String>,
     color: String,
-    permissions_json: String,
+    pub(crate) permissions_json: String,
     active: bool,
     created_at: String,
     updated_at: String,
@@ -123,7 +130,9 @@ async fn bootstrap_status(State(state): State<AppState>) -> ApiResult<Json<Boots
         .fetch_one(&state.database)
         .await
         .map_err(internal_error)?;
-    Ok(Json(BootstrapStatus { needs_owner: count == 0 }))
+    Ok(Json(BootstrapStatus {
+        needs_owner: count == 0,
+    }))
 }
 
 async fn bootstrap_owner(
@@ -135,7 +144,10 @@ async fn bootstrap_owner(
         .await
         .map_err(internal_error)?;
     if count != 0 {
-        return Err(api_error(StatusCode::CONFLICT, "The owner account has already been created."));
+        return Err(api_error(
+            StatusCode::CONFLICT,
+            "The owner account has already been created.",
+        ));
     }
     request.role = "owner".to_owned();
     request.permissions = Some(owner_permissions());
@@ -155,7 +167,12 @@ async fn login(
     .fetch_optional(&state.database)
     .await
     .map_err(internal_error)?
-    .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Username or password is incorrect."))?;
+    .ok_or_else(|| {
+        api_error(
+            StatusCode::UNAUTHORIZED,
+            "Username or password is incorrect.",
+        )
+    })?;
     verify_password(&request.password, &row.1)?;
     let user = find_user(&state, &row.0).await?;
     Ok(Json(create_session(&state, user).await?))
@@ -197,7 +214,10 @@ async fn create_user(
     let actor = authenticated_user(&state, &headers).await?;
     require_admin(&actor)?;
     if actor.role != "owner" && matches!(request.role.as_str(), "owner" | "parent") {
-        return Err(api_error(StatusCode::FORBIDDEN, "Only the owner can create another owner or parent."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the owner can create another owner or parent.",
+        ));
     }
     let user = insert_user(&state, request).await?;
     Ok((StatusCode::CREATED, Json(UserView::from(user))))
@@ -211,11 +231,17 @@ async fn deactivate_user(
     let actor = authenticated_user(&state, &headers).await?;
     require_admin(&actor)?;
     if actor.id == id {
-        return Err(api_error(StatusCode::BAD_REQUEST, "You cannot deactivate your own signed-in account."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "You cannot deactivate your own signed-in account.",
+        ));
     }
     let target = find_user(&state, &id).await?;
     if target.role == "owner" && actor.role != "owner" {
-        return Err(api_error(StatusCode::FORBIDDEN, "Only the owner can deactivate an owner account."));
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only the owner can deactivate an owner account.",
+        ));
     }
     sqlx::query("UPDATE users SET active = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
         .bind(&id)
@@ -234,10 +260,15 @@ async fn insert_user(state: &AppState, request: CreateUserRequest) -> ApiResult<
     validate_user(&request)?;
     let id = Uuid::new_v4().to_string();
     let password_hash = hash_password(&request.password)?;
-    let permissions = request.permissions.unwrap_or_else(|| default_permissions(&request.role));
+    let permissions = request
+        .permissions
+        .unwrap_or_else(|| default_permissions(&request.role));
     validate_permissions(&permissions)?;
     let permissions_json = serde_json::to_string(&permissions).map_err(internal_error)?;
-    let color = request.color.filter(|value| valid_color(value)).unwrap_or_else(|| "#6c8c67".to_owned());
+    let color = request
+        .color
+        .filter(|value| valid_color(value))
+        .unwrap_or_else(|| "#6c8c67".to_owned());
     let result = sqlx::query(
         "INSERT INTO users (id, username, display_name, role, password_hash, birth_date, sex, color, permissions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
@@ -254,9 +285,10 @@ async fn insert_user(state: &AppState, request: CreateUserRequest) -> ApiResult<
     .await;
     match result {
         Ok(_) => find_user(state, &id).await,
-        Err(error) if error.to_string().contains("UNIQUE constraint failed") => {
-            Err(api_error(StatusCode::CONFLICT, "That username is already in use."))
-        }
+        Err(error) if error.to_string().contains("UNIQUE constraint failed") => Err(api_error(
+            StatusCode::CONFLICT,
+            "That username is already in use.",
+        )),
         Err(error) => Err(internal_error(error)),
     }
 }
@@ -272,7 +304,10 @@ async fn find_user(state: &AppState, id: &str) -> ApiResult<UserRecord> {
     .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "User account was not found."))
 }
 
-async fn authenticated_user(state: &AppState, headers: &HeaderMap) -> ApiResult<UserRecord> {
+pub(crate) async fn authenticated_user(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> ApiResult<UserRecord> {
     let hash = hash_token(bearer_token(headers)?);
     sqlx::query_as::<_, UserRecord>(
         "SELECT u.id, u.username, u.display_name, u.role, u.birth_date, u.sex, u.color, u.permissions_json, u.active, u.created_at, u.updated_at
@@ -297,7 +332,10 @@ async fn create_session(state: &AppState, user: UserRecord) -> ApiResult<Session
     .execute(&state.database)
     .await
     .map_err(internal_error)?;
-    Ok(SessionResponse { token, user: user.into() })
+    Ok(SessionResponse {
+        token,
+        user: user.into(),
+    })
 }
 
 fn bearer_token(headers: &HeaderMap) -> ApiResult<&str> {
@@ -323,71 +361,132 @@ fn hash_password(password: &str) -> ApiResult<String> {
 }
 
 fn verify_password(password: &str, encoded: &str) -> ApiResult<()> {
-    let hash = PasswordHash::new(encoded)
-        .map_err(|_| api_error(StatusCode::UNAUTHORIZED, "Username or password is incorrect."))?;
+    let hash = PasswordHash::new(encoded).map_err(|_| {
+        api_error(
+            StatusCode::UNAUTHORIZED,
+            "Username or password is incorrect.",
+        )
+    })?;
     Argon2::default()
         .verify_password(password.as_bytes(), &hash)
-        .map_err(|_| api_error(StatusCode::UNAUTHORIZED, "Username or password is incorrect."))
+        .map_err(|_| {
+            api_error(
+                StatusCode::UNAUTHORIZED,
+                "Username or password is incorrect.",
+            )
+        })
 }
 
 fn validate_user(request: &CreateUserRequest) -> ApiResult<()> {
     let username = request.username.trim();
     if username.len() < 3
         || username.len() > 40
-        || !username.chars().all(|value| value.is_ascii_alphanumeric() || matches!(value, '.' | '_' | '-'))
+        || !username
+            .chars()
+            .all(|value| value.is_ascii_alphanumeric() || matches!(value, '.' | '_' | '-'))
     {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Username must be 3–40 letters, numbers, dots, dashes, or underscores."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Username must be 3–40 letters, numbers, dots, dashes, or underscores.",
+        ));
     }
     if request.display_name.trim().len() < 2 || request.display_name.trim().len() > 80 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Display name must be 2–80 characters."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Display name must be 2–80 characters.",
+        ));
     }
     if request.password.len() < 10 {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Password must be at least 10 characters."));
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Password must be at least 10 characters.",
+        ));
     }
-    if !matches!(request.role.as_str(), "owner" | "parent" | "child" | "employee" | "volunteer") {
-        return Err(api_error(StatusCode::BAD_REQUEST, "Choose a valid account role."));
+    if !matches!(
+        request.role.as_str(),
+        "owner" | "parent" | "child" | "employee" | "volunteer"
+    ) {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Choose a valid account role.",
+        ));
     }
     Ok(())
 }
 
 fn validate_permissions(permissions: &HashMap<String, String>) -> ApiResult<()> {
-    if permissions.values().any(|value| !matches!(value.as_str(), "none" | "view" | "participate" | "manage")) {
-        return Err(api_error(StatusCode::BAD_REQUEST, "A permission level is invalid."));
+    if permissions
+        .values()
+        .any(|value| !matches!(value.as_str(), "none" | "view" | "participate" | "manage"))
+    {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "A permission level is invalid.",
+        ));
     }
     Ok(())
 }
 
 fn valid_color(value: &str) -> bool {
-    value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|item| item.is_ascii_hexdigit())
+    value.len() == 7
+        && value.starts_with('#')
+        && value[1..].chars().all(|item| item.is_ascii_hexdigit())
 }
 
 fn require_admin(user: &UserRecord) -> ApiResult<()> {
     if matches!(user.role.as_str(), "owner" | "parent") {
         Ok(())
     } else {
-        Err(api_error(StatusCode::FORBIDDEN, "Only an owner or parent can manage accounts."))
+        Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Only an owner or parent can manage accounts.",
+        ))
     }
 }
 
 fn owner_permissions() -> HashMap<String, String> {
-    [("*".to_owned(), "manage".to_owned())].into_iter().collect()
+    [("*".to_owned(), "manage".to_owned())]
+        .into_iter()
+        .collect()
 }
 
 fn default_permissions(role: &str) -> HashMap<String, String> {
     let modules: &[&str] = match role {
         "owner" => &["*"],
-        "parent" => &["overview", "setup", "land", "weather", "users", "tasks", "calendar", "livestock", "poultry", "garden", "property"],
+        "parent" => &[
+            "overview",
+            "setup",
+            "land",
+            "weather",
+            "users",
+            "tasks",
+            "calendar",
+            "livestock",
+            "poultry",
+            "garden",
+            "property",
+        ],
         "child" => &["overview", "tasks", "calendar"],
         "employee" | "volunteer" => &["overview", "tasks", "calendar"],
         _ => &[],
     };
-    let level = if matches!(role, "child" | "employee" | "volunteer") { "participate" } else { "manage" };
-    modules.iter().map(|module| ((*module).to_owned(), level.to_owned())).collect()
+    let level = if matches!(role, "child" | "employee" | "volunteer") {
+        "participate"
+    } else {
+        "manage"
+    };
+    modules
+        .iter()
+        .map(|module| ((*module).to_owned(), level.to_owned()))
+        .collect()
 }
 
-fn internal_error(error: impl std::fmt::Display) -> (StatusCode, Json<ErrorResponse>) {
+pub(crate) fn internal_error(error: impl std::fmt::Display) -> (StatusCode, Json<ErrorResponse>) {
     tracing::error!(error = %error, "account API failure");
-    api_error(StatusCode::INTERNAL_SERVER_ERROR, "The local account service could not complete that request.")
+    api_error(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "The local account service could not complete that request.",
+    )
 }
 
 #[cfg(test)]
@@ -405,7 +504,10 @@ mod tests {
     #[test]
     fn child_defaults_only_include_family_work() {
         let permissions = default_permissions("child");
-        assert_eq!(permissions.get("tasks").map(String::as_str), Some("participate"));
+        assert_eq!(
+            permissions.get("tasks").map(String::as_str),
+            Some("participate")
+        );
         assert!(!permissions.contains_key("users"));
     }
 }

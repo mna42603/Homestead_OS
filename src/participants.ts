@@ -1,4 +1,4 @@
-import { listAccounts, loadSessionAccount, type UserAccount } from "./userAccounts";
+import { listAccounts, type UserAccount } from "./userAccounts";
 import { initializeIdentityAuthority, listIdentityParticipants, upsertAccountSnapshot } from "./identityModel";
 export type ParticipantType = "owner" | "adult" | "dependent" | "employee" | "volunteer" | "contractor";
 export type Participant = { id: string; accountId: string | null; displayName: string; color: string; type: ParticipantType; active: boolean; updatedAt: string; inactiveLabel: string; status?: "active" | "inactive" | "suspended" };
@@ -19,8 +19,6 @@ export async function visibleParticipants() {
     for (const account of accounts) upsertAccountSnapshot(account);
     return { members: cachedParticipants(), available: true };
   } catch {
-    const current = loadSessionAccount();
-    if (current) upsertAccountSnapshot(current);
     return { members: cachedParticipants(), available: false };
   }
 }

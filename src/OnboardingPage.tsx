@@ -1,5 +1,5 @@
 import {useEffect,useState} from "react";
-import {BadgeDollarSign,BookOpen,Check,CloudSun,Egg,ExternalLink,ImageUp,Leaf,MapPinned,Palette,PawPrint,Save,Tractor,Trash2} from "lucide-react";
+import {BadgeDollarSign,BookOpen,Check,CloudSun,ExternalLink,ImageUp,Leaf,MapPinned,Palette,PawPrint,Save,Tractor,Trash2} from "lucide-react";
 import {lookupHardinessZone,officialZoneLookupUrl} from "./hardinessZone";
 import {dominantBrandPalette} from "./brandPalette";
 import {loadHomesteadProfile,practiceOptions,saveHomesteadProfile,type HomesteadProfile,type PracticeArea} from "./homesteadProfile";
@@ -13,7 +13,6 @@ const areaDetails:Record<PracticeArea,{title:string;intro:string;icon:typeof Paw
 };
 const interests=[
  {id:"livestock",label:"Livestock",detail:"Animal records, health, breeding and grazing.",icon:PawPrint},
- {id:"poultry",label:"Poultry",detail:"Flocks, eggs, health and housing.",icon:Egg},
  {id:"garden",label:"Garden",detail:"Planting, beds, harvests and soil.",icon:Leaf},
  {id:"property",label:"Property",detail:"Land map, fences, water and buildings.",icon:Tractor},
  {id:"weather",label:"Weather",detail:"Forecasts, history and work planning.",icon:CloudSun},

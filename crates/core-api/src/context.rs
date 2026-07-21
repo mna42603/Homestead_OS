@@ -62,6 +62,10 @@ mod tests {
     async fn membership_check_denies_a_different_context() {
         let database = database().await;
         sqlx::query("INSERT INTO users (id, username, display_name, role, password_hash) VALUES ('user-1', 'owner1', 'Owner', 'owner', 'hash')").execute(&database).await.unwrap();
+        sqlx::query("DELETE FROM context_memberships WHERE user_id = 'user-1'")
+            .execute(&database)
+            .await
+            .unwrap();
         let farm = active_farm_context(&database).await.unwrap();
         sqlx::query("INSERT INTO context_memberships (id, user_id, farm_context_id, roles_json) VALUES ('membership:test', 'user-1', ?, '[\"owner\"]')").bind(&farm).execute(&database).await.unwrap();
         assert!(require_membership(&database, "user-1", &farm)

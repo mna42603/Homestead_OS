@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
+import { taskWorkLabel } from "./taskAssetLocation";
 import { createTask } from "./taskRepository";
 import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { ensureTaskSchedule } from "./taskScheduleSync";
@@ -27,9 +28,11 @@ import { SalesAdBuilder } from "./SalesAdBuilder";
 import { AnimalProfile } from "./AnimalProfile";
 import { TodoPage } from "./TodoPage";
 import { CalendarPage } from "./CalendarPage";
+import { MaintenanceOverview } from "./MaintenanceOverview";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
 import { PropertyPage } from "./PropertyPage";
+import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
@@ -39,7 +42,8 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
@@ -48,7 +52,7 @@ export type { Task as Chore } from "./taskDomain";
 const initialChores: Chore[] = [];
 
 const modules = [
-  { icon: PawPrint, name: "Livestock & Poultry", route: "livestock", stat: "View local records", color: "sage" },
+  { icon: PawPrint, name: "Livestock", route: "livestock", stat: "View local records", color: "sage" },
   { icon: Leaf, name: "Garden", route: "garden", stat: "View local plans", color: "terracotta" },
   { icon: Tractor, name: "Property", route: "property", stat: "View local assets", color: "blue" },
 ];
@@ -59,6 +63,7 @@ function setupTabForRoute(route: string): SetupTab {
   if (route === "landmap" || route === "setup/land") return "land";
   if (route === "weather-settings" || route === "setup/weather") return "weather";
   if (route === "setup/users") return "users";
+  if (route === "setup/backup") return "backup";
   if (route === "setup/network") return "network";
   return "profile";
 }
@@ -88,9 +93,10 @@ export function App() {
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
+  const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
-    () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
+    () => canonicalNavigationRoute(normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"))),
   );
   useEffect(
     () =>
@@ -108,7 +114,7 @@ export function App() {
     const timer = window.setTimeout(() => setShowStartup(false), 1600);
     return () => window.clearTimeout(timer);
   }, [firstStart]);
-  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); return()=>window.removeEventListener("hearthland-task-change",refreshTasks); }, []);
+  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); window.addEventListener("hearthland-assets-change",refreshTasks); window.addEventListener("hearthland-land-change",refreshTasks); return()=>{window.removeEventListener("hearthland-task-change",refreshTasks);window.removeEventListener("hearthland-assets-change",refreshTasks);window.removeEventListener("hearthland-land-change",refreshTasks)}; }, []);
   useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
@@ -116,6 +122,15 @@ export function App() {
     window.addEventListener("hearthland-profile-change", updateBrand);
     window.addEventListener("hearthland-theme-preview", previewTheme);
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setPlatformState(productionDataPlatform.state);
+    window.addEventListener("hearthland-data-platform-ready", refresh);
+    window.addEventListener("hearthland-data-platform-error", refresh);
+    return () => {
+      window.removeEventListener("hearthland-data-platform-ready", refresh);
+      window.removeEventListener("hearthland-data-platform-error", refresh);
+    };
   }, []);
   useEffect(() => {
     const refresh = () => { const next = loadSessionAccount(); setAccount(next); setEligibleModules(navigationEligibility(next)); };
@@ -140,10 +155,11 @@ export function App() {
   useEffect(() => {
     const updateRoute = () => {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
-      const next = normalizeDemoRoute(raw);
-      if (raw !== next) window.history.replaceState(null, "", `#${next}`);
+      const next = canonicalNavigationRoute(normalizeDemoRoute(raw));
+      if (next !== raw) window.history.replaceState(null, "", "#" + next);
       setRoute(next);
     };
+    updateRoute();
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
@@ -202,14 +218,14 @@ export function App() {
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
+            return <a className={route === item.route || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
           <WifiOff />
           <div>
-            <strong>{appRuntime.isDemo ? "Demo data stays in this browser" : "Browser storage in use"}</strong>
-            <small>{appRuntime.isDemo ? "Not backed up or synchronized" : "Backend migration in progress"}</small>
+            <strong>{appRuntime.isDemo ? "Demo data stays in this browser" : platformState === "authoritative" ? "SQLite data platform active" : platformState === "blocked" ? "Data migration needs attention" : "Local setup compatibility"}</strong>
+            <small>{appRuntime.isDemo ? "Not backed up or synchronized" : platformState === "authoritative" ? "Transactional local API" : platformState === "blocked" ? productionDataPlatform.error ?? "Review data diagnostics" : "Sign in to complete migration"}</small>
           </div>
         </div>
         {eligibleModules.some((item) => item.moduleId === "module.setup" && item.allowed) && <a className={isSetupRoute(route) ? "settings active" : "settings"} href="#setup/profile" onClick={() => setMenuOpen(false)}><Settings />Settings</a>}
@@ -261,7 +277,7 @@ export function App() {
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
           ) : route === "property" ? (
-            <PropertyPage />
+            <><AssetWorkspace /><PropertyPage /></>
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "weather-history" ? (
             <WeatherHistoryPage />
@@ -312,13 +328,14 @@ export function App() {
                     <span className={`task-dot ${chore.tone}`} />
                     <div>
                       <h3>{chore.title}</h3>
-                      <p>{chore.detail}</p>
+                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` · ${taskWorkLabel(chore).locationName}` : ""}</p>
                     </div>
                     <time>{chore.time}</time>
                   </article>
                 ))}
               </div>
 
+              <MaintenanceOverview />
               <section className="section-head module-head"><div><h2>Upcoming events</h2><p>Standalone calendar events</p></div><a href="#calendar">Open calendar <ChevronRight /></a></section>
               <div className="chores">{calendarEvents.filter(event=>event.startDate>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
               <section className="section-head module-head">

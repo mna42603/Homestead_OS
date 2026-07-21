@@ -7,6 +7,8 @@ import { installDemoNetworkIsolation } from "./demo/demoNetwork";
 import { installDemoStorage } from "./demo/demoStorage";
 import { initializeContextAuthority } from "./contextModel";
 import { initializeSettingsAuthority } from "./settingsRegistry";
+import { loadSessionAccount } from "./userAccounts";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
@@ -14,18 +16,42 @@ import "./gardenModalLayout.css";
 
 const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
 let startupFailure = "";
-try { initializeContextAuthority(localStorage); initializeSettingsAuthority(localStorage); }
-catch (error) { startupFailure = error instanceof Error ? error.message : "Startup data could not be verified."; }
 if (appRuntime.isDemo) installDemoNetworkIsolation(
   window as unknown as Record<string, unknown>,
   true,
   appRuntime.isHostedDemo ? ["/__demo/access/session", "/__demo/feedback"] : [],
 );
 
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    {startupFailure
-      ? <main role="alert"><h1>Startup migration paused</h1><p>{startupFailure}</p><p>Your records were not replaced. Export or repair the affected local data before continuing.</p></main>
-      : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
-  </React.StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+function render() {
+  root.render(
+    <React.StrictMode>
+      {startupFailure
+        ? <main role="alert"><h1>Startup migration paused</h1><p>{startupFailure}</p><p>Your records were not replaced. Export or repair the affected local data before continuing.</p></main>
+        : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
+    </React.StrictMode>,
+  );
+}
+
+async function start() {
+  try {
+    initializeContextAuthority(localStorage);
+    initializeSettingsAuthority(localStorage);
+    if (!appRuntime.isDemo && loadSessionAccount()) await productionDataPlatform.start(localStorage);
+  } catch (error) {
+    startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
+  }
+  render();
+}
+
+if (!appRuntime.isDemo) {
+  window.addEventListener("hearthland-auth-change", () => {
+    if (loadSessionAccount() && productionDataPlatform.state === "compatibility") {
+      void productionDataPlatform.start(localStorage).catch(error => {
+        window.dispatchEvent(new CustomEvent("hearthland-data-platform-error", { detail: error instanceof Error ? error.message : String(error) }));
+      });
+    }
+  });
+}
+
+void start();
