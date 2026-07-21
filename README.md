@@ -66,3 +66,10 @@ contract is documented in [bounded-contexts-v1](docs/architecture/bounded-contex
 Versioned application command, query, policy, port, adapter, error, and
 route/capability contracts are documented in
 [ADR-0002](docs/architecture/ADR-0002-application-contracts.md).
+
+Production transaction, concurrency, durable-operation, change-journal, and
+background-job rules are documented in
+[ADR-0003](docs/architecture/ADR-0003-transactions-concurrency.md), with the
+[journal](docs/architecture/change-journal-v1.md),
+[job](docs/architecture/background-jobs-v1.md), and
+[SQLite](docs/architecture/sqlite-transaction-requirements-v1.md) contracts.
