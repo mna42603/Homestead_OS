@@ -2,9 +2,21 @@ import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export const LIVESTOCK_ANIMALS_KEY = "homestead.livestock.animals.full";
 export const LIVESTOCK_HISTORY_KEY = "homestead.livestock.history.v1";
+export const LIVESTOCK_GROUPS_KEY = "homestead.livestock.groups.v1";
+export const LIVESTOCK_COUNT_ADJUSTMENTS_KEY = "homestead.livestock.count-adjustments.v1";
 
-const supported = new Set([LIVESTOCK_ANIMALS_KEY, LIVESTOCK_HISTORY_KEY]);
-const recordType = (key: string) => key === LIVESTOCK_ANIMALS_KEY ? "animal" : "animal-history";
+const supported = new Set([
+  LIVESTOCK_ANIMALS_KEY,
+  LIVESTOCK_HISTORY_KEY,
+  LIVESTOCK_GROUPS_KEY,
+  LIVESTOCK_COUNT_ADJUSTMENTS_KEY,
+]);
+const recordType = (key: string) => ({
+  [LIVESTOCK_ANIMALS_KEY]: "animal",
+  [LIVESTOCK_HISTORY_KEY]: "animal-history",
+  [LIVESTOCK_GROUPS_KEY]: "animal-group",
+  [LIVESTOCK_COUNT_ADJUSTMENTS_KEY]: "livestock-count-adjustment",
+})[key] ?? "livestock-record";
 
 export const livestockStorage: Pick<Storage, "getItem" | "setItem"> = {
   getItem(key) {
