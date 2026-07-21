@@ -13,6 +13,7 @@ use std::{
 };
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 mod auth;
+mod backup;
 mod context;
 mod data_platform;
 mod storage;
@@ -82,6 +83,7 @@ fn app(state: AppState) -> Router {
             axum::routing::post(weather::forecast),
         )
         .merge(auth::routes())
+        .merge(backup::routes())
         .merge(data_platform::routes())
         .with_state(state)
         .layer(cors)

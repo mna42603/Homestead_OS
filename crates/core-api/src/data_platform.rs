@@ -768,7 +768,7 @@ async fn apply_browser_migration(
             ));
         }
         for record in &item.records {
-            validate_write(&actor, record)?;
+            validate_write(actor, record)?;
             if record.owner != item.authoritative_owner {
                 return Err(auth::api_error(
                     StatusCode::BAD_REQUEST,
