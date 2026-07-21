@@ -1,4 +1,4 @@
-import { localApiRequest } from "./userAccounts";
+import { localApiRequest } from "./localApi";
 
 export const DATA_PLATFORM_SCHEMA_VERSION = 5;
 export const BROWSER_MIGRATION_SOURCE_VERSION = "browser-storage.v1";
@@ -6,7 +6,7 @@ export const RETIRED_BROWSER_SOURCES_KEY = "hearthland.data-platform.cache.v1";
 
 export type DataOwner =
   | "context" | "identity" | "settings" | "tasks" | "calendar" | "scheduling" | "audit"
-  | "garden" | "property" | "livestock" | "homeschool" | "documents" | "inventory" | "accounting";
+  | "garden" | "property" | "livestock" | "weather" | "homeschool" | "documents" | "inventory" | "accounting";
 
 export type DataRecord = {
   id: string;
@@ -114,6 +114,7 @@ const prefix = (value: string) => (key: string) => key.startsWith(value);
 export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.freeze([
   { owner: "context", test: exact(["hearthland.context.registry.v1"]) },
   { owner: "identity", test: exact(["hearthland.identity.v1", "hearthland.participants.cache.v1"]) },
+  { owner: "identity", test: exact(["hearthland.authorization.v1"]) },
   { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1"]) },
   { owner: "tasks", test: exact(["homestead.chores.v1"]) },
   { owner: "calendar", test: exact(["hearthland.calendar.events.v1"]) },
@@ -122,10 +123,11 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "garden", test: prefix("hearthland.garden.") },
   { owner: "property", test: key => key.startsWith("hearthland.land.") && key !== "hearthland.land.map-settings.v1" },
   { owner: "livestock", test: prefix("homestead.livestock.") },
+  { owner: "weather", test: exact(["hearthland.weather.history.v1"]) },
   { owner: "homeschool", test: prefix("hearthland.homeschool.") },
   { owner: "documents", test: prefix("hearthland.documents.") },
   { owner: "inventory", test: prefix("hearthland.inventory.") },
-  { owner: "accounting", test: exact(["hearthland.assets.v1", "hearthland.receipts.v1", "hearthland.expenses.v1", "hearthland.accounting.packages.v1"]) },
+  { owner: "accounting", test: exact(["hearthland.assets.v1", "hearthland.receipts.v1", "hearthland.expenses.v1", "hearthland.accounting.packages.v1", "hearthland.accounting-packages.v1"]) },
 ]);
 
 const ignored = (key: string) =>

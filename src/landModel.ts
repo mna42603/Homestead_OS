@@ -1,5 +1,6 @@
 import { synchronizeBasemapSettings } from "./settingsRegistry";
 import { getCapabilityState } from "./settingsRegistry";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type GeoPoint = { type: "Point"; coordinates: [number, number] };
 export type GeoLine = { type: "LineString"; coordinates: Array<[number, number]> };
@@ -56,6 +57,8 @@ export const defaultBasemapSettings: BasemapSettings = {
 
 function readLegacyBasemapSettings(): BasemapSettings {
   try {
+    const authoritative = productionDataPlatform.readDocument<BasemapSettings>("settings", mapSettingsKey);
+    if (authoritative) return { ...defaultBasemapSettings, ...authoritative };
     return { ...defaultBasemapSettings, ...JSON.parse(localStorage.getItem(mapSettingsKey) ?? "{}") };
   } catch {
     return defaultBasemapSettings;
@@ -71,12 +74,14 @@ export function readBasemapSettings(): BasemapSettings {
 
 export function saveBasemapSettings(settings: BasemapSettings): void {
   synchronizeBasemapSettings(settings);
-  localStorage.setItem(mapSettingsKey, JSON.stringify(settings));
+  if (!productionDataPlatform.writeDocument("settings", mapSettingsKey, "basemap-settings", settings)) localStorage.setItem(mapSettingsKey, JSON.stringify(settings));
 }
 
 const storageKey = "hearthland.land.features.v1";
 
 export function readLandFeatures(): LandFeature[] {
+  const authoritative = productionDataPlatform.readSourceCollection<LandFeature>("property", storageKey);
+  if (authoritative) return authoritative;
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
     return Array.isArray(value) ? value : [];
@@ -86,7 +91,7 @@ export function readLandFeatures(): LandFeature[] {
 }
 
 export function saveLandFeatures(features: LandFeature[]): void {
-  localStorage.setItem(storageKey, JSON.stringify(features));
+  if (!productionDataPlatform.writeSourceCollection("property", storageKey, "land-feature", features)) localStorage.setItem(storageKey, JSON.stringify(features));
   window.dispatchEvent(new Event("hearthland-land-change"));
 }
 

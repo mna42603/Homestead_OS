@@ -1,4 +1,5 @@
 // @ts-nocheck
+import {accountingStorage as localStorage} from "./accountingStorage";
 
 import JSZip from"jszip";import{jsPDF}from"jspdf";import{loadOriginalDocument}from"./documentStorage";import{loadHomesteadProfile}from"./homesteadProfile";import{assetRegistry}from"./assetConfig";import{agricultureRegistry}from"./agricultureConfig";import type{FarmAsset,ExpenseTransaction,ReceiptRecord}from"./assetStorage";import{allocationTotal,loadAudit}from"./assetStorage";
 export type PackageStatus="draft"|"ready-for-review"|"finalized"|"shared"|"superseded";export type AccountingPackageManifest={packageId:string;farmId:string;farmName:string;reportingYear:number;reportingPeriod:{start:string;end:string};generatedAt:string;generatedBy:string;applicationVersion:string;configurationVersions:Record<string,string>;files:Array<{path:string;sha256:string;bytes:number}>;recordCounts:Record<string,number>;filters:Record<string,unknown>;excludedRecords:string[];unresolvedIssues:string[];status:PackageStatus;notes:string;supersedesPackageId:string|null;includedDomains:string[];excludedDomains:string[]};

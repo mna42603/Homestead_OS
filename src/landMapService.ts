@@ -1,3 +1,4 @@
+import { productionDataPlatform } from "./dataPlatformRuntime";
 export type MapCenter = { latitude:number; longitude:number; accuracyMeters:number|null; label:string };
 export type MapBounds = { west:number; south:number; east:number; north:number };
 export type MapView = { scale:number; offsetX:number; offsetY:number };
@@ -67,8 +68,8 @@ export async function cachedBaselineImage(url:string,force=false):Promise<string
   if(!response){const fetched=await fetch(url);if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");await cache.put(url,fetched.clone());response=fetched;}
   return URL.createObjectURL(await response.blob());
 }
-export function readLandMapBaseline():LandMapBaseline|null{try{return JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
-export function saveLandMapBaseline(value:LandMapBaseline):void{localStorage.setItem(baselineKey,JSON.stringify(value));window.dispatchEvent(new Event("hearthland-land-change"))}
+export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
+export function saveLandMapBaseline(value:LandMapBaseline):void{if(!productionDataPlatform.writeDocument("property",baselineKey,"land-map-baseline",value))localStorage.setItem(baselineKey,JSON.stringify(value));window.dispatchEvent(new Event("hearthland-land-change"))}
 export function mapWidthMilesForAcres(acres:number):number{
   const safeAcres=Math.min(10000,Math.max(1,Number.isFinite(acres)?acres:30));
   const squareParcelWidth=Math.sqrt(safeAcres/640);

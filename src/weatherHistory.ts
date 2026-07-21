@@ -1,4 +1,5 @@
 import type { Forecast } from "./weatherClient";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type WeatherObservation = Pick<
   Forecast,
@@ -13,7 +14,7 @@ export type WeatherObservation = Pick<
   | "unit"
   | "windUnit"
   | "fetchedAt"
->;
+> & { id: string };
 
 export type PlantWeatherSummary = {
   observationCount: number;
@@ -29,9 +30,11 @@ const historyKey = "hearthland.weather.history.v1";
 const maxHistoryDays = 30;
 
 export function readWeatherHistory(): WeatherObservation[] {
+  const authoritative = productionDataPlatform.readSourceCollection<WeatherObservation>("weather", historyKey);
+  if (authoritative) return authoritative.map(item => ({ ...item, id: item.id || `weather:${item.provider}:${item.location}:${item.fetchedAt}` }));
   try {
     const value = JSON.parse(localStorage.getItem(historyKey) ?? "[]");
-    return Array.isArray(value) ? value : [];
+    return Array.isArray(value) ? value.map(item => ({ ...item, id: item.id || `weather:${item.provider}:${item.location}:${item.fetchedAt}` })) : [];
   } catch {
     return [];
   }
@@ -40,6 +43,7 @@ export function readWeatherHistory(): WeatherObservation[] {
 export function recordWeatherObservation(forecast: Forecast): void {
   if (forecast.stale) return;
   const observation: WeatherObservation = {
+    id: `weather:${forecast.provider}:${forecast.location}:${forecast.fetchedAt}`,
     provider: forecast.provider,
     location: forecast.location,
     temperature: forecast.temperature,
@@ -60,7 +64,7 @@ export function recordWeatherObservation(forecast: Forecast): void {
   const next = [observation, ...readWeatherHistory().filter((item) =>
     Date.parse(item.fetchedAt) >= cutoff && !sameHour(item),
   )].slice(0, 240);
-  localStorage.setItem(historyKey, JSON.stringify(next));
+  if (!productionDataPlatform.writeSourceCollection("weather", historyKey, "weather-observation", next)) localStorage.setItem(historyKey, JSON.stringify(next));
   window.dispatchEvent(new Event("hearthland-weather-history"));
 }
 

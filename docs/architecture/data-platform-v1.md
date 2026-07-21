@@ -56,6 +56,8 @@ After a successful import, the browser records each source hash in a non-authori
 
 ## Compatibility and recovery
 
-GET /api/data/contract reports the contract and schema version. GET /api/data/diagnostics runs SQLite integrity checking and reports orphan history, orphan attachments, history/version mismatches, incompatible future records, incomplete migrations, journal position, and unresolved diagnostic facts. A degraded result must be reviewed before backup or synchronization.
+GET /api/data/contract reports the contract and schema version. GET /api/data/diagnostics runs SQLite integrity checking and reports orphan history, orphan attachments, history/version mismatches, incompatible future records, incomplete or failed migrations, journal position, and unresolved diagnostic facts. A degraded result must be reviewed before backup or synchronization.
+
+POST /api/data/repair is manager-only and accepts a stable operation ID. It transactionally restores missing current-version history, marks orphan attachment metadata as missing, and closes interrupted migration runs as failed so a new run can start. Conditions that cannot be repaired without guessing—history ahead of a record, orphan non-delete history, or a future schema version—are preserved and recorded as diagnostics for manual review. Repair never deletes domain records and repeating it is safe.
 
 Backup and sync consume the monotonic journal, stable record versions, content hashes, attachment metadata, and schema compatibility fields. They do not become competing record authorities.

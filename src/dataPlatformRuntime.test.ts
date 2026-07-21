@@ -74,4 +74,36 @@ describe("production data platform runtime", () => {
     expect(transact.mock.calls[0][2][0]).toMatchObject({ expectedVersion: 1, payload: { id: "task-1", title: "Feed and water" } });
     expect(localStorage.getItem("homestead.chores.v1")).toBeNull();
   });
+
+  it("keeps source-scoped documents authoritative even when the payload has no ID", async () => {
+    const transact = vi.fn(async (_operation: string, farm: string, writes: any[]) => ({
+      operationId: "operation-document",
+      records: writes.map((write: any) => ({
+        ...record(write.payload),
+        id: write.id,
+        farmContextId: farm,
+        owner: write.owner,
+        recordType: write.recordType,
+        sourceOwner: write.sourceOwner,
+        sourceRecordId: write.sourceRecordId,
+      })),
+      replayed: false,
+    }));
+    const client = {
+      context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }),
+      migrate: vi.fn(),
+      list: async () => page(),
+      transact,
+    };
+    const runtime = new DataPlatformRuntime(client);
+    await runtime.start(localStorage);
+    expect(runtime.writeDocument("garden", "hearthland.garden.climate.v1", "climate", { zone: "6b" })).toBe(true);
+    expect(runtime.readDocument<{ zone: string }>("garden", "hearthland.garden.climate.v1")).toEqual({ zone: "6b" });
+    await runtime.flush();
+    expect(transact.mock.calls[0][2][0]).toMatchObject({
+      sourceOwner: "garden",
+      sourceRecordId: "document-1",
+      payload: { zone: "6b" },
+    });
+  });
 });

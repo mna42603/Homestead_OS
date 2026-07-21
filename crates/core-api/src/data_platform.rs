@@ -223,6 +223,22 @@ struct MigrationResult {
     skipped: usize,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RepairRequest {
+    operation_id: String,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RepairResult {
+    operation_id: String,
+    repaired_history: u64,
+    quarantined_attachments: u64,
+    failed_migrations: u64,
+    diagnostics_recorded: u64,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Diagnostics {
@@ -237,6 +253,7 @@ struct Diagnostics {
     history_mismatches: i64,
     incompatible_records: i64,
     incomplete_migrations: i64,
+    failed_migrations: i64,
     schema_version: i64,
 }
 
@@ -275,6 +292,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/data/migrations/browser", post(import_browser))
         .route("/api/data/diagnostics", get(diagnostics))
+        .route("/api/data/repair", post(repair))
 }
 
 async fn data_context(
@@ -717,6 +735,17 @@ async fn import_browser(
             "Only a manager can run browser migration.",
         ));
     }
+    Ok(Json(
+        apply_browser_migration(&state, &actor, &farm, request).await?,
+    ))
+}
+
+async fn apply_browser_migration(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    request: MigrationRequest,
+) -> ApiResult<MigrationResult> {
     if request.run_id.trim().is_empty() || request.items.is_empty() {
         return Err(auth::api_error(
             StatusCode::BAD_REQUEST,
@@ -755,7 +784,7 @@ async fn import_browser(
         }
     }
     sqlx::query("INSERT OR IGNORE INTO browser_migration_runs (id, farm_context_id, source_version, state, started_by_user_id) VALUES (?, ?, ?, 'running', ?)")
-        .bind(&request.run_id).bind(&farm).bind(&request.source_version).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
+        .bind(&request.run_id).bind(farm).bind(&request.source_version).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
     let mut imported = 0usize;
     let mut skipped = 0usize;
     for item in request.items {
@@ -766,16 +795,31 @@ async fn import_browser(
             mut records,
         } = item;
         let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM browser_migration_items WHERE farm_context_id = ? AND storage_key = ? AND content_hash = ?")
-            .bind(&farm).bind(&storage_key).bind(&content_hash).fetch_one(&state.database).await.map_err(auth::internal_error)?;
+            .bind(farm).bind(&storage_key).bind(&content_hash).fetch_one(&state.database).await.map_err(auth::internal_error)?;
         if exists > 0 {
             skipped += records.len();
             continue;
         }
         let operation_id = format!("migration:{}:{}", request.run_id, storage_key);
         let records_len = records.len();
+        let operation_committed: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_operations WHERE operation_id = ? AND farm_context_id = ?",
+        )
+        .bind(&operation_id)
+        .bind(farm)
+        .fetch_one(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+        if operation_committed > 0 {
+            sqlx::query("INSERT OR IGNORE INTO browser_migration_items (run_id, farm_context_id, storage_key, content_hash, authoritative_owner, record_count, imported_count, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'imported')")
+                .bind(&request.run_id).bind(farm).bind(&storage_key).bind(&content_hash).bind(&authoritative_owner).bind(records_len as i64).bind(records_len as i64)
+                .execute(&state.database).await.map_err(map_constraint)?;
+            skipped += records_len;
+            continue;
+        }
         if records_len == 0 {
             sqlx::query("INSERT INTO browser_migration_items (run_id, farm_context_id, storage_key, content_hash, authoritative_owner, record_count, imported_count, state) VALUES (?, ?, ?, ?, ?, 0, 0, 'imported')")
-                .bind(&request.run_id).bind(&farm).bind(&storage_key).bind(&content_hash).bind(&authoritative_owner)
+                .bind(&request.run_id).bind(farm).bind(&storage_key).bind(&content_hash).bind(&authoritative_owner)
                 .execute(&state.database).await.map_err(map_constraint)?;
             continue;
         }
@@ -784,7 +828,7 @@ async fn import_browser(
                 "SELECT record_version FROM data_records WHERE id = ? AND farm_context_id = ? AND owner = ?",
             )
             .bind(&record.id)
-            .bind(&farm)
+            .bind(farm)
             .bind(&record.owner)
             .fetch_optional(&state.database)
             .await
@@ -795,22 +839,22 @@ async fn import_browser(
         }
         let transaction_request = TransactionRequest {
             operation_id,
-            farm_context_id: Some(farm.clone()),
+            farm_context_id: Some(farm.to_owned()),
             writes: records,
         };
-        apply_transaction(&state, &actor, &farm, transaction_request, "migration").await?;
+        apply_transaction(state, actor, farm, transaction_request, "migration").await?;
         sqlx::query("INSERT INTO browser_migration_items (run_id, farm_context_id, storage_key, content_hash, authoritative_owner, record_count, imported_count, state) VALUES (?, ?, ?, ?, ?, ?, ?, 'imported')")
-            .bind(&request.run_id).bind(&farm).bind(&storage_key).bind(&content_hash).bind(&authoritative_owner).bind(records_len as i64).bind(records_len as i64)
+            .bind(&request.run_id).bind(farm).bind(&storage_key).bind(&content_hash).bind(&authoritative_owner).bind(records_len as i64).bind(records_len as i64)
             .execute(&state.database).await.map_err(map_constraint)?;
         imported += records_len;
     }
     sqlx::query("UPDATE browser_migration_runs SET state = 'completed', completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
         .bind(&request.run_id).execute(&state.database).await.map_err(auth::internal_error)?;
-    Ok(Json(MigrationResult {
+    Ok(MigrationResult {
         run_id: request.run_id,
         imported,
         skipped,
-    }))
+    })
 }
 
 async fn diagnostics(
@@ -869,6 +913,8 @@ async fn diagnostics(
     .map_err(auth::internal_error)?;
     let incomplete_migrations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM browser_migration_runs WHERE farm_context_id = ? AND state != 'completed'")
         .bind(&farm).fetch_one(&state.database).await.map_err(auth::internal_error)?;
+    let failed_migrations: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM browser_migration_runs WHERE farm_context_id = ? AND state IN ('failed', 'blocked')")
+        .bind(&farm).fetch_one(&state.database).await.map_err(auth::internal_error)?;
     let degraded = integrity != "ok"
         || orphan_history > 0
         || orphan_attachments > 0
@@ -887,8 +933,146 @@ async fn diagnostics(
         history_mismatches,
         incompatible_records,
         incomplete_migrations,
+        failed_migrations,
         schema_version: DATA_SCHEMA_VERSION,
     }))
+}
+
+async fn repair(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<RepairRequest>,
+) -> ApiResult<Json<RepairResult>> {
+    let (actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    if !matches!(actor.role.as_str(), "owner" | "parent") {
+        return Err(auth::api_error(
+            StatusCode::FORBIDDEN,
+            "Only a manager can repair data-platform inconsistencies.",
+        ));
+    }
+    if request.operation_id.trim().is_empty() {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "A repair operation needs a stable operation ID.",
+        ));
+    }
+    Ok(Json(
+        repair_farm(&state, &actor, &farm, &request.operation_id).await?,
+    ))
+}
+
+async fn repair_farm(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    operation_id: &str,
+) -> ApiResult<RepairResult> {
+    let mut transaction = state.database.begin().await.map_err(auth::internal_error)?;
+
+    sqlx::query(
+        "INSERT OR IGNORE INTO change_journal
+         (farm_context_id, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id)
+         SELECT r.farm_context_id, ?, r.owner, r.record_type, r.id, r.record_version, 'repair', ?
+         FROM data_records r
+         WHERE r.farm_context_id = ?
+           AND COALESCE((SELECT MAX(h.record_version) FROM data_record_history h WHERE h.record_id = r.id), 0) < r.record_version",
+    )
+    .bind(operation_id)
+    .bind(&actor.id)
+    .bind(farm)
+    .execute(&mut *transaction)
+    .await
+    .map_err(map_constraint)?;
+
+    let repaired_history = sqlx::query(
+        "INSERT INTO data_record_history
+         (record_id, farm_context_id, owner, record_type, record_version, payload_json, status, changed_by_user_id, change_kind)
+         SELECT r.id, r.farm_context_id, r.owner, r.record_type, r.record_version, r.payload_json, r.status, ?, 'repair'
+         FROM data_records r
+         WHERE r.farm_context_id = ?
+           AND COALESCE((SELECT MAX(h.record_version) FROM data_record_history h WHERE h.record_id = r.id), 0) < r.record_version",
+    )
+    .bind(&actor.id)
+    .bind(farm)
+    .execute(&mut *transaction)
+    .await
+    .map_err(auth::internal_error)?
+    .rows_affected();
+
+    let quarantined_attachments = sqlx::query(
+        "UPDATE attachment_metadata SET status = 'missing'
+         WHERE farm_context_id = ? AND status = 'active'
+           AND NOT EXISTS (SELECT 1 FROM data_records r WHERE r.id = attachment_metadata.record_id AND r.farm_context_id = attachment_metadata.farm_context_id)",
+    )
+    .bind(farm)
+    .execute(&mut *transaction)
+    .await
+    .map_err(auth::internal_error)?
+    .rows_affected();
+
+    let failed_migrations = sqlx::query(
+        "UPDATE browser_migration_runs
+         SET state = 'failed', completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
+             error_code = 'interrupted', error_message = 'An incomplete migration was closed by deterministic repair; start a new migration run.'
+         WHERE farm_context_id = ? AND state IN ('planned', 'running')",
+    )
+    .bind(farm)
+    .execute(&mut *transaction)
+    .await
+    .map_err(auth::internal_error)?
+    .rows_affected();
+
+    let unsafe_checks = [
+        (
+            "history-version-ahead",
+            "record",
+            "SELECT id FROM data_records r WHERE farm_context_id = ? AND COALESCE((SELECT MAX(h.record_version) FROM data_record_history h WHERE h.record_id = r.id), 0) > r.record_version",
+        ),
+        (
+            "orphan-history",
+            "record-history",
+            "SELECT CAST(history_id AS TEXT) FROM data_record_history h WHERE farm_context_id = ? AND NOT EXISTS (SELECT 1 FROM data_records r WHERE r.id = h.record_id) AND change_kind != 'delete'",
+        ),
+        (
+            "incompatible-schema",
+            "record",
+            "SELECT id FROM data_records WHERE farm_context_id = ? AND schema_version > 5",
+        ),
+    ];
+    let mut diagnostics_recorded = 0;
+    for (code, entity_type, query) in unsafe_checks {
+        let ids: Vec<String> = sqlx::query_scalar(query)
+            .bind(farm)
+            .fetch_all(&mut *transaction)
+            .await
+            .map_err(auth::internal_error)?;
+        for entity_id in ids {
+            diagnostics_recorded += sqlx::query(
+                "INSERT OR IGNORE INTO data_diagnostics
+                 (id, farm_context_id, severity, code, entity_type, entity_id, detail_json)
+                 VALUES (?, ?, 'error', ?, ?, ?, ?)",
+            )
+            .bind(format!("diagnostic:{code}:{farm}:{entity_id}"))
+            .bind(farm)
+            .bind(code)
+            .bind(entity_type)
+            .bind(entity_id)
+            .bind(serde_json::json!({ "repair": "manual-review-required" }).to_string())
+            .execute(&mut *transaction)
+            .await
+            .map_err(auth::internal_error)?
+            .rows_affected();
+        }
+    }
+
+    transaction.commit().await.map_err(auth::internal_error)?;
+    Ok(RepairResult {
+        operation_id: operation_id.to_owned(),
+        repaired_history,
+        quarantined_attachments,
+        failed_migrations,
+        diagnostics_recorded,
+    })
 }
 
 async fn fetch_record(database: &sqlx::SqlitePool, id: &str) -> ApiResult<RecordRow> {
@@ -1045,5 +1229,209 @@ mod tests {
             .await
             .expect("journal should be queryable");
         assert_eq!((records, journal), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn deterministic_repair_restores_safe_invariants_and_is_repeatable() {
+        let (state, actor, farm) = fixture().await;
+        let request = TransactionRequest {
+            operation_id: "operation:repair-fixture".to_owned(),
+            farm_context_id: Some(farm.clone()),
+            writes: vec![write("record:repair", Some(0), "Repair me")],
+        };
+        apply_transaction(&state, &actor, &farm, request, "update")
+            .await
+            .expect("fixture record should be created");
+        sqlx::query("DELETE FROM data_record_history WHERE record_id = 'record:repair'")
+            .execute(&state.database)
+            .await
+            .expect("history fixture should be removed");
+        sqlx::query(
+            "INSERT INTO attachment_metadata
+             (id, farm_context_id, owner, record_id, file_name, media_type, byte_length, content_hash, relative_path)
+             VALUES ('attachment:orphan', ?, 'tasks', 'record:missing', 'note.txt', 'text/plain', 4, ?, 'attachments/note.txt')",
+        )
+        .bind(&farm)
+        .bind("a".repeat(64))
+        .execute(&state.database)
+        .await
+        .expect("orphan attachment fixture should be inserted");
+        sqlx::query(
+            "INSERT INTO browser_migration_runs (id, farm_context_id, source_version, state, started_by_user_id)
+             VALUES ('migration:interrupted', ?, 'legacy-v1', 'running', ?)",
+        )
+        .bind(&farm)
+        .bind(&actor.id)
+        .execute(&state.database)
+        .await
+        .expect("migration fixture should be inserted");
+
+        let repaired = repair_farm(&state, &actor, &farm, "operation:repair")
+            .await
+            .expect("safe inconsistencies should repair");
+        assert_eq!(repaired.repaired_history, 1);
+        assert_eq!(repaired.quarantined_attachments, 1);
+        assert_eq!(repaired.failed_migrations, 1);
+        assert_eq!(repaired.diagnostics_recorded, 0);
+
+        let replay = repair_farm(&state, &actor, &farm, "operation:repair")
+            .await
+            .expect("repeated repair should be safe");
+        assert_eq!(replay.repaired_history, 0);
+        assert_eq!(replay.quarantined_attachments, 0);
+        assert_eq!(replay.failed_migrations, 0);
+        assert_eq!(replay.diagnostics_recorded, 0);
+
+        let history: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_record_history WHERE record_id = 'record:repair' AND change_kind = 'repair'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("repaired history should be queryable");
+        let attachment_status: String = sqlx::query_scalar(
+            "SELECT status FROM attachment_metadata WHERE id = 'attachment:orphan'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("attachment status should be queryable");
+        assert_eq!(history, 1);
+        assert_eq!(attachment_status, "missing");
+    }
+
+    #[tokio::test]
+    async fn owner_permissions_are_enforced_for_participant_writes() {
+        let (state, _actor, _farm) = fixture().await;
+        sqlx::query(
+            "INSERT INTO users
+             (id, username, display_name, role, password_hash, permissions_json)
+             VALUES ('user:worker', 'worker', 'Worker', 'employee', 'unused', ?)",
+        )
+        .bind(serde_json::json!({ "tasks": "participate", "settings": "view" }).to_string())
+        .execute(&state.database)
+        .await
+        .expect("worker should be inserted");
+        let worker = sqlx::query_as::<_, auth::UserRecord>(
+            "SELECT id, username, display_name, role, birth_date, sex, color, permissions_json, active, created_at, updated_at
+             FROM users WHERE id = 'user:worker'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("worker should be queryable");
+        validate_write(&worker, &write("record:allowed", Some(0), "Allowed"))
+            .expect("participate permission should allow a write");
+        let mut forbidden = write("record:forbidden", Some(0), "Forbidden");
+        forbidden.owner = "settings".to_owned();
+        let error = validate_write(&worker, &forbidden)
+            .expect_err("view permission must not allow a write");
+        assert_eq!(error.0, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn browser_migration_repeats_and_recovers_a_missing_item_marker() {
+        let (state, actor, farm) = fixture().await;
+        let migration = || MigrationRequest {
+            run_id: "migration:stable".to_owned(),
+            source_version: "browser-v1".to_owned(),
+            items: vec![MigrationItem {
+                storage_key: "homestead.chores.v1".to_owned(),
+                content_hash: "b".repeat(64),
+                authoritative_owner: "tasks".to_owned(),
+                records: vec![write("record:migrated", Some(0), "Migrated")],
+            }],
+        };
+        let first = apply_browser_migration(&state, &actor, &farm, migration())
+            .await
+            .expect("first migration should import");
+        assert_eq!((first.imported, first.skipped), (1, 0));
+
+        let repeated = apply_browser_migration(&state, &actor, &farm, migration())
+            .await
+            .expect("identical migration should skip");
+        assert_eq!((repeated.imported, repeated.skipped), (0, 1));
+
+        sqlx::query("DELETE FROM browser_migration_items WHERE run_id = 'migration:stable'")
+            .execute(&state.database)
+            .await
+            .expect("crash-window marker should be removable");
+        sqlx::query(
+            "UPDATE browser_migration_runs SET state = 'running', completed_at = NULL WHERE id = 'migration:stable'",
+        )
+        .execute(&state.database)
+        .await
+        .expect("crash-window run should be restorable");
+        let resumed = apply_browser_migration(&state, &actor, &farm, migration())
+            .await
+            .expect("committed operation should reconstruct its item marker");
+        assert_eq!((resumed.imported, resumed.skipped), (0, 1));
+        let markers: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM browser_migration_items WHERE run_id = 'migration:stable' AND state = 'imported'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("reconstructed marker should be queryable");
+        let records: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM data_records WHERE id = 'record:migrated'")
+                .fetch_one(&state.database)
+                .await
+                .expect("migrated record should be queryable");
+        assert_eq!((markers, records), (1, 1));
+    }
+
+    #[tokio::test]
+    async fn indexed_pagination_stays_bounded_for_large_farm_sets() {
+        let (state, actor, farm) = fixture().await;
+        let mut transaction = state
+            .database
+            .begin()
+            .await
+            .expect("bulk transaction should open");
+        for index in 0..1_200 {
+            sqlx::query(
+                "INSERT INTO data_records
+                 (id, farm_context_id, owner, record_type, schema_version, payload_json, updated_by_user_id)
+                 VALUES (?, ?, 'tasks', 'task', 5, ?, ?)",
+            )
+            .bind(format!("record:perf:{index:04}"))
+            .bind(&farm)
+            .bind(serde_json::json!({ "index": index }).to_string())
+            .bind(&actor.id)
+            .execute(&mut *transaction)
+            .await
+            .expect("performance fixture should insert");
+        }
+        transaction
+            .commit()
+            .await
+            .expect("bulk transaction should commit");
+
+        let page: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM data_records
+             WHERE farm_context_id = ? AND owner = 'tasks' AND record_type = 'task'
+               AND status = 'active' AND id > 'record:perf:0499'
+             ORDER BY id LIMIT 500",
+        )
+        .bind(&farm)
+        .fetch_all(&state.database)
+        .await
+        .expect("large indexed page should be queryable");
+        assert_eq!(page.len(), 500);
+        assert_eq!(page.first().map(String::as_str), Some("record:perf:0500"));
+        assert_eq!(page.last().map(String::as_str), Some("record:perf:0999"));
+
+        let plan: Vec<(i64, i64, i64, String)> = sqlx::query_as(
+            "EXPLAIN QUERY PLAN
+             SELECT id FROM data_records
+             WHERE farm_context_id = 'farm:default' AND owner = 'tasks'
+               AND record_type = 'task' AND status = 'active' AND id > 'record:perf:0499'
+             ORDER BY id LIMIT 500",
+        )
+        .fetch_all(&state.database)
+        .await
+        .expect("query plan should be available");
+        assert!(
+            plan.iter()
+                .any(|(_, _, _, detail)| detail.contains("INDEX")),
+            "the bounded farm query should use an index: {plan:?}"
+        );
     }
 }

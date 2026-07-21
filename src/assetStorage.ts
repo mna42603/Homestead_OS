@@ -14,15 +14,18 @@ const keys = { assets: "hearthland.assets.v1", receipts: "hearthland.receipts.v1
 type Owned = Record<string, unknown> & { farmContextId?: string; homesteadId?: string };
 
 function read<T extends object>(key: string): T[] {
-  if (key === keys.audit) {
-    const authoritative = productionDataPlatform.readSourceCollection<T>("audit", keys.audit);
+  const owner = key === keys.audit ? "audit" : "accounting";
+  {
+    const authoritative = productionDataPlatform.readSourceCollection<T>(owner, key);
     if (authoritative) return authoritative;
   }
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T[] : []; }
   catch { return []; }
 }
 function write<T extends object>(key: string, values: T[]) {
-  if (key === keys.audit && productionDataPlatform.writeSourceCollection("audit", keys.audit, "audit-event", values)) return;
+  const owner = key === keys.audit ? "audit" : "accounting";
+  const recordType = key === keys.audit ? "audit-event" : key === keys.assets ? "asset" : key === keys.receipts ? "receipt" : "expense";
+  if (productionDataPlatform.writeSourceCollection(owner, key, recordType, values)) return;
   localStorage.setItem(key, JSON.stringify(values));
 }
 function scoped<T extends Owned>(values: T[]) {

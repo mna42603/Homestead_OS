@@ -1,4 +1,5 @@
 import { agricultureRegistry } from "./agricultureConfig";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { defaultDimensionUnit, dimensionKind, measurement, type DimensionMap } from "./agricultureMeasurements";
 
 export const GROWING_AREA_STORAGE_KEY = "hearthland.garden.growing-areas.v2";
@@ -128,13 +129,18 @@ export function migrateGardenRepository(value: unknown, stamp = now()): GardenRe
 }
 
 function persist(document: GardenRepositoryDocument, storage: Storage = localStorage) {
+  if (storage === localStorage && productionDataPlatform.writeDocument("garden", GROWING_AREA_STORAGE_KEY, "growing-area-repository", document)) {
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-garden-change"));
+    return;
+  }
   storage.setItem(GROWING_AREA_STORAGE_KEY, JSON.stringify(document));
   if (storage.getItem(LEGACY_GROWING_AREA_STORAGE_KEY) !== null) storage.removeItem(LEGACY_GROWING_AREA_STORAGE_KEY);
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-garden-change"));
 }
 
 export function loadGardenRepository(storage: Storage = localStorage): GardenRepositoryDocument {
-  const current = storage.getItem(GROWING_AREA_STORAGE_KEY);
+  const authoritative = storage === localStorage ? productionDataPlatform.readDocument<GardenRepositoryDocument>("garden", GROWING_AREA_STORAGE_KEY) : null;
+  const current = authoritative ? JSON.stringify(authoritative) : storage.getItem(GROWING_AREA_STORAGE_KEY);
   const legacy = storage.getItem(LEGACY_GROWING_AREA_STORAGE_KEY);
   let parsed: unknown = {};
   try { parsed = JSON.parse(current ?? legacy ?? "{}"); } catch { parsed = {}; }

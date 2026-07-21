@@ -46,6 +46,21 @@ describe("SQLite data platform migration", () => {
     expect(plan.items[0].authoritativeOwner).toBe("settings");
   });
 
+  it("assigns policy, weather, livestock, and accounting sources to one owner each", async () => {
+    localStorage.setItem("hearthland.authorization.v1", JSON.stringify({ id: "policy" }));
+    localStorage.setItem("hearthland.weather.history.v1", JSON.stringify([{ id: "weather-1" }]));
+    localStorage.setItem("homestead.livestock.animals.full", JSON.stringify([{ id: "animal-1" }]));
+    localStorage.setItem("hearthland.accounting-packages.v1", JSON.stringify([{ id: "package-1" }]));
+    const plan = await planBrowserMigration(localStorage, "farm:home");
+    expect(plan.state).toBe("ready");
+    expect(Object.fromEntries(plan.items.map(item => [item.storageKey, item.authoritativeOwner]))).toEqual({
+      "hearthland.accounting-packages.v1": "accounting",
+      "hearthland.authorization.v1": "identity",
+      "hearthland.weather.history.v1": "weather",
+      "homestead.livestock.animals.full": "livestock",
+    });
+  });
+
   it("blocks primitive array entries before any import request", async () => {
     localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1" }, "broken"]));
     const plan = await planBrowserMigration(localStorage, "farm:home");

@@ -33,7 +33,7 @@ const defaultClient = (): RuntimeClient => {
   };
 };
 
-const foundationOwners: DataOwner[] = ["tasks", "calendar", "scheduling", "settings", "identity", "audit"];
+const platformOwners: DataOwner[] = ["context", "identity", "settings", "tasks", "calendar", "scheduling", "audit", "garden", "property", "livestock", "weather", "homeschool", "documents", "inventory", "accounting"];
 const sourceKeys: Partial<Record<DataOwner, string>> = {
   tasks: "homestead.chores.v1",
   calendar: "hearthland.calendar.events.v1",
@@ -87,7 +87,7 @@ export class DataPlatformRuntime {
       for (const item of plan.items) retired[item.storageKey] = item.contentHash;
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify(retired));
     }
-    for (const owner of foundationOwners) await this.hydrate(owner);
+    for (const owner of platformOwners) await this.hydrate(owner);
     this.state = "authoritative";
     this.error = null;
     if (typeof window !== "undefined") {
@@ -156,9 +156,8 @@ export class DataPlatformRuntime {
       const bySource = new Map(scoped.map(record => [record.sourceRecordId, record]));
       const desiredIds = new Set<string>();
       const writes: DataWrite[] = [];
-      for (const payload of desired) {
-        const id = payloadId(payload);
-        if (!id) throw new Error(`${owner} records require a stable ID.`);
+      for (const [index, payload] of desired.entries()) {
+        const id = payloadId(payload) ?? `document-${index + 1}`;
         desiredIds.add(id);
         const prior = bySource.get(id);
         if (prior && canonical(prior.payload) === canonical(payload) && prior.status === "active") continue;

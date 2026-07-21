@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { loadHomesteadProfile } from "./homesteadProfile";
 import { synchronizeWeatherSettings } from "./settingsRegistry";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { getCapabilityState } from "./settingsRegistry";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
@@ -44,7 +45,8 @@ const defaults: WeatherConfig = {
 const storageKey = "hearthland.weather.config.v1";
 function loadConfig(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): WeatherConfig {
   try {
-    const value = storage.getItem(storageKey);
+    const authoritative = storage === localStorage ? productionDataPlatform.readDocument<WeatherConfig>("settings", storageKey) : null;
+    const value = authoritative ? JSON.stringify(authoritative) : storage.getItem(storageKey);
     return value
       ? { ...defaults, ...(JSON.parse(value) as Partial<WeatherConfig>) }
       : defaults;
@@ -102,7 +104,7 @@ export function validateWeatherConfig(config: WeatherConfig): string[] {
 
 export function saveWeatherConfig(config: WeatherConfig, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): void {
   synchronizeWeatherSettings(config, storage);
-  storage.setItem(storageKey, JSON.stringify(config));
+  if (!(storage === localStorage && productionDataPlatform.writeDocument("settings", storageKey, "weather-config", config))) storage.setItem(storageKey, JSON.stringify(config));
 }
 export function WeatherSettings() {
   const [config, setConfig] = useState(() => withHomesteadLocation(loadWeatherConfig()));

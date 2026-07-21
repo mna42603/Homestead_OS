@@ -1,4 +1,5 @@
 import { activeFarmContextId } from "./contextModel";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type PolicyRole = "owner" | "admin" | "adult" | "dependent" | "employee" | "volunteer" | "contractor" | "authorized-helper";
 export type PolicyLevel = "none" | "view" | "participate" | "manage";
@@ -19,7 +20,7 @@ const actionsForLevel: Record<PolicyLevel, PolicyAction[]> = { none: [], view: [
 const roleFor = (role: string): PolicyRole => role === "owner" ? "owner" : role === "parent" ? "adult" : role === "child" ? "dependent" : role === "employee" ? "employee" : role === "volunteer" ? "volunteer" : "contractor";
 const isRecord = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const defaultDocument = (farmContextId: string): PolicyDocument => ({ schemaVersion: 1, farmContextId, grants: {}, audit: [], migratedLegacyAccountIds: [], updatedAt: stamp() });
-const write = (storage: Pick<Storage, "getItem" | "setItem">, document: PolicyDocument) => { document.updatedAt = stamp(); storage.setItem(key, JSON.stringify(document)); if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-policy-change")); return document; };
+const write = (storage: Pick<Storage, "getItem" | "setItem">, document: PolicyDocument) => { document.updatedAt = stamp(); if (!(typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("identity", key, "authorization-policy", document))) storage.setItem(key, JSON.stringify(document)); if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-policy-change")); return document; };
 const account = (storage: Pick<Storage, "getItem" | "setItem">, subjectId: string) => { try { const value = JSON.parse(sessionStorage.getItem("hearthland.auth.account.v1") ?? "null") as Record<string, unknown> | null; return value && value.id === subjectId ? value : null; } catch { return null; } };
 const manager = (value: Record<string, unknown> | null) => value?.role === "owner" || value?.role === "parent";
 function validate(value: unknown, farmContextId: string): PolicyDocument {
@@ -37,7 +38,7 @@ function migrateAccount(document: PolicyDocument, accountValue: Record<string, u
   document.audit.push({ id: auditId(), actorId: subjectId, action: "migrate", changedAt: stamp(), reason: "Migrated account module permissions into the shared policy authority." });
 }
 export function initializePolicyAuthority(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
-  const farmContextId = activeFarmContextId(storage), raw = storage.getItem(key);
+  const farmContextId = activeFarmContextId(storage), authoritative = typeof localStorage !== "undefined" && storage === localStorage ? productionDataPlatform.readDocument<PolicyDocument>("identity", key) : null, raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(key);
   let document = raw === null ? defaultDocument(farmContextId) : validate(JSON.parse(raw) as unknown, farmContextId);
   let changed = raw === null;
   try {
