@@ -17,6 +17,8 @@ import { LivestockHealthPanel } from "./LivestockHealthPanel";
 import { LivestockBreedingPanel } from "./LivestockBreedingPanel";
 import { LivestockProductionPanel } from "./LivestockProductionPanel";
 import { LivestockCarePanel } from "./LivestockCarePanel";
+import { LivestockHousingPanel } from "./LivestockHousingPanel";
+import { migrateLegacyPoultryRecords } from "./livestockMigration";
 import {
   adjustLivestockCount,
   createLivestockGroup,
@@ -40,6 +42,7 @@ const selectedPurposes = () => {
 };
 
 export function LivestockPage() {
+  const [migrationResult] = useState(migrateLegacyPoultryRecords);
   const [animals, setAnimals] = useState<AnimalIdentity[]>(() => {
     const records = loadAnimalRecords();
     records.forEach(synchronizeLivestockRecord);
@@ -48,7 +51,7 @@ export function LivestockPage() {
   const species = enabledSpecies();
   const purposes = selectedPurposes();
   const migration = inventoryLivestockMigration();
-  const conflicts = migration.flatMap((item) => item.conflicts);
+  const conflicts = [...migration.flatMap((item) => item.conflicts), ...migrationResult.conflicts].filter((item, index, all) => all.findIndex((candidate) => candidate.sourceKey === item.sourceKey && candidate.recordId === item.recordId && candidate.code === item.code) === index);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
@@ -268,6 +271,7 @@ export function LivestockPage() {
   return <div className="livestock-page">
     <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#sales-ad">Create sales ad</a><button disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className="primary" disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
     {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
+    {(migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
     <div className="livestock-stats">
       <article><span className="stat-icon"><Tag /></span><div><small>Reconciled total</small><strong>{reconciliation.total}</strong><p>{reconciliation.individualTotal} individual · {reconciliation.groupTotal} group-managed</p></div></article>
@@ -290,6 +294,7 @@ export function LivestockPage() {
         </article>;
       })}
     </section>
+    <LivestockHousingPanel />
     <LivestockHealthPanel />
     <LivestockBreedingPanel />
     <LivestockProductionPanel />

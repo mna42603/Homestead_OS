@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
+import { createAsset, type AssetInput } from "./assetStorage";
 import {
   createLivestockGroup,
   currentGroupCount,
@@ -25,6 +26,7 @@ const owner = {
   active: true, created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
 };
 const worker = { ...owner, id: "worker-production", role: "employee" as const, permissions: {} };
+const coop: AssetInput = { id: "coop-a", categoryId: "buildings", subtypeId: "coop", assetTypeId: "coop", name: "Coop A", description: "", assetTag: "", manufacturer: "", model: "", serialNumber: "", vin: "", parentAssetId: null, relationshipType: null, currentLocationId: null, currentLocation: "", ownershipStatus: "owned", lifecycleStatus: "active", conditionRating: "good", acquisitionDate: "", acquisitionVendor: "", inServiceDate: "", acquisitionCostCents: null, currentEstimatedValueCents: null, attributes: {}, source: { owner: "property", recordId: null }, maintenanceRecordIds: [], receiptIds: [], documentIds: [] };
 
 const eggInput = (operationId: string, date: string, totalCollected: number) => ({
   operationId,
@@ -53,12 +55,13 @@ beforeEach(() => {
   updateSettingsConfiguration({
     capabilities: { "capability.production-purposes": { enabled: true, value: ["eggs", "meat"] } },
   }, localStorage);
+  createAsset(coop, localStorage);
   createLivestockGroup({
     name: "Layers", groupType: "flock",
     composition: [{ speciesId: "chickens", breedId: null, count: 10 }],
     sexDistribution: { female: 10, male: 0, unknown: 0 },
     ageRange: { minimum: 1, maximum: 2, unit: "years" }, hatchRange: null,
-    purposeIds: ["eggs"], status: "active", source: "Opening", location: "Coop A", careRoutines: [],
+    purposeIds: ["eggs"], status: "active", source: "Opening", location: "Coop A", housingAssetIds: ["coop-a"], careRoutines: [],
   }, { operationId: "open-layers", groupId: "flock-layers" }, localStorage);
   createLivestockGroup({
     name: "Broilers", groupType: "production-group",

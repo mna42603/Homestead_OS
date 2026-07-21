@@ -12,6 +12,7 @@ import {
   livestockStorage,
 } from "./livestockStorage";
 import { synchronizeSourceRoutine, type SourceSyncResult } from "./sourceSynchronization";
+import { loadAssets } from "./assetStorage";
 
 type Store = Pick<Storage, "getItem" | "setItem">;
 export type BreedingLifecycle = "mammal-birth" | "poultry-hatch";
@@ -54,7 +55,7 @@ export type IncubationBatch = {
   status: "incubating" | "lockdown" | "hatching" | "complete" | "failed";
   incubatorRef: string | null;
   brooderRef: string | null;
-  referenceIntegration: "placeholder-until-inventory-property";
+  referenceIntegration: "placeholder-until-inventory-property" | "shared-assets-v1";
   appliedOperationIds: string[];
   createdAt: string;
   updatedAt: string;
@@ -204,6 +205,8 @@ export function createIncubationBatch(
   const breeding = loadBreedingRecords(storage).find((item) => item.id === input.breedingRecordId);
   if (!breeding || breeding.lifecycle !== "poultry-hatch") return { ok: false, error: "A poultry breeding record is required." };
   if (!Number.isInteger(input.eggsSet) || input.eggsSet <= 0) return { ok: false, error: "Eggs set must be a positive whole number." };
+  const assets = loadAssets(storage === livestockStorage ? globalThis.localStorage : storage), assetIds = new Set(assets.filter((item) => !item.archivedAt && item.lifecycleStatus !== "retired").map((item) => item.id));
+  if ([input.incubatorRef, input.brooderRef].some((id) => id && !assetIds.has(id))) return { ok: false, error: "Incubator and brooder references must use available shared asset IDs." };
   const now = stamp();
   const batch: IncubationBatch = {
     ...input,
@@ -214,7 +217,7 @@ export function createIncubationBatch(
     hatchDates: [],
     hatchedCount: 0,
     status: "incubating",
-    referenceIntegration: "placeholder-until-inventory-property",
+    referenceIntegration: "shared-assets-v1",
     appliedOperationIds: [input.operationId],
     createdAt: now,
     updatedAt: now,
