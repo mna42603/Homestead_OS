@@ -5,9 +5,9 @@
 .search-results a:hover, .search-results a:focus { background: #eef2eb; }
 
 @media (max-width: 620px) {
-  .content { padding-bottom: 90px; }
-  .mobile-navigation { position: fixed; display: flex; left: 0; right: 0; bottom: 0; min-height: 64px; overflow-x: auto; background: #fbfaf6; border-top: 1px solid var(--line); z-index: 14; padding: 4px; }
-  .mobile-navigation a { flex: 1 0 68px; min-width: 68px; min-height: 56px; display: grid; place-items: center; align-content: center; gap: 2px; text-decoration: none; border-radius: 8px; color: #6f7c76; }
+  .content { padding-bottom: 130px; }
+  .mobile-navigation { position: fixed; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); left: 0; right: 0; bottom: 0; min-height: 112px; overflow-x: hidden; background: #fbfaf6; border-top: 1px solid var(--line); z-index: 14; padding: 4px; }
+  .mobile-navigation a { min-width: 0; min-height: 52px; display: grid; place-items: center; align-content: center; gap: 2px; text-decoration: none; border-radius: 8px; color: #6f7c76; }
   .mobile-navigation a.active { background: #e6ede5; color: var(--green); }
   .mobile-navigation svg { width: 20px; height: 20px; }
   .mobile-navigation span { font-size: 9px; font-weight: 700; white-space: nowrap; }
