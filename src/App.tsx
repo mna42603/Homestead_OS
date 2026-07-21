@@ -38,6 +38,8 @@ import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
+import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { navigationEligibility } from "./navigationEligibility";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -82,6 +84,8 @@ export function App() {
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
+  const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
+  const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
     () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
   );
@@ -111,6 +115,14 @@ export function App() {
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
   }, []);
   useEffect(() => {
+    const refresh = () => { const next = loadSessionAccount(); setAccount(next); setEligibleModules(navigationEligibility(next)); };
+    window.addEventListener("hearthland-auth-change", refresh);
+    window.addEventListener("hearthland-settings-change", refresh);
+    window.addEventListener("hearthland-policy-change", refresh);
+    window.addEventListener("hearthland-context-change", refresh);
+    return () => { window.removeEventListener("hearthland-auth-change", refresh); window.removeEventListener("hearthland-settings-change", refresh); window.removeEventListener("hearthland-policy-change", refresh); window.removeEventListener("hearthland-context-change", refresh); };
+  }, []);
+  useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
@@ -131,6 +143,7 @@ export function App() {
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
   const routeMetadata = demoRouteFor(route);
+  const blockedModule = eligibleModules.find((item) => (item.route === route || (item.moduleId === "module.livestock" && route === "sales-ad")) && !item.allowed);
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
 
@@ -182,25 +195,10 @@ export function App() {
             Calendar
           </a>
           <p className="nav-label">Modules</p>
-          <a
-            className={route === "livestock" || route === "sales-ad" ? "active" : ""}
-            href="#livestock"
-          >
-            <PawPrint />
-            Livestock
-          </a>
-          <a className={route === "livestock" ? "active" : ""} href="#livestock">
-            <Egg />
-            Poultry records
-          </a>
-          <a className={route === "garden" ? "active" : ""} href="#garden">
-            <Leaf />
-            Garden
-          </a>
-          <a className={route === "property" ? "active" : ""} href="#property">
-            <Tractor />
-            Property
-          </a>
+          {eligibleModules.filter((item) => item.allowed).map((item) => {
+            const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
+            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId}><Icon />{item.label}</a>;
+          })}
         </nav>
         <div className="local-card">
           <WifiOff />
@@ -243,7 +241,9 @@ export function App() {
           <div className="avatar">{avatar}</div>
         </header>
         <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
-          {isSetupRoute(route) ? (
+          {blockedModule ? (
+            <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
+          ) : isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
           ) : route === "tasks" ? (
             <TodoPage />
@@ -323,7 +323,7 @@ export function App() {
                 </div>
               </section>
               <div className="module-grid">
-                {modules.map(({ icon: Icon, name, route: moduleRoute, stat, color }) => (
+                {modules.filter(({ route: moduleRoute }) => eligibleModules.some((item) => item.allowed && item.route === moduleRoute)).map(({ icon: Icon, name, route: moduleRoute, stat, color }) => (
                   <a
                     href={`#${moduleRoute}`}
                     className="module-card"

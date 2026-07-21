@@ -1,5 +1,7 @@
 import { loadChores, saveChores } from "./choreStorage";
 import { migrateTask, type LegacyTask, type Task, type TaskPriority } from "./taskDomain";
+import { assertCapabilityAvailable } from "./navigationEligibility";
+import { loadSessionAccount } from "./userAccounts";
 
 export type TaskFilter = {
   archived?: boolean;
@@ -42,6 +44,7 @@ export const getTaskByOccurrence = (occurrenceId: string) => read().find(task =>
 export const getTaskByDedupKey = (dedupKey: string) => read().find(task => task.dedupKey === dedupKey) ?? null;
 
 export function createTask(input: LegacyTask) {
+  assertCapabilityAvailable("capability.task-lifecycle", loadSessionAccount());
   if (!input.title.trim()) throw new Error("Task title is required.");
   const task = migrateTask(input);
   const existing = task.dedupKey ? getTaskByDedupKey(task.dedupKey) : null;
