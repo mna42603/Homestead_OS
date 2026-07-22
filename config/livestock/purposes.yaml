@@ -1,0 +1,10 @@
+version: 1
+purposes:
+  - { id: milk, label: Milk }
+  - { id: meat, label: Meat }
+  - { id: eggs, label: Eggs }
+  - { id: fiber, label: Fiber }
+  - { id: breeding, label: Breeding }
+  - { id: draft, label: Draft work }
+  - { id: pollination, label: Pollination }
+  - { id: companionship, label: Companionship }

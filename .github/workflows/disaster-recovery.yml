@@ -1,0 +1,73 @@
+name: Disaster recovery acceptance
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/disaster-recovery.yml"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "crates/core-api/**"
+      - "migrations/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "src/backupClient*"
+      - "src/Backup*"
+      - "src/RemoteBackup*"
+      - "docs/disaster-recovery-runbook.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  platform-drills:
+    name: ${{ matrix.os }} recovery candidate
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run focused frontend recovery tests
+        run: pnpm test -- src/backupClient.test.ts
+      - name: Build production web bundle
+        run: pnpm build
+      - name: Run all recovery and migration tests
+        run: cargo test -p core-api
+      - name: Run strict Rust lint
+        run: cargo clippy -p core-api -- -D warnings
+      - name: Build release host service
+        run: cargo build -p core-api --release
+      - name: Upload Windows recovery candidate
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: homestead-recovery-windows
+          if-no-files-found: error
+          path: |
+            target/release/core-api.exe
+            dist/
+            docs/disaster-recovery-runbook.md
+      - name: Upload macOS recovery candidate
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: homestead-recovery-macos
+          if-no-files-found: error
+          path: |
+            target/release/core-api
+            dist/
+            docs/disaster-recovery-runbook.md

@@ -640,16 +640,20 @@ async fn support_bundle(
     headers: HeaderMap,
 ) -> ApiResult<Json<SupportBundle>> {
     let (_, farm) = backup::manager_and_farm(&state, &headers).await?;
+    Ok(Json(build_support_bundle(&state, &farm).await?))
+}
+
+async fn build_support_bundle(state: &AppState, farm: &str) -> ApiResult<SupportBundle> {
     let installation: String =
         sqlx::query_scalar("SELECT installation_id FROM active_contexts WHERE farm_context_id=?")
-            .bind(&farm)
+            .bind(farm)
             .fetch_one(&state.database)
             .await
             .map_err(auth::internal_error)?;
-    let codes:Vec<(String,i64)>=sqlx::query_as("SELECT code,COUNT(*) FROM data_diagnostics WHERE farm_context_id=? AND resolved_at IS NULL GROUP BY code ORDER BY code").bind(&farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
-    let states:Vec<(String,i64)>=sqlx::query_as("SELECT status,COUNT(*) FROM backup_runs WHERE farm_context_id=? GROUP BY status ORDER BY status").bind(&farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
+    let codes:Vec<(String,i64)>=sqlx::query_as("SELECT code,COUNT(*) FROM data_diagnostics WHERE farm_context_id=? AND resolved_at IS NULL GROUP BY code ORDER BY code").bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
+    let states:Vec<(String,i64)>=sqlx::query_as("SELECT status,COUNT(*) FROM backup_runs WHERE farm_context_id=? GROUP BY status ORDER BY status").bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let fingerprint = hex::encode(Sha256::digest(installation.as_bytes()));
-    Ok(Json(SupportBundle{format:"homestead-support-bundle.v1",generated_at:Utc::now().to_rfc3339(),application_version:env!("CARGO_PKG_VERSION"),platform:std::env::consts::OS,installation_fingerprint:fingerprint[..16].into(),health:build_health(&state,&farm).await?,open_diagnostic_codes:codes,recent_backup_states:states,privacy:"aggregate counts and opaque fingerprint only; no paths, names, payloads, credentials, or log contents"}))
+    Ok(SupportBundle{format:"homestead-support-bundle.v1",generated_at:Utc::now().to_rfc3339(),application_version:env!("CARGO_PKG_VERSION"),platform:std::env::consts::OS,installation_fingerprint:fingerprint[..16].into(),health:build_health(state,farm).await?,open_diagnostic_codes:codes,recent_backup_states:states,privacy:"aggregate counts and opaque fingerprint only; no paths, names, payloads, credentials, or log contents"})
 }
 
 async fn insert_maintenance<T: Serialize>(
@@ -945,6 +949,18 @@ mod tests {
             client: reqwest::Client::new(),
             data_directory: root.path().to_string_lossy().into_owned(),
         };
+        sqlx::query(
+            "INSERT INTO data_diagnostics
+             (id, farm_context_id, severity, code, entity_type, entity_id, detail_json)
+             VALUES ('diagnostic:redaction', ?, 'warning', 'drill-warning',
+                     'account', 'Restore Owner',
+                     json_object('path', 'private-path-marker',
+                                 'credential', 'secret-value-marker'))",
+        )
+        .bind(&farm)
+        .execute(&state.database)
+        .await
+        .unwrap();
         let history_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM data_record_history")
             .fetch_one(&state.database)
             .await
@@ -986,5 +1002,16 @@ mod tests {
                 .unwrap()
                 .contains(root.path().to_string_lossy().as_ref())
         );
+        let support = serde_json::to_string(&build_support_bundle(&state, &farm).await.unwrap())
+            .expect("support bundle should serialize");
+        assert!(support.contains("drill-warning"));
+        for secret in [
+            "Restore Owner",
+            "private-path-marker",
+            "secret-value-marker",
+            root.path().to_string_lossy().as_ref(),
+        ] {
+            assert!(!support.contains(secret), "support bundle leaked {secret}");
+        }
     }
 }
