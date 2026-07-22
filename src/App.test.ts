@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
-import { countRemaining, shouldShowStartup } from './App';
+import { act, createElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { App, countRemaining, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -30,5 +32,41 @@ describe('shouldShowStartup', () => {
     expect(shouldShowStartup('')).toBe(true);
     expect(shouldShowStartup('#garden')).toBe(false);
     expect(shouldShowStartup('#sales-ad')).toBe(false);
+  });
+});
+describe('incomplete onboarding shell', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.clear();
+    sessionStorage.clear();
+    document.body.innerHTML = '';
+    window.location.hash = '#garden';
+    host = document.createElement('div');
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = '';
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it('redirects a normal route to setup and exposes only setup navigation', async () => {
+    await act(async () => { root.render(createElement(App)); });
+    await act(async () => { await new Promise((resolve) => window.setTimeout(resolve, 0)); });
+
+    expect(window.location.hash).toBe('#setup/profile');
+    const navigation = host.querySelector('[aria-label="Main navigation"]');
+    expect(navigation?.textContent).toContain('Homestead setup');
+    expect(navigation?.textContent).not.toContain('Garden');
+    expect(navigation?.textContent).not.toContain('Livestock');
+    expect(navigation?.textContent).not.toContain('Property');
+    expect(host.textContent).toContain('Finish setup to unlock your homestead.');
+    expect(host.querySelector('[aria-label="Search"]')).toBeNull();
   });
 });
