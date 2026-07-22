@@ -1,0 +1,30 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { initializeContextAuthority } from "./contextModel";
+import { createLocation, type LocationInput } from "./landModel";
+import { createAsset, type AssetInput } from "./assetStorage";
+import { createTask } from "./taskRepository";
+import { TodoPage } from "./TodoPage";
+
+const account = { id: "owner", username: "owner", display_name: "Owner", role: "owner", birth_date: null, sex: null, color: "#345", permissions: { "*": "manage" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" } as const;
+const locationInput: LocationInput = { householdId: null, type: "barn", subtype: "", name: "Machine shed", description: "", active: true, geometryKind: "logical", geometry: null, accuracyMeters: null, parentId: null, aliases: [], access: { visibility: "household", allowedParticipantIds: [], safetySensitive: false }, safetyNotes: "", source: { owner: "property", recordId: null }, temporary: false, seasonal: false, notes: "" };
+const assetInput = (locationId: string): AssetInput => ({ categoryId: "tractors-power", subtypeId: "utility-tractor", assetTypeId: "utility-tractor", name: "Blue tractor", description: "", assetTag: "T-1", manufacturer: "Deere", model: "4020", serialNumber: "SN", vin: "", parentAssetId: null, relationshipType: null, currentLocationId: locationId, currentLocation: "", ownershipStatus: "owned", lifecycleStatus: "active", conditionRating: "good", acquisitionDate: "", acquisitionVendor: "", inServiceDate: "", acquisitionCostCents: null, currentEstimatedValueCents: null, attributes: {}, source: { owner: "property", recordId: null }, maintenanceRecordIds: [], receiptIds: [], documentIds: [] });
+let host: HTMLDivElement, root: ReturnType<typeof createRoot>;
+beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true; localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = ""; window.innerWidth = 390; initializeContextAuthority(localStorage); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account)); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
+afterEach(async () => { await act(async () => root.unmount()); });
+
+describe("Task linked work UI", () => {
+  it("shows consistent field context, history routes, filters, and create/edit controls on mobile", async () => {
+    const location = createLocation(locationInput); expect(location.ok).toBe(true); if (!location.ok) return; const asset = createAsset(assetInput(location.location.id)); expect(asset.ok).toBe(true); if (!asset.ok) return;
+    createTask({ id: "task:linked", occurrenceId: "task:linked:occ", title: "Inspect tractor", done: false, primaryAssetId: asset.value.id, assigneeIds: [], workInstructions: "Check fluids", safetyNotes: "Lower loader", accessNotes: "Use east door", requiredEquipment: ["gloves"] });
+    await act(async () => root.render(<TodoPage />));
+    expect(host.textContent).toContain("Blue tractor"); expect(host.textContent).toContain("Machine shed"); expect(host.querySelector('[aria-label="Filter by asset"]')).toBeTruthy(); expect(host.querySelector('[aria-label="Filter by location"]')).toBeTruthy();
+    const taskButton = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Inspect tractor"))!; await act(async () => taskButton.click());
+    expect(host.textContent).toContain("Field context"); expect(host.textContent).toContain("Check fluids"); expect(host.textContent).toContain("Lower loader"); expect(host.textContent).toContain("Open asset"); expect(host.textContent).toContain("Open map");
+    const edit = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Edit")!; await act(async () => edit.click());
+    expect(host.textContent).toContain("Primary asset"); expect(host.textContent).toContain("Related assets"); expect(host.textContent).toContain("Location override"); expect(host.textContent).toContain("Required equipment");
+    expect([...host.querySelectorAll(".task-form .form-grid input,.task-form .form-grid select,.task-form .form-grid textarea")].every((control) => Boolean(control.closest("label") || control.getAttribute("aria-label")))).toBe(true);
+  });
+});

@@ -77,6 +77,8 @@ const uuid = () => crypto.randomUUID();
 
 export const loadLivestockGroups = (storage: Pick<Storage, "getItem"> = livestockStorage) =>
   read<LivestockGroup>(storage, LIVESTOCK_GROUPS_KEY);
+export const saveLivestockGroups = (groups: LivestockGroup[], storage: Pick<Storage, "setItem"> = livestockStorage) =>
+  write(storage, LIVESTOCK_GROUPS_KEY, groups);
 export const loadCountAdjustments = (storage: Pick<Storage, "getItem"> = livestockStorage) =>
   read<CountAdjustment>(storage, LIVESTOCK_COUNT_ADJUSTMENTS_KEY);
 

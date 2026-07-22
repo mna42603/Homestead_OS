@@ -27,18 +27,27 @@
 - {id: air-compressor, name: Air compressor, categoryId: tools, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
 - {id: hand-tool, name: Hand tool, categoryId: tools, mobile: true, depreciable: false, fields: [manufacturer, model]}
 - {id: livestock-equipment, name: Livestock equipment, categoryId: livestock-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
+- {id: portable-equipment, name: Portable equipment, categoryId: livestock-equipment, mobile: true, depreciable: true, fields: [manufacturer, model, serial-number]}
 - {id: irrigation-pump, name: Irrigation pump, categoryId: crop-irrigation, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
 - {id: barn, name: Barn, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type, foundation-type]}
 - {id: shed, name: Shed, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type]}
 - {id: workshop, name: Workshop, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type, foundation-type]}
 - {id: greenhouse, name: Greenhouse, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material]}
+- {id: coop, name: Coop, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material, roof-type]}
+- {id: livestock-shelter, name: Livestock shelter, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material]}
+- {id: handling-facility, name: Handling facility, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, construction-material]}
+- {id: module-linked-facility, name: Module-linked facility, categoryId: buildings, mobile: false, depreciable: true, fields: [year-built, building-square-feet, construction-material]}
 - {id: shipping-container, name: Shipping container, categoryId: storage, mobile: false, depreciable: true, fields: [manufacturer, serial-number]}
 - {id: grain-bin, name: Grain bin, categoryId: storage, mobile: false, depreciable: true, fields: [manufacturer, model, serial-number]}
 - {id: fence, name: Fence, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
 - {id: gate, name: Gate, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
 - {id: driveway, name: Driveway, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
+- {id: lane, name: Lane, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
+- {id: culvert, name: Culvert, categoryId: land-improvements, mobile: false, depreciable: true, fields: [construction-material]}
 - {id: pond, name: Pond, categoryId: land-improvements, mobile: false, depreciable: true, fields: []}
 - {id: well, name: Well, categoryId: water, mobile: false, depreciable: true, fields: [water-source]}
+- {id: water-system, name: Water system, categoryId: water, mobile: false, depreciable: true, fields: [manufacturer, model, water-source]}
+- {id: irrigation-system, name: Irrigation system, categoryId: crop-irrigation, mobile: false, depreciable: true, fields: [manufacturer, model, water-source]}
 - {id: septic-system, name: Septic system, categoryId: utilities, mobile: false, depreciable: true, fields: [year-built]}
 - {id: electrical-system, name: Electrical system, categoryId: utilities, mobile: false, depreciable: true, fields: [electrical-service-size]}
 - {id: solar-array, name: Solar array, categoryId: energy, mobile: false, depreciable: true, fields: [manufacturer, model, in-service-date]}
