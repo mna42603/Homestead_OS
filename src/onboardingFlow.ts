@@ -9,3 +9,15 @@ export function loadOnboardingProgress(storage: Pick<Storage, "getItem"> = local
 }
 export function saveOnboardingProgress(progress: OnboardingProgress, storage: Pick<Storage, "setItem"> = localStorage) { storage.setItem(ONBOARDING_PROGRESS_KEY, JSON.stringify(progress)); return progress; }
 export function firstIncompleteStep(completed: boolean[]): OnboardingStep { const index = completed.findIndex(value => !value); return (index < 0 ? 2 : index) as OnboardingStep; }
+
+import { createLocalParticipant, type IdentityParticipantType } from "./identityModel";
+export type QuickAddCategory = "household" | "dependent" | "worker";
+const QUICK_ADD_KEY = "homestead.onboarding.quick-add.v1";
+const quickType: Record<QuickAddCategory, IdentityParticipantType> = { household: "adult", dependent: "dependent", worker: "volunteer" };
+export function createQuickAddParticipants(items: Array<{ displayName: string; category: QuickAddCategory }>, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const prior = JSON.parse(storage.getItem(QUICK_ADD_KEY) || "{}") as Record<string, string>;
+  const created = { ...prior };
+  for (const item of items) { const name = item.displayName.trim(); if (!name) continue; const key = `${item.category}:${name.toLowerCase()}`; if (!created[key]) created[key] = createLocalParticipant({ displayName: name, type: quickType[item.category] }, storage).id; }
+  storage.setItem(QUICK_ADD_KEY, JSON.stringify(created));
+  return created;
+}
