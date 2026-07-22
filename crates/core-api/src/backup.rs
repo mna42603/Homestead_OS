@@ -92,7 +92,7 @@ struct SecretPolicy {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
-struct BackupManifest {
+pub(crate) struct BackupManifest {
     format: String,
     format_version: u32,
     backup_id: String,
@@ -109,6 +109,21 @@ struct BackupManifest {
     completeness: String,
     entries: Vec<ManifestEntry>,
     secret_policy: SecretPolicy,
+}
+
+impl BackupManifest {
+    pub(crate) fn backup_id(&self) -> &str {
+        &self.backup_id
+    }
+    pub(crate) fn data_schema_version(&self) -> i64 {
+        self.data_schema_version
+    }
+    pub(crate) fn installation_id(&self) -> &str {
+        &self.installation_id
+    }
+    pub(crate) fn farm_context_ids(&self) -> &[String] {
+        &self.farm_context_ids
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -377,7 +392,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/backup-destinations/{id}/test", post(test_destination))
 }
 
-async fn manager_and_farm(
+pub(crate) async fn manager_and_farm(
     state: &AppState,
     headers: &HeaderMap,
 ) -> ApiResult<(auth::UserRecord, String)> {
@@ -929,6 +944,57 @@ async fn create_sanitized_snapshot(state: &AppState, snapshot: &Path) -> ApiResu
     Ok(())
 }
 
+pub(crate) async fn create_restore_safety_backup(
+    state: &AppState,
+    farm: &str,
+    actor_id: &str,
+    destination_id: &str,
+    passphrase: &str,
+    restore_id: &str,
+) -> ApiResult<PathBuf> {
+    validate_passphrase(passphrase).map_err(bad_request)?;
+    let row = destination_by_id(state, farm, destination_id).await?;
+    let kind = DestinationKind::parse(&row.kind).map_err(bad_request)?;
+    let destination = FolderDestination::new(&row.path, kind).map_err(bad_request)?;
+    destination
+        .test()
+        .map_err(|message| auth::api_error(StatusCode::SERVICE_UNAVAILABLE, message))?;
+    let backup_id = format!("backup:safety:{}", restore_id.replace(':', "-"));
+    let staging_root = PathBuf::from(&state.data_directory).join(".backup-staging");
+    fs::create_dir_all(&staging_root).map_err(auth::internal_error)?;
+    let snapshot = staging_root.join(format!("{}.db", Uuid::new_v4()));
+    create_sanitized_snapshot(state, &snapshot).await?;
+    let result = create_encrypted_archive(
+        state,
+        farm,
+        &backup_id,
+        &snapshot,
+        passphrase,
+        &destination,
+        None,
+    )
+    .await;
+    let _ = fs::remove_file(&snapshot);
+    let (archive, manifest) = result?;
+    sqlx::query(
+        "INSERT INTO backup_runs
+         (id, farm_context_id, destination_id, kind, status, progress_percent,
+          archive_path, manifest_json, created_by_user_id, started_at, completed_at)
+         VALUES (?, ?, ?, 'full', 'complete', 100, ?, ?, ?,
+                 strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    )
+    .bind(&backup_id)
+    .bind(farm)
+    .bind(destination_id)
+    .bind(archive.to_string_lossy().as_ref())
+    .bind(serde_json::to_string(&manifest).map_err(auth::internal_error)?)
+    .bind(actor_id)
+    .execute(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    Ok(archive)
+}
+
 async fn verify_backup(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -1040,6 +1106,47 @@ fn decrypt_and_verify(encrypted: &[u8], passphrase: &str) -> BackupResult<Backup
     let bundle: BackupBundle = serde_json::from_slice(&plaintext)
         .map_err(|_| "The decrypted backup bundle is invalid.".to_owned())?;
     verify_bundle(bundle)
+}
+
+pub(crate) struct RestorePayload {
+    pub(crate) manifest: BackupManifest,
+    pub(crate) database: Vec<u8>,
+    pub(crate) attachments: Vec<(String, Vec<u8>)>,
+}
+
+pub(crate) fn read_restore_payload(path: &Path, passphrase: &str) -> BackupResult<RestorePayload> {
+    if !path.is_absolute()
+        || path.extension().and_then(|value| value.to_str()) != Some("age")
+        || !path.is_file()
+    {
+        return Err("The archive path must identify an existing .age backup file.".to_owned());
+    }
+    validate_passphrase(passphrase)?;
+    let identity = ScryptIdentity::new(SecretString::from(passphrase.to_owned()));
+    let encrypted =
+        fs::read(path).map_err(|_| "The backup archive could not be read.".to_owned())?;
+    let plaintext =
+        age::decrypt(&identity, &encrypted).map_err(|_| "Backup decryption failed.".to_owned())?;
+    let bundle: BackupBundle = serde_json::from_slice(&plaintext)
+        .map_err(|_| "The decrypted backup bundle is invalid.".to_owned())?;
+    let manifest = verify_bundle(bundle.clone())?;
+    let mut database = None;
+    let mut attachments = Vec::new();
+    for file in bundle.files {
+        let bytes =
+            hex::decode(file.data_hex).map_err(|_| "A backup entry is malformed.".to_owned())?;
+        if file.path == "data/homestead.db" {
+            database = Some(bytes);
+        } else if let Some(relative) = file.path.strip_prefix("attachments/") {
+            validate_bundle_path(relative)?;
+            attachments.push((relative.to_owned(), bytes));
+        }
+    }
+    Ok(RestorePayload {
+        manifest,
+        database: database.ok_or_else(|| "The backup database is missing.".to_owned())?,
+        attachments,
+    })
 }
 
 fn verify_bundle(bundle: BackupBundle) -> BackupResult<BackupManifest> {
@@ -1376,6 +1483,28 @@ mod tests {
         .execute(&state.database)
         .await
         .expect("destination history fixture should insert");
+        let safety = create_restore_safety_backup(
+            &state,
+            &farm,
+            "user:backup",
+            "backup-destination:test",
+            passphrase,
+            "restore:test",
+        )
+        .await
+        .expect("restore safety backup should be created");
+        decrypt_and_verify(
+            &fs::read(safety).expect("safety archive should read"),
+            passphrase,
+        )
+        .expect("safety archive should verify");
+        let safety_status: String = sqlx::query_scalar(
+            "SELECT status FROM backup_runs WHERE id='backup:safety:restore-test'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("safety history should persist");
+        assert_eq!(safety_status, "complete");
         sqlx::query(
             "INSERT INTO backup_runs
              (id, farm_context_id, destination_id, status, cancellation_requested)

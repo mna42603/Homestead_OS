@@ -3,9 +3,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   activeBackup,
+  applyRestore,
   cancelBackup,
   createFullBackup,
   platformPathGuidance,
+  previewRestore,
+  rollbackRestore,
   testBackupDestination,
 } from "./backupClient";
 
@@ -47,5 +50,29 @@ describe("backup management client", () => {
     expect(fetchMock.mock.calls.every(([, init]) =>
       (init?.headers as Record<string, string>).Authorization === "Bearer session-token"
     )).toBe(true);
+  });
+
+  it("keeps restore preview, apply, and rollback as separate confirmed operations", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(JSON.stringify({ restoreId: "restore:test" }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ restoreId: "restore:test", status: "complete" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ restoreId: "restore:test", status: "rolled-back" }), { status: 200 }));
+    await previewRestore({
+      archivePath: "D:\\backup.age", passphrase: "correct horse battery staple",
+      mode: "selected", selectedOwners: ["tasks"],
+    });
+    await applyRestore("restore:test", {
+      passphrase: "correct horse battery staple", safetyDestinationId: "destination:safe",
+      confirmation: "backup:test", resolutions: { "record:one": "keep-current" },
+    });
+    await rollbackRestore("restore:test", "correct horse battery staple");
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "/api/restores/preview",
+      "/api/restores/restore%3Atest/apply",
+      "/api/restores/restore%3Atest/rollback",
+    ]);
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({
+      passphrase: "correct horse battery staple", confirmation: "ROLLBACK restore:test",
+    }));
   });
 });
