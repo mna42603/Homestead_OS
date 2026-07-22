@@ -39,7 +39,7 @@ export function OnboardingPage() {
       saveLocationSetup(location); setProfile(saveHomesteadProfile({ ...profile, postalCode: location.postalCode, address: location.address, propertyAcres: location.acreageChoice === "known" ? location.acreage : null })); persist(2); return;
     }
     if (!selected.length) { setMessage("Choose at least one available module."); return; }
-    applyOnboardingModules(selected); const done = saveOnboardingProgress({ version: progress.version, completed: [true, true, true], currentStep: 2 }); setProgress(done); window.location.hash = "overview";
+    setProfile(saveHomesteadProfile({ ...profile, interests: selected })); applyOnboardingModules(selected); const done = saveOnboardingProgress({ version: progress.version, completed: [true, true, true], currentStep: 2 }); setProgress(done); window.location.hash = "overview";
   }
   const chooseLogo = (file?: File) => { if (!file) return; if (!file.type.startsWith("image/") || file.size > 2_000_000) { setMessage("Use an image logo smaller than 2 MB."); return; } const reader = new FileReader(); reader.onload = () => update("logoDataUrl", String(reader.result)); reader.readAsDataURL(file); };
   return <main className="onboarding-page">
@@ -52,3 +52,4 @@ export function OnboardingPage() {
     <div className="setup-save"><button type="button" disabled={step === 0} onClick={() => persist((step - 1) as OnboardingStep, false)}>Back</button><div><button type="button" onClick={() => { saveOnboardingProgress({ ...progress, currentStep: step }); window.location.hash = "overview"; }}>Set up later</button><button className="primary" type="button" onClick={continueStep}>{step === 2 ? <><Save/>Finish setup</> : "Continue"}</button></div></div>
   </main>;
 }
+
