@@ -1,0 +1,102 @@
+// @vitest-environment jsdom
+
+import { beforeEach, describe, expect, it } from "vitest";
+import { allEvents } from "./eventRepository";
+import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
+import { createLivestockGroup } from "./livestockGroups";
+import {
+  createLivestockCareRoutine,
+  deleteLivestockCareRoutine,
+  listLivestockCareRoutines,
+  upcomingLivestockWork,
+  updateLivestockCareRoutine,
+  type LivestockCareRoutine,
+} from "./livestockCareRoutines";
+import { completeTaskOccurrence } from "./taskOperations";
+import { getTask, listTasks, updateTask } from "./taskRepository";
+import type { Participant } from "./participants";
+
+const animal: AnimalIdentity = {
+  schemaVersion: 1, trackingMode: "individual", id: "animal-routine", name: "Dolly",
+  speciesId: "goats", breedId: null, purposeIds: ["milk"], tag: "", age: "3 years",
+  sex: "Female", location: "North", weight: "120 lb", status: "Healthy", careRoutines: [],
+};
+const owner: Participant = { id: "owner", accountId: "owner", displayName: "Owner", color: "#345", type: "owner", active: true, updatedAt: "", inactiveLabel: "Owner" };
+const baseRoutine = (id: string, outputType: "actionable" | "informational" = "actionable"): Omit<LivestockCareRoutine, "enabled" | "deleted" | "lifecycleHistory"> => ({
+  id, kind: "inspection", title: "Inspect animal", description: "Routine inspection",
+  dueDate: "2026-08-15", time: "08:00", recurrence: "weekly", intervalDays: null,
+  recurrenceEndDate: null, recurrenceCount: 4, reminderMinutes: 60, assigneeIds: [],
+  outputType, visibility: "household", verificationRequired: true,
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  saveAnimalRecords([animal], localStorage);
+  createLivestockGroup({
+    name: "Doe herd", groupType: "herd", composition: [{ speciesId: "goats", breedId: null, count: 5 }],
+    sexDistribution: { female: 5, male: 0, unknown: 0 }, ageRange: { minimum: 1, maximum: 5, unit: "years" },
+    hatchRange: null, purposeIds: ["milk"], status: "active", source: "Opening", location: "North", careRoutines: [],
+  }, { operationId: "open-routine-herd", groupId: "group-routine" }, localStorage);
+});
+
+describe("configurable livestock care routine lifecycle", () => {
+  it("does not create routines or outputs merely because livestock records exist", () => {
+    expect(listLivestockCareRoutines({ type: "animal", id: animal.id }, localStorage)).toEqual([]);
+    expect(listTasks({})).toEqual([]);
+    expect(allEvents()).toEqual([]);
+  });
+
+  it("creates exactly one configured output with stable source, routine, and occurrence IDs", () => {
+    const first = createLivestockCareRoutine({ type: "animal", id: animal.id }, baseRoutine("inspect-1"), localStorage);
+    const replay = createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("inspect-1"), title: "Ignored replay" }, localStorage);
+    const tasks = listTasks({});
+
+    expect(first).toMatchObject({ ok: true, replayed: false });
+    expect(replay).toMatchObject({ ok: true, replayed: true });
+    expect(tasks).toHaveLength(1);
+    expect(allEvents()).toHaveLength(0);
+    expect(tasks[0]).toMatchObject({ source: "livestock", sourceRecordId: animal.id, sourceRoutineId: "inspect-1", verificationRequired: true, recurrence: "weekly", reminderMinutes: 60 });
+    expect(tasks[0].occurrenceId).toBeTruthy();
+  });
+
+  it("updates shared source fields without replacing IDs or user overrides", () => {
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, baseRoutine("inspect-update"), localStorage);
+    const task = listTasks({})[0];
+    updateTask(task.id, { title: "My overridden title", userOverriddenFields: ["title"] });
+    const updated = updateLivestockCareRoutine({ type: "animal", id: animal.id }, "inspect-update", {
+      title: "Source title", dueDate: "2026-08-20", reminderMinutes: 15,
+    }, "Schedule changed", localStorage);
+    const saved = getTask(task.id);
+
+    expect(updated).toMatchObject({ ok: true, routine: { dueDate: "2026-08-20" } });
+    expect(saved).toMatchObject({ id: task.id, occurrenceId: task.occurrenceId, title: "My overridden title", dueDate: "2026-08-20", reminderMinutes: 15, syncStatus: "overridden" });
+    expect(listTasks({})).toHaveLength(1);
+  });
+
+  it("supports informational group routines and upcoming work projections", () => {
+    createLivestockCareRoutine({ type: "group", id: "group-routine" }, baseRoutine("water-check", "informational"), localStorage);
+    const work = upcomingLivestockWork("group-routine", "2026-08-01");
+
+    expect(listTasks({})).toHaveLength(0);
+    expect(allEvents()).toHaveLength(1);
+    expect(work).toMatchObject({ tasks: [], events: [expect.objectContaining({ sourceRoutineId: "water-check" })] });
+  });
+
+  it("disables future work and deletes routines without losing completed task history", () => {
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("completed-care"), verificationRequired: false, assigneeIds: ["owner"], visibility: "assigned" }, localStorage);
+    const completedTask = listTasks({})[0];
+    expect(completeTaskOccurrence(completedTask.id, { actorId: "owner", participants: [owner], surface: "livestock" as never }).ok).toBe(true);
+    const deleted = deleteLivestockCareRoutine({ type: "animal", id: animal.id }, "completed-care", "Routine retired", localStorage);
+
+    expect(deleted).toMatchObject({ ok: true, routine: { enabled: false, deleted: true } });
+    expect(getTask(completedTask.id)?.completionHistory).toHaveLength(1);
+    expect(getTask(completedTask.id)?.done).toBe(true);
+    expect(listLivestockCareRoutines({ type: "animal", id: animal.id }, localStorage)[0].lifecycleHistory.map((item) => item.action)).toEqual(["created", "deleted"]);
+
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, baseRoutine("disabled-care"), localStorage);
+    const future = listTasks({}).find((task) => task.sourceRoutineId === "disabled-care")!;
+    updateLivestockCareRoutine({ type: "animal", id: animal.id }, "disabled-care", { enabled: false }, "Season ended", localStorage);
+    expect(getTask(future.id)).toMatchObject({ archived: true, sourceEnabled: false, syncStatus: "disabled" });
+  });
+});

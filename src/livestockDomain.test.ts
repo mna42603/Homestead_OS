@@ -34,7 +34,7 @@ describe("livestock catalog and identity foundation", () => {
       capabilities: { "capability.enabled-species": { enabled: true, value: ["goats"] } },
     }, localStorage);
     const historical: AnimalIdentity = {
-      schemaVersion: 1, id: "animal:sheep", name: "Dolly", speciesId: "sheep",
+      schemaVersion: 1, trackingMode: "individual", id: "animal:sheep", name: "Dolly", speciesId: "sheep",
       breedId: "sheep-katahdin", purposeIds: ["fiber"], tag: "", age: "3 years",
       sex: "Female", location: "North", weight: "120 lb", status: "Healthy",
     };
@@ -69,15 +69,16 @@ describe("livestock catalog and identity foundation", () => {
 
   it("keeps poultry fields optional on the shared animal identity", () => {
     const chicken: AnimalIdentity = {
-      schemaVersion: 1, id: "animal:hen", name: "Red", speciesId: "chickens",
+      schemaVersion: 1, trackingMode: "individual", id: "animal:hen", name: "Red", speciesId: "chickens",
       breedId: "chickens-rhode-island-red", purposeIds: ["eggs"], tag: "42",
       age: "1 year", sex: "Female", location: "Coop", weight: "6 lb",
       status: "Healthy", poultry: { legBand: "42", layingStatus: "laying" },
     };
     const goat: AnimalIdentity = {
       ...chicken, id: "animal:goat", name: "June", speciesId: "goats",
-      breedId: "goats-nigerian-dwarf", poultry: undefined,
+      breedId: "goats-nigerian-dwarf",
     };
+    delete goat.poultry;
     saveAnimalRecords([chicken, goat], localStorage);
     expect(loadAnimalRecords(localStorage)).toEqual([chicken, goat]);
   });

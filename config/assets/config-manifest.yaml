@@ -1,6 +1,6 @@
 
 schemaVersion: 1
-datasetVersion: 2026.07.13
+datasetVersion: 2026.07.20
 files:
   categories: asset-categories.yaml
   types: asset-types.yaml

@@ -21,6 +21,7 @@ export type PoultryIdentityFields = {
 
 export type AnimalIdentity = {
   schemaVersion: 1;
+  trackingMode?: "individual";
   id: string;
   name: string;
   speciesId: string | null;
@@ -122,6 +123,7 @@ function normalizeAnimal(value: unknown, index: number, sourceKey: string) {
     : undefined;
   const animal: AnimalIdentity = {
     schemaVersion: 1,
+    trackingMode: "individual",
     id,
     name: text(input.name) || "Unnamed animal",
     speciesId: resolvedSpecies.id,
