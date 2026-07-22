@@ -21,3 +21,9 @@ export function createQuickAddParticipants(items: Array<{ displayName: string; c
   storage.setItem(QUICK_ADD_KEY, JSON.stringify(created));
   return created;
 }
+
+export type AcreageChoice = "known" | "unknown" | "not-applicable";
+export type LocationSetup = { postalCode: string; address: string; acreageChoice: AcreageChoice; acreage: number | null };
+const LOCATION_KEY = "homestead.onboarding.location.v1";
+export function loadLocationSetup(storage: Pick<Storage, "getItem"> = localStorage): LocationSetup { try { const value = JSON.parse(storage.getItem(LOCATION_KEY) || "null"); if (value && typeof value === "object") return { postalCode: typeof value.postalCode === "string" ? value.postalCode : "", address: typeof value.address === "string" ? value.address : "", acreageChoice: ["known","unknown","not-applicable"].includes(value.acreageChoice) ? value.acreageChoice : "unknown", acreage: typeof value.acreage === "number" ? value.acreage : null }; } catch {} return { postalCode: "", address: "", acreageChoice: "unknown", acreage: null }; }
+export function saveLocationSetup(value: LocationSetup, storage: Pick<Storage, "setItem"> = localStorage) { storage.setItem(LOCATION_KEY, JSON.stringify(value)); return value; }
