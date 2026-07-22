@@ -18,6 +18,7 @@ mod backup_operations;
 mod context;
 mod data_platform;
 mod restore;
+mod remote_backup;
 mod storage;
 mod weather;
 
@@ -88,6 +89,7 @@ fn app(state: AppState) -> Router {
         .merge(backup::routes())
         .merge(backup_operations::routes())
         .merge(restore::routes())
+        .merge(remote_backup::routes())
         .merge(data_platform::routes())
         .with_state(state)
         .layer(cors)

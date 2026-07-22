@@ -24,7 +24,7 @@ const routes: Record<string, RouteDefinition> = {
   "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/land", "setup/weather", "setup/users", "setup/network", "landmap", "weather-settings"], supportedClients: everyClient },
   "module.tasks": { moduleId: "module.tasks", route: "tasks", label: "Tasks", capabilityId: "capability.task-lifecycle", section: "homestead", supportedClients: everyClient },
   "module.calendar": { moduleId: "module.calendar", route: "calendar", label: "Calendar", capabilityId: "capability.calendar-events", section: "homestead", supportedClients: everyClient },
-  "module.livestock": { moduleId: "module.livestock", route: "livestock", label: "Livestock", capabilityId: "capability.livestock-records", section: "modules", aliases: ["animal-profile", "sales-ad"], supportedClients: everyClient },
+  "module.livestock": { moduleId: "module.livestock", route: "livestock", label: "Livestock", capabilityId: "capability.livestock-records", section: "modules", aliases: ["animal-profile", "sales-ad", "poultry", "poultry-dashboard", "flocks"], supportedClients: everyClient },
   "module.garden": { moduleId: "module.garden", route: "garden", label: "Garden", capabilityId: "capability.growing-areas", section: "modules", supportedClients: everyClient },
   "module.property": { moduleId: "module.property", route: "property", label: "Property", capabilityId: "capability.property-assets", section: "modules", supportedClients: everyClient },
   "module.weather": { moduleId: "module.weather", route: "weather-history", label: "Weather", capabilityId: "capability.weather-history", section: "modules", supportedClients: everyClient },
@@ -48,6 +48,11 @@ export function navigationEligibility(account: UserAccount | null, storage: Pick
 export function navigationEligibilityForRoute(route: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop") {
   const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
   return definition ? navigationEligibility(account, storage, client).find((item) => item.moduleId === definition.moduleId) ?? null : null;
+}
+
+export function canonicalNavigationRoute(route: string) {
+  const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
+  return definition?.aliases?.includes(route) ? definition.route : route;
 }
 
 export function canCreateForCapability(capabilityId: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {

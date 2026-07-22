@@ -2,6 +2,7 @@ import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { purposeIds, speciesIds } from "./livestockCatalog";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
 export const SETTINGS_STORAGE_KEY = "hearthland.settings.v1";
@@ -46,7 +47,7 @@ export const moduleRegistry = freeze<ModuleDefinition>([
   { id: "module.setup", name: "Homestead setup", defaultEnabled: true, required: true },
   { id: "module.tasks", name: "Tasks", defaultEnabled: true, required: true },
   { id: "module.calendar", name: "Calendar", defaultEnabled: true, required: true },
-  { id: "module.livestock", name: "Livestock and poultry", defaultEnabled: true, required: false },
+  { id: "module.livestock", name: "Livestock", defaultEnabled: true, required: false },
   { id: "module.garden", name: "Garden", defaultEnabled: true, required: false },
   { id: "module.property", name: "Property and assets", defaultEnabled: true, required: false },
   { id: "module.weather", name: "Weather", defaultEnabled: true, required: false },
@@ -64,9 +65,9 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.workforce-management", moduleId: "module.tasks", name: "Workforce assignment", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.calendar-events", moduleId: "module.calendar", name: "Calendar events", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.livestock-records", moduleId: "module.livestock", name: "Livestock records", kind: "boolean", defaultEnabled: true, defaultValue: true },
-  { id: "capability.poultry-records", moduleId: "module.livestock", name: "Poultry records", kind: "boolean", defaultEnabled: true, defaultValue: true },
-  { id: "capability.enabled-species", moduleId: "module.livestock", name: "Enabled species", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["cattle", "goats", "sheep", "pigs", "horses", "rabbits", "bees", "chickens", "ducks", "turkeys", "geese", "quail"] },
-  { id: "capability.production-purposes", moduleId: "module.livestock", name: "Production purposes", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: ["milk", "meat", "eggs", "fiber", "breeding", "draft", "pollination", "companionship"] },
+  { id: "capability.poultry-records", moduleId: "module.livestock", name: "Poultry identity fields", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.enabled-species", moduleId: "module.livestock", name: "Enabled species", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: speciesIds },
+  { id: "capability.production-purposes", moduleId: "module.livestock", name: "Production purposes", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: purposeIds },
   { id: "capability.livestock-health", moduleId: "module.livestock", name: "Health and treatment records", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.livestock-breeding", moduleId: "module.livestock", name: "Breeding records", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.livestock-grazing", moduleId: "module.livestock", name: "Grazing and movement", kind: "boolean", defaultEnabled: false, defaultValue: false },

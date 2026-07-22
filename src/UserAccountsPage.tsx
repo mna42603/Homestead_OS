@@ -14,7 +14,7 @@ const roles: Array<{ id: AccountRole; label: string; detail: string }> = [
   { id: 'employee', label: 'Employee', detail: 'Receives assigned work and permitted farm modules.' },
   { id: 'volunteer', label: 'Volunteer', detail: 'Receives limited assigned work without family competition.' },
 ];
-const modules = [['tasks', 'Tasks'], ['calendar', 'Calendar'], ['livestock', 'Livestock'], ['poultry', 'Poultry'], ['garden', 'Garden'], ['property', 'Property'], ['land', 'Land management'], ['weather', 'Weather']] as const;
+const modules = [['tasks', 'Tasks'], ['calendar', 'Calendar'], ['livestock', 'Livestock'], ['garden', 'Garden'], ['property', 'Property'], ['land', 'Land management'], ['weather', 'Weather']] as const;
 const blankAccount = (): CreateAccount => ({ username: '', display_name: '', password: '', role: 'child', birth_date: '', sex: '', color: '#6c8c67', permissions: { tasks: 'participate', calendar: 'participate' } });
 
 export function UserAccountsPage() {

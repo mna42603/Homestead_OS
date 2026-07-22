@@ -1087,7 +1087,7 @@ mod tests {
         database
     }
 
-    async fn seed_owner_and_record(database: &SqlitePool, user: &str, payload: &str) -> String {
+    async fn seed_owner(database: &SqlitePool, user: &str) -> String {
         sqlx::query(
             "INSERT INTO users (id, username, display_name, role, password_hash)
              VALUES (?, ?, 'Restore Owner', 'owner', 'verifier')",
@@ -1101,6 +1101,11 @@ mod tests {
             .fetch_one(database)
             .await
             .expect("active farm should exist");
+        farm
+    }
+
+    async fn seed_owner_and_record(database: &SqlitePool, user: &str, payload: &str) -> String {
+        let farm = seed_owner(database, user).await;
         sqlx::query(
             "INSERT INTO data_records
              (id, farm_context_id, owner, record_type, schema_version, record_version, payload_json)
@@ -1228,5 +1233,137 @@ mod tests {
         .await
         .expect("authorization should remain valid");
         assert_eq!(owner_memberships, 1);
+    }
+
+    #[tokio::test]
+    async fn clean_install_restore_preserves_history_source_links_and_attachments() {
+        let directory = TempDir::new().expect("temporary drill directory should open");
+        let source_path = directory.path().join("source-clean.db");
+        let target_path = directory.path().join("target-clean.db");
+        let source = file_database(&source_path).await;
+        let source_farm =
+            seed_owner_and_record(&source, "user:source-clean", r#"{"title":"field drill"}"#).await;
+        sqlx::query(
+            "UPDATE data_records
+             SET source_owner='calendar', source_record_id='event:drill',
+                 source_routine_id='routine:drill'
+             WHERE id='record:restore'",
+        )
+        .execute(&source)
+        .await
+        .expect("source links should update");
+        let attachment_path = "attachments/tasks/drill-evidence.txt";
+        let attachment_bytes = b"verified disaster recovery evidence".to_vec();
+        sqlx::query(
+            "INSERT INTO attachment_metadata
+             (id, farm_context_id, owner, record_id, file_name, media_type,
+              byte_length, content_hash, relative_path)
+             VALUES ('attachment:drill', ?, 'tasks', 'record:restore',
+                     'drill-evidence.txt', 'text/plain', ?, 'drill-hash', ?)",
+        )
+        .bind(&source_farm)
+        .bind(attachment_bytes.len() as i64)
+        .bind(attachment_path)
+        .execute(&source)
+        .await
+        .expect("attachment metadata should insert");
+        let source_history: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_record_history
+             WHERE farm_context_id=? AND record_id='record:restore'",
+        )
+        .bind(&source_farm)
+        .fetch_one(&source)
+        .await
+        .expect("source history should be queryable");
+        assert!(source_history > 0);
+        source.close().await;
+
+        let target = file_database(&target_path).await;
+        let target_farm = seed_owner(&target, "user:bootstrap-clean").await;
+        let state = AppState {
+            database: target,
+            client: reqwest::Client::new(),
+            data_directory: directory.path().to_string_lossy().into_owned(),
+        };
+        let migrations_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+            .fetch_one(&state.database)
+            .await
+            .expect("migration history should be queryable");
+
+        for attempt in 0..2 {
+            apply_database(
+                &state,
+                &source_path,
+                &target_farm,
+                &source_farm,
+                &RestoreMode::NewInstallation,
+                &[],
+                &HashMap::new(),
+            )
+            .await
+            .expect("clean-install restore should be repeatable");
+            stage_attachments(
+                &state,
+                "restore:clean-install-drill",
+                &[(attachment_path.to_owned(), attachment_bytes.clone())],
+            )
+            .expect("attachment should stage");
+            assert_eq!(
+                commit_attachments(
+                    &state,
+                    "restore:clean-install-drill",
+                    &[(attachment_path.to_owned(), attachment_bytes.clone())],
+                )
+                .expect("attachment should commit"),
+                1
+            );
+            assert_eq!(
+                integrity_checks(&state)
+                    .await
+                    .expect("restored installation should pass integrity checks"),
+                (0, 0, 1)
+            );
+            if attempt == 0 {
+                sqlx::migrate!("../../migrations")
+                    .run(&state.database)
+                    .await
+                    .expect("repeated package migration should be a no-op");
+            }
+        }
+
+        let restored_links: (Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT source_owner, source_record_id, source_routine_id
+             FROM data_records WHERE id='record:restore'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("restored source links should be queryable");
+        assert_eq!(
+            restored_links,
+            (
+                Some("calendar".into()),
+                Some("event:drill".into()),
+                Some("routine:drill".into())
+            )
+        );
+        let restored_history: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_record_history
+             WHERE farm_context_id=? AND record_id='record:restore'",
+        )
+        .bind(&target_farm)
+        .fetch_one(&state.database)
+        .await
+        .expect("restored history should be queryable");
+        assert_eq!(restored_history, source_history);
+        let migrations_after: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+            .fetch_one(&state.database)
+            .await
+            .expect("migration history should remain queryable");
+        assert_eq!(migrations_after, migrations_before);
+        assert_eq!(
+            fs::read(directory.path().join(attachment_path))
+                .expect("restored attachment should be readable"),
+            attachment_bytes
+        );
     }
 }
