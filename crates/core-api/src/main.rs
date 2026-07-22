@@ -14,6 +14,7 @@ use std::{
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 mod auth;
 mod backup;
+mod backup_operations;
 mod context;
 mod data_platform;
 mod restore;
@@ -85,6 +86,7 @@ fn app(state: AppState) -> Router {
         )
         .merge(auth::routes())
         .merge(backup::routes())
+        .merge(backup_operations::routes())
         .merge(restore::routes())
         .merge(data_platform::routes())
         .with_state(state)

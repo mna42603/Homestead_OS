@@ -9,6 +9,9 @@ import {
   platformPathGuidance,
   previewRestore,
   rollbackRestore,
+  evaluateBackupPolicies,
+  previewBackupRepair,
+  createSupportBundle,
   testBackupDestination,
 } from "./backupClient";
 
@@ -74,5 +77,19 @@ describe("backup management client", () => {
     expect(fetchMock.mock.calls[2][1]?.body).toBe(JSON.stringify({
       passphrase: "correct horse battery staple", confirmation: "ROLLBACK restore:test",
     }));
+  });
+
+  it("uses manager-only operation routes without sending backup credentials", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response("[]", { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ operationId: "maintenance:test", actions: [], reclaimBytes: 0 }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ format: "homestead-support-bundle.v1" }), { status: 200 }));
+    await evaluateBackupPolicies();
+    await previewBackupRepair();
+    await createSupportBundle();
+    expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
+      "/api/backup-policies/evaluate", "/api/backup-repair/preview", "/api/backup-support-bundle",
+    ]);
+    expect(fetchMock.mock.calls.map(call => call[1]?.body)).toEqual([undefined, undefined, undefined]);
   });
 });
