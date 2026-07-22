@@ -32,3 +32,15 @@ import { updateModuleState } from "./settingsRegistry";
 export type OnboardingModule = "garden" | "livestock" | "property" | "household";
 const moduleIds: Record<OnboardingModule, string> = { garden: "module.garden", livestock: "module.livestock", property: "module.property", household: "module.household" };
 export function applyOnboardingModules(selected: OnboardingModule[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { const wanted = new Set(selected); return (Object.keys(moduleIds) as OnboardingModule[]).map(key => ({ key, state: updateModuleState(moduleIds[key], wanted.has(key), storage, null) })); }
+
+import { loadHomesteadProfile } from "./homesteadProfile";
+const LEGACY_MIGRATION_KEY = "homestead.onboarding.migration.v1";
+export function migrateLegacyOnboardingConfiguration(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  if (storage.getItem(LEGACY_MIGRATION_KEY) === "complete") return { migrated: false, conflicts: [] as string[] };
+  const profile = loadHomesteadProfile();
+  const allowed = profile.interests.filter((id): id is OnboardingModule => ["garden", "livestock", "property", "household"].includes(id));
+  if (allowed.length) applyOnboardingModules(allowed, storage);
+  saveLocationSetup({ postalCode: profile.postalCode, address: profile.address, acreageChoice: profile.propertyAcres === null ? "unknown" : "known", acreage: profile.propertyAcres }, storage);
+  storage.setItem(LEGACY_MIGRATION_KEY, "complete");
+  return { migrated: Boolean(allowed.length || profile.postalCode || profile.address || profile.propertyAcres !== null), conflicts: [] as string[] };
+}

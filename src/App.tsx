@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CalendarDays,
@@ -36,6 +36,7 @@ import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
+import { migrateLegacyOnboardingConfiguration } from "./onboardingFlow";
 import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
@@ -80,6 +81,7 @@ export function shouldShowStartup(hash: string): boolean {
 }
 
 export function App() {
+  useEffect(() => { migrateLegacyOnboardingConfiguration(); }, []);
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
   const [chores, setChores] = useState(() => loadChores(initialChores));
@@ -148,7 +150,7 @@ export function App() {
   }, [menuOpen]);
   useEffect(() => {
     let active = true;
-    document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
+    document.title = homestead.name.trim() ? `${homestead.name.trim()} Â· Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
     return () => { active = false; };
   }, [homestead.logoDataUrl, homestead.name]);
@@ -255,7 +257,7 @@ export function App() {
           >
             <Menu />
           </button>
-          {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : <>
+          {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview Â· LOCAL</div> : <>
             <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
             <button className="icon-button" aria-label="Notifications"><Bell /><i /></button>
           </>}
@@ -287,7 +289,7 @@ export function App() {
                 <div>
                   <p>{today || "Today"}</p>
                   <h1>Welcome to {homesteadName}.</h1>
-                  <span>Here’s what’s happening around the homestead.</span>
+                  <span>Hereâ€™s whatâ€™s happening around the homestead.</span>
                 </div>
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
@@ -303,7 +305,7 @@ export function App() {
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               <section className="section-head">
                 <div>
-                  <h2>Today’s chores</h2>
+                  <h2>Todayâ€™s chores</h2>
                   <p>{remaining} left to finish</p>
                 </div>
                 <a href="#tasks">
@@ -328,7 +330,7 @@ export function App() {
                     <span className={`task-dot ${chore.tone}`} />
                     <div>
                       <h3>{chore.title}</h3>
-                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` · ${taskWorkLabel(chore).locationName}` : ""}</p>
+                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` Â· ${taskWorkLabel(chore).locationName}` : ""}</p>
                     </div>
                     <time>{chore.time}</time>
                   </article>
@@ -418,5 +420,6 @@ export function App() {
     </>
   );
 }
+
 
 

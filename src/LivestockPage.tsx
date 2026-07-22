@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+﻿import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users } from "lucide-react";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
 import {
@@ -269,12 +269,12 @@ export function LivestockPage() {
   }
 
   return <div className="livestock-page">
-    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#sales-ad">Create sales ad</a><button disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className="primary" disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#setup/profile">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className="primary" disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
     {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
     {(migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
     <div className="livestock-stats">
-      <article><span className="stat-icon"><Tag /></span><div><small>Reconciled total</small><strong>{reconciliation.total}</strong><p>{reconciliation.individualTotal} individual · {reconciliation.groupTotal} group-managed</p></div></article>
+      <article><span className="stat-icon"><Tag /></span><div><small>Reconciled total</small><strong>{reconciliation.total}</strong><p>{reconciliation.individualTotal} individual Â· {reconciliation.groupTotal} group-managed</p></div></article>
       <article><span className="stat-icon green"><HeartPulse /></span><div><small>Health status</small><strong>{animals.filter((animal) => animal.status === "Healthy").length} healthy</strong><p>{animals.filter((animal) => animal.status !== "Healthy").length} needs watching</p></div></article>
       <article><div><small>Active groups</small><strong>{groups.filter((group) => group.status !== "closed" && group.status !== "merged").length}</strong><p>Herds, flocks, and cohorts</p></div></article>
       <article><div><small>Count integrity</small><strong>{reconciliation.invalidGroups.length ? "Review" : "Balanced"}</strong><p>{adjustments.length} immutable adjustments</p></div></article>
@@ -286,10 +286,10 @@ export function LivestockPage() {
         const composition = currentGroupComposition(group.id, adjustments);
         return <article className="group-row" key={group.id}>
           <span className="group-avatar"><Users /></span>
-          <div><h3>{group.name}</h3><p>{group.groupType.replaceAll("-", " ")} · {group.location}</p></div>
+          <div><h3>{group.name}</h3><p>{group.groupType.replaceAll("-", " ")} Â· {group.location}</p></div>
           <div><small>Count</small><b>{count}</b></div>
           <div><small>Composition</small><b>{composition.map((item) => speciesDefinition(item.speciesId)?.label + " " + item.count).join(", ") || "Empty"}</b></div>
-          <div><small>Status / source</small><b>{group.status} · {group.source || "Not recorded"}</b></div>
+          <div><small>Status / source</small><b>{group.status} Â· {group.source || "Not recorded"}</b></div>
           <button disabled={group.status === "merged" || group.status === "closed"} onClick={() => openGroupAction(group.id)}><ArrowRightLeft />Record change</button>
         </article>;
       })}
@@ -302,9 +302,9 @@ export function LivestockPage() {
     <section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
       {visible.map((animal) => <article className="animal-row animal-row-link" key={animal.id} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
         <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
-        <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} · {animalBreedLabel(animal)}</p></div>
+        <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} Â· {animalBreedLabel(animal)}</p></div>
         <div><small>Species</small><b>{animalSpeciesLabel(animal)}</b></div>
-        <div><small>Age / sex</small><b>{animal.age} · {animal.sex}</b></div>
+        <div><small>Age / sex</small><b>{animal.age} Â· {animal.sex}</b></div>
         <div><small>Location</small><b>{animal.location}</b></div>
         <div><small>Last weight</small><b>{animal.weight}</b></div>
         <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
@@ -329,7 +329,7 @@ export function LivestockPage() {
         <label>Opening count<input type="number" min="1" step="1" value={groupCount} onChange={(event) => setGroupCount(event.target.value)} /></label>
         <label>Female count<input type="number" min="0" step="1" value={groupFemaleCount} onChange={(event) => setGroupFemaleCount(event.target.value)} /></label>
         <label>Male count<input type="number" min="0" step="1" value={groupMaleCount} onChange={(event) => setGroupMaleCount(event.target.value)} /></label>
-        <label>Source<input value={groupSource} onChange={(event) => setGroupSource(event.target.value)} placeholder="Opening inventory, purchase…" /></label>
+        <label>Source<input value={groupSource} onChange={(event) => setGroupSource(event.target.value)} placeholder="Opening inventory, purchaseâ€¦" /></label>
         <label>Location<input value={groupLocation} onChange={(event) => setGroupLocation(event.target.value)} /></label>
         <label>Youngest age<input type="number" min="0" value={groupAgeMinimum} onChange={(event) => setGroupAgeMinimum(event.target.value)} /></label>
         <label>Oldest age<input type="number" min="0" value={groupAgeMaximum} onChange={(event) => setGroupAgeMaximum(event.target.value)} /></label>
@@ -346,7 +346,7 @@ export function LivestockPage() {
       <div className="form-grid">
         <label>Workflow<select value={groupAction} onChange={(event) => setGroupAction(event.target.value as typeof groupAction)}><option value="count">Birth, acquisition, or removal</option><option value="transfer">Transfer</option><option value="split">Split into another group</option><option value="merge">Merge into another group</option><option value="promote">Promote to individual</option></select></label>
         {groupAction === "count" && <label>Change<select value={countKind} onChange={(event) => setCountKind(event.target.value as typeof countKind)}><option value="birth">Birth</option><option value="hatch">Hatch</option><option value="acquisition">Acquisition</option><option value="mortality">Mortality</option><option value="sale">Sale</option><option value="removal">Other removal</option></select></label>}
-        <label>Species / breed<select value={actionSpeciesId + ":" + actionBreedId} onChange={(event) => { const [nextSpecies, nextBreed] = event.target.value.split(":"); setActionSpeciesId(nextSpecies); setActionBreedId(nextBreed); }}>{selectedComposition.map((item) => <option value={item.speciesId + ":" + (item.breedId ?? "")} key={item.speciesId + ":" + item.breedId}>{speciesDefinition(item.speciesId)?.label} · {item.count}</option>)}</select></label>
+        <label>Species / breed<select value={actionSpeciesId + ":" + actionBreedId} onChange={(event) => { const [nextSpecies, nextBreed] = event.target.value.split(":"); setActionSpeciesId(nextSpecies); setActionBreedId(nextBreed); }}>{selectedComposition.map((item) => <option value={item.speciesId + ":" + (item.breedId ?? "")} key={item.speciesId + ":" + item.breedId}>{speciesDefinition(item.speciesId)?.label} Â· {item.count}</option>)}</select></label>
         {groupAction !== "promote" && groupAction !== "merge" && <label>Quantity<input type="number" min="1" step="1" value={actionQuantity} onChange={(event) => setActionQuantity(event.target.value)} /></label>}
         {groupAction === "merge" && <p className="wide">All {currentGroupCount(selectedGroup.id, adjustments)} group-managed animals will move to the destination.</p>}
         {(groupAction === "transfer" || groupAction === "split" || groupAction === "merge") && <label>Destination<select value={targetGroupId} onChange={(event) => setTargetGroupId(event.target.value)}>{groups.filter((group) => group.id !== selectedGroup.id && group.status !== "merged" && group.status !== "closed").map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></label>}
@@ -358,3 +358,4 @@ export function LivestockPage() {
     </div></div>}
   </div>;
 }
+
