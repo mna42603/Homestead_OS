@@ -8,6 +8,7 @@ import {
 } from "./settingsRegistry";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { purposeCatalog, speciesCatalog } from "./livestockCatalog";
 
 export type WorkflowIssue = SettingsValidationIssue & { severity: "warning" | "error" };
 export type SettingsWorkflowDraft = {
@@ -15,15 +16,8 @@ export type SettingsWorkflowDraft = {
   capabilities: Record<string, { enabled: boolean; value: SettingsDocument["capabilities"][string]["value"] }>;
 };
 
-export const speciesOptions = [
-  ["cattle", "Cattle"], ["goats", "Goats"], ["sheep", "Sheep"], ["pigs", "Pigs"],
-  ["horses", "Horses"], ["rabbits", "Rabbits"], ["bees", "Bees"], ["chickens", "Chickens"],
-  ["ducks", "Ducks"], ["turkeys", "Turkeys"], ["geese", "Geese"], ["quail", "Quail"],
-] as const;
-export const purposeOptions = [
-  ["milk", "Milk"], ["meat", "Meat"], ["eggs", "Eggs"], ["fiber", "Fiber"],
-  ["breeding", "Breeding"], ["draft", "Draft work"], ["pollination", "Pollination"], ["companionship", "Companionship"],
-] as const;
+export const speciesOptions = speciesCatalog.map((item) => [item.id, item.label] as const);
+export const purposeOptions = purposeCatalog.map((item) => [item.id, item.label] as const);
 export const environmentOptions = [
   ["outdoor-beds", "Outdoor beds"], ["raised-beds", "Raised beds"], ["containers", "Containers"],
   ["greenhouse", "Greenhouse"], ["high-tunnel", "High tunnel"], ["low-tunnel", "Low tunnel"],
@@ -72,8 +66,8 @@ export function validateSettingsWorkflow(draft: SettingsWorkflowDraft): Workflow
   if (draft.modules["module.livestock"] && enabled(draft, "capability.livestock-records") && species.length === 0) {
     issues.push(issue("capabilities.enabled-species", "Choose at least one enabled species before using livestock records.", "warning"));
   }
-  if (enabled(draft, "capability.poultry-records") && !species.some((item) => ["chickens", "ducks", "turkeys", "geese", "quail"].includes(item))) {
-    issues.push(issue("capabilities.poultry-records", "Poultry records are enabled, but no poultry species is selected.", "warning"));
+  if (enabled(draft, "capability.poultry-records") && !species.some((id) => speciesCatalog.some((item) => item.id === id && item.poultry))) {
+    issues.push(issue("capabilities.poultry-records", "Poultry identity fields are enabled, but no poultry species is selected.", "warning"));
   }
   if (enabled(draft, "capability.garden-heating") && !environments.some((item) => protectedEnvironments.includes(item))) {
     issues.push(issue("capabilities.garden-heating", "Protected-space heating requires a greenhouse, tunnel, cold frame, or indoor environment.", "error"));

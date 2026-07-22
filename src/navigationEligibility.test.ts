@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
-import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute, type NavigationClient } from "./navigationEligibility";
+import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute, type NavigationClient } from "./navigationEligibility";
 
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
@@ -36,6 +36,8 @@ describe("navigation eligibility", () => {
     updateSettingsConfiguration({ modules: { "module.business": true }, capabilities: { "capability.business-records": { enabled: true, value: true } } }, localStorage);
     expect(navigationEligibilityForRoute("property", account, localStorage)?.moduleId).toBe("module.property");
     expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");
+    expect(["poultry", "poultry-dashboard", "flocks"].map(canonicalNavigationRoute)).toEqual(["livestock", "livestock", "livestock"]);
+    expect(navigationEligibilityForRoute("poultry", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(navigationEligibilityForRoute("weather-history", account, localStorage)?.moduleId).toBe("module.weather");
     expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.business")).toMatchObject({ allowed: false, reason: "unsupported" });
   });

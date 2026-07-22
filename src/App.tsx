@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
+import { taskWorkLabel } from "./taskAssetLocation";
 import { createTask } from "./taskRepository";
 import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { ensureTaskSchedule } from "./taskScheduleSync";
@@ -30,6 +31,7 @@ import { CalendarPage } from "./CalendarPage";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
 import { PropertyPage } from "./PropertyPage";
+import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
@@ -39,7 +41,7 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { canCreateForCapability, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import "./navigationSurfaces.css";
 
@@ -49,7 +51,7 @@ export type { Task as Chore } from "./taskDomain";
 const initialChores: Chore[] = [];
 
 const modules = [
-  { icon: PawPrint, name: "Livestock & Poultry", route: "livestock", stat: "View local records", color: "sage" },
+  { icon: PawPrint, name: "Livestock", route: "livestock", stat: "View local records", color: "sage" },
   { icon: Leaf, name: "Garden", route: "garden", stat: "View local plans", color: "terracotta" },
   { icon: Tractor, name: "Property", route: "property", stat: "View local assets", color: "blue" },
 ];
@@ -93,7 +95,7 @@ export function App() {
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
-    () => normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup")),
+    () => canonicalNavigationRoute(normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"))),
   );
   useEffect(
     () =>
@@ -111,7 +113,7 @@ export function App() {
     const timer = window.setTimeout(() => setShowStartup(false), 1600);
     return () => window.clearTimeout(timer);
   }, [firstStart]);
-  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); return()=>window.removeEventListener("hearthland-task-change",refreshTasks); }, []);
+  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); window.addEventListener("hearthland-assets-change",refreshTasks); window.addEventListener("hearthland-land-change",refreshTasks); return()=>{window.removeEventListener("hearthland-task-change",refreshTasks);window.removeEventListener("hearthland-assets-change",refreshTasks);window.removeEventListener("hearthland-land-change",refreshTasks)}; }, []);
   useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
@@ -152,7 +154,8 @@ export function App() {
   useEffect(() => {
     const updateRoute = () => {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
-      const next = normalizeDemoRoute(raw);
+      const next = canonicalNavigationRoute(normalizeDemoRoute(raw));
+      if (next !== raw) window.history.replaceState(null, "", "#" + next);
       if (raw !== next) window.history.replaceState(null, "", `#${next}`);
       setRoute(next);
     };
@@ -214,7 +217,7 @@ export function App() {
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || (item.route === "livestock" && route === "sales-ad") ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
+            return <a className={route === item.route || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
@@ -273,7 +276,7 @@ export function App() {
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
           ) : route === "property" ? (
-            <PropertyPage />
+            <><AssetWorkspace /><PropertyPage /></>
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "weather-history" ? (
             <WeatherHistoryPage />
@@ -324,7 +327,7 @@ export function App() {
                     <span className={`task-dot ${chore.tone}`} />
                     <div>
                       <h3>{chore.title}</h3>
-                      <p>{chore.detail}</p>
+                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` · ${taskWorkLabel(chore).locationName}` : ""}</p>
                     </div>
                     <time>{chore.time}</time>
                   </article>

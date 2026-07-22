@@ -153,7 +153,7 @@ export function createDemoSeed(now = new Date()): DemoDataset {
     {
       id: "demo-seed-animal-poultry",
       name: "Sample Layer Flock",
-      species: "Poultry",
+      species: "Chickens",
       breed: "Example mixed layers",
       tag: "DEMO-FLOCK-01",
       age: "1 year",
@@ -164,12 +164,6 @@ export function createDemoSeed(now = new Date()): DemoDataset {
       careRoutines: [],
     },
   ];
-
-  const salesAnimals = animals.map((animal, index) => ({
-    ...animal,
-    id: index + 1,
-    weight: Number.parseInt(animal.weight, 10) || 0,
-  }));
 
   const profile = {
     version: 1,
@@ -394,7 +388,14 @@ export function createDemoSeed(now = new Date()): DemoDataset {
     "hearthland.calendar.events.v1": JSON.stringify(events),
     "homestead.livestock.animals.full": JSON.stringify(animals),
     "homestead.livestock.history.v1": JSON.stringify([]),
-    "hearthland.animals.v1": JSON.stringify(salesAnimals),
+    "homestead.livestock.groups.v1": JSON.stringify([]),
+    "homestead.livestock.count-adjustments.v1": JSON.stringify([]),
+    "homestead.livestock.health.v1": JSON.stringify([]),
+    "homestead.livestock.breeding.v1": JSON.stringify([]),
+    "homestead.livestock.incubation.v1": JSON.stringify([]),
+    "homestead.livestock.offspring.v1": JSON.stringify([]),
+    "homestead.livestock.production.v1": JSON.stringify([]),
+    "homestead.livestock.production-corrections.v1": JSON.stringify([]),
     "hearthland.garden.growing-areas.v2": JSON.stringify(growingAreaDocument),
     "hearthland.garden.climate.v1": JSON.stringify(climate),
     "hearthland.garden.records.v1": JSON.stringify(gardenRecords),
@@ -437,7 +438,14 @@ export const DEMO_EXPORTABLE_RECORD_KEYS = Object.freeze([
   "hearthland.calendar.events.v1",
   "homestead.livestock.animals.full",
   "homestead.livestock.history.v1",
-  "hearthland.animals.v1",
+  "homestead.livestock.groups.v1",
+  "homestead.livestock.count-adjustments.v1",
+  "homestead.livestock.health.v1",
+  "homestead.livestock.breeding.v1",
+  "homestead.livestock.incubation.v1",
+  "homestead.livestock.offspring.v1",
+  "homestead.livestock.production.v1",
+  "homestead.livestock.production-corrections.v1",
   "hearthland.garden.growing-areas.v2",
   "hearthland.garden.climate.v1",
   "hearthland.garden.records.v1",

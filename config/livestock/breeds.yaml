@@ -1,0 +1,18 @@
+version: 1
+breeds:
+  - { id: cattle-angus, speciesId: cattle, label: Angus }
+  - { id: cattle-hereford, speciesId: cattle, label: Hereford }
+  - { id: goats-nigerian-dwarf, speciesId: goats, label: Nigerian Dwarf }
+  - { id: goats-boer, speciesId: goats, label: Boer }
+  - { id: sheep-katahdin, speciesId: sheep, label: Katahdin }
+  - { id: sheep-dorper, speciesId: sheep, label: Dorper }
+  - { id: pigs-kune-kune, speciesId: pigs, label: KuneKune }
+  - { id: horses-quarter-horse, speciesId: horses, label: Quarter Horse }
+  - { id: rabbits-new-zealand, speciesId: rabbits, label: New Zealand }
+  - { id: bees-western-honey-bee, speciesId: bees, label: Western honey bee }
+  - { id: chickens-rhode-island-red, speciesId: chickens, label: Rhode Island Red }
+  - { id: chickens-leghorn, speciesId: chickens, label: Leghorn }
+  - { id: ducks-khaki-campbell, speciesId: ducks, label: Khaki Campbell }
+  - { id: turkeys-narragansett, speciesId: turkeys, label: Narragansett }
+  - { id: geese-embden, speciesId: geese, label: Embden }
+  - { id: quail-coturnix, speciesId: quail, label: Coturnix }
