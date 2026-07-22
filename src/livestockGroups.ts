@@ -14,7 +14,8 @@ export type LivestockGroupStatus = "active" | "treatment" | "quarantine" | "clos
 export type CountAdjustmentKind =
   | "birth" | "hatch" | "acquisition" | "mortality" | "sale" | "removal"
   | "transfer-in" | "transfer-out" | "merge-in" | "merge-out"
-  | "split-in" | "split-out" | "promotion";
+  | "split-in" | "split-out" | "promotion"
+  | "correction-in" | "correction-out";
 
 export type GroupComposition = {
   speciesId: string;
@@ -70,12 +71,14 @@ const read = <T>(storage: Pick<Storage, "getItem">, key: string): T[] => {
 };
 const write = (storage: Pick<Storage, "setItem">, key: string, value: unknown[]) =>
   storage.setItem(key, JSON.stringify(value));
-const positive = new Set<CountAdjustmentKind>(["birth", "hatch", "acquisition", "transfer-in", "merge-in", "split-in"]);
+const positive = new Set<CountAdjustmentKind>(["birth", "hatch", "acquisition", "transfer-in", "merge-in", "split-in", "correction-in"]);
 const timestamp = () => new Date().toISOString();
 const uuid = () => crypto.randomUUID();
 
 export const loadLivestockGroups = (storage: Pick<Storage, "getItem"> = livestockStorage) =>
   read<LivestockGroup>(storage, LIVESTOCK_GROUPS_KEY);
+export const saveLivestockGroups = (groups: LivestockGroup[], storage: Pick<Storage, "setItem"> = livestockStorage) =>
+  write(storage, LIVESTOCK_GROUPS_KEY, groups);
 export const loadCountAdjustments = (storage: Pick<Storage, "getItem"> = livestockStorage) =>
   read<CountAdjustment>(storage, LIVESTOCK_COUNT_ADJUSTMENTS_KEY);
 
@@ -211,6 +214,24 @@ export function adjustLivestockCount(
   if (!speciesDefinition(input.speciesId)) return { ok: false, error: "Choose a catalog species." };
   const entry = adjustment(input.operationId, "count", group.id, input.kind, input.quantity, input.speciesId, input.breedId ?? null, input.occurredAt ?? timestamp(), input.note?.trim() ?? "");
   if (entry.delta < 0 && currentGroupCount(group.id, adjustments) < input.quantity) return { ok: false, error: "Adjustment would make the group count negative." };
+  write(storage, LIVESTOCK_COUNT_ADJUSTMENTS_KEY, [...adjustments, entry]);
+  return { ok: true, value: [entry], replayed: false };
+}
+
+export function correctLivestockCount(
+  input: { operationId: string; groupId: string; delta: number; speciesId: string; breedId?: string | null; occurredAt?: string; note: string },
+  storage: LivestockStore = livestockStorage,
+): Result<CountAdjustment[]> {
+  const adjustments = loadCountAdjustments(storage);
+  const prior = adjustments.filter((item) => item.operationId === input.operationId);
+  if (prior.length) return { ok: true, value: prior, replayed: true };
+  const group = loadLivestockGroups(storage).find((item) => item.id === input.groupId);
+  if (!group) return { ok: false, error: "Group not found." };
+  if (!Number.isInteger(input.delta) || input.delta === 0) return { ok: false, error: "Correction delta must be a non-zero whole number." };
+  if (!speciesDefinition(input.speciesId)) return { ok: false, error: "Choose a catalog species." };
+  if (input.delta < 0 && currentGroupCount(group.id, adjustments) < Math.abs(input.delta)) return { ok: false, error: "Correction would make the group count negative." };
+  const kind: CountAdjustmentKind = input.delta > 0 ? "correction-in" : "correction-out";
+  const entry = adjustment(input.operationId, "correction", group.id, kind, Math.abs(input.delta), input.speciesId, input.breedId ?? null, input.occurredAt ?? timestamp(), input.note);
   write(storage, LIVESTOCK_COUNT_ADJUSTMENTS_KEY, [...adjustments, entry]);
   return { ok: true, value: [entry], replayed: false };
 }

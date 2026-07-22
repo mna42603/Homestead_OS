@@ -15,6 +15,8 @@ import { getCapabilityState } from "./settingsRegistry";
 import "./livestockGroups.css";
 import { LivestockHealthPanel } from "./LivestockHealthPanel";
 import { LivestockBreedingPanel } from "./LivestockBreedingPanel";
+import { LivestockProductionPanel } from "./LivestockProductionPanel";
+import { LivestockCarePanel } from "./LivestockCarePanel";
 import {
   adjustLivestockCount,
   createLivestockGroup,
@@ -290,6 +292,8 @@ export function LivestockPage() {
     </section>
     <LivestockHealthPanel />
     <LivestockBreedingPanel />
+    <LivestockProductionPanel />
+    <LivestockCarePanel />
     <section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
       {visible.map((animal) => <article className="animal-row animal-row-link" key={animal.id} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
         <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>

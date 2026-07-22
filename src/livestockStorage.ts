@@ -8,6 +8,8 @@ export const LIVESTOCK_HEALTH_KEY = "homestead.livestock.health.v1";
 export const LIVESTOCK_BREEDING_KEY = "homestead.livestock.breeding.v1";
 export const LIVESTOCK_INCUBATION_KEY = "homestead.livestock.incubation.v1";
 export const LIVESTOCK_OFFSPRING_KEY = "homestead.livestock.offspring.v1";
+export const LIVESTOCK_PRODUCTION_KEY = "homestead.livestock.production.v1";
+export const LIVESTOCK_PRODUCTION_CORRECTIONS_KEY = "homestead.livestock.production-corrections.v1";
 
 const supported = new Set([
   LIVESTOCK_ANIMALS_KEY,
@@ -18,6 +20,8 @@ const supported = new Set([
   LIVESTOCK_BREEDING_KEY,
   LIVESTOCK_INCUBATION_KEY,
   LIVESTOCK_OFFSPRING_KEY,
+  LIVESTOCK_PRODUCTION_KEY,
+  LIVESTOCK_PRODUCTION_CORRECTIONS_KEY,
 ]);
 const recordType = (key: string) => ({
   [LIVESTOCK_ANIMALS_KEY]: "animal",
@@ -28,6 +32,8 @@ const recordType = (key: string) => ({
   [LIVESTOCK_BREEDING_KEY]: "livestock-breeding-record",
   [LIVESTOCK_INCUBATION_KEY]: "livestock-incubation-batch",
   [LIVESTOCK_OFFSPRING_KEY]: "livestock-offspring-generation",
+  [LIVESTOCK_PRODUCTION_KEY]: "livestock-production-entry",
+  [LIVESTOCK_PRODUCTION_CORRECTIONS_KEY]: "livestock-production-correction",
 })[key] ?? "livestock-record";
 
 export const livestockStorage: Pick<Storage, "getItem" | "setItem"> = {
