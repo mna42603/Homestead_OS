@@ -27,3 +27,8 @@ export type LocationSetup = { postalCode: string; address: string; acreageChoice
 const LOCATION_KEY = "homestead.onboarding.location.v1";
 export function loadLocationSetup(storage: Pick<Storage, "getItem"> = localStorage): LocationSetup { try { const value = JSON.parse(storage.getItem(LOCATION_KEY) || "null"); if (value && typeof value === "object") return { postalCode: typeof value.postalCode === "string" ? value.postalCode : "", address: typeof value.address === "string" ? value.address : "", acreageChoice: ["known","unknown","not-applicable"].includes(value.acreageChoice) ? value.acreageChoice : "unknown", acreage: typeof value.acreage === "number" ? value.acreage : null }; } catch {} return { postalCode: "", address: "", acreageChoice: "unknown", acreage: null }; }
 export function saveLocationSetup(value: LocationSetup, storage: Pick<Storage, "setItem"> = localStorage) { storage.setItem(LOCATION_KEY, JSON.stringify(value)); return value; }
+
+import { updateModuleState } from "./settingsRegistry";
+export type OnboardingModule = "garden" | "livestock" | "property" | "household";
+const moduleIds: Record<OnboardingModule, string> = { garden: "module.garden", livestock: "module.livestock", property: "module.property", household: "module.household" };
+export function applyOnboardingModules(selected: OnboardingModule[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { const wanted = new Set(selected); return (Object.keys(moduleIds) as OnboardingModule[]).map(key => ({ key, state: updateModuleState(moduleIds[key], wanted.has(key), storage, null) })); }
