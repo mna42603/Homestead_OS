@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute, type NavigationClient } from "./navigationEligibility";
@@ -37,6 +37,7 @@ describe("navigation eligibility", () => {
     expect(navigationEligibilityForRoute("property", account, localStorage)?.moduleId).toBe("module.property");
     expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(["poultry", "poultry-dashboard", "flocks"].map(canonicalNavigationRoute)).toEqual(["livestock", "livestock", "livestock"]);
+    expect(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"].map(canonicalNavigationRoute)).toEqual(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"]);
     expect(navigationEligibilityForRoute("poultry", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(navigationEligibilityForRoute("weather-history", account, localStorage)?.moduleId).toBe("module.weather");
     expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.business")).toMatchObject({ allowed: false, reason: "unsupported" });
@@ -50,3 +51,4 @@ describe("navigation eligibility", () => {
     expect(navigationEligibilityForRoute("setup/profile", restricted, localStorage)).toMatchObject({ allowed: false, reason: "unauthorized" });
   });
 });
+

@@ -1,4 +1,4 @@
-import { getCapabilityState, getModuleState, moduleRegistry } from "./settingsRegistry";
+﻿import { getCapabilityState, getModuleState, moduleRegistry } from "./settingsRegistry";
 import { canAccess, type UserAccount } from "./userAccounts";
 
 export type NavigationClient = "desktop" | "responsive" | "mobile" | "native";
@@ -51,6 +51,8 @@ export function navigationEligibilityForRoute(route: string, account: UserAccoun
 }
 
 export function canonicalNavigationRoute(route: string) {
+  // Setup sub-tabs are real routes, not aliases for the profile tab.
+  if (route.startsWith("setup/")) return route;
   const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
   return definition?.aliases?.includes(route) ? definition.route : route;
 }
