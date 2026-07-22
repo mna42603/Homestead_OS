@@ -1,0 +1,11 @@
+﻿export const ONBOARDING_VERSION = 1;
+export const ONBOARDING_STEPS = ["Farm, logo, and users", "Location and acreage", "Module selection"] as const;
+export type OnboardingStep = 0 | 1 | 2;
+export type OnboardingProgress = { version: number; completed: boolean[]; currentStep: OnboardingStep };
+export const ONBOARDING_PROGRESS_KEY = "homestead.onboarding.progress.v1";
+export function loadOnboardingProgress(storage: Pick<Storage, "getItem"> = localStorage): OnboardingProgress {
+  try { const value = JSON.parse(storage.getItem(ONBOARDING_PROGRESS_KEY) || "null") as Partial<OnboardingProgress> | null; if (value?.version === ONBOARDING_VERSION && Array.isArray(value.completed)) return { version: ONBOARDING_VERSION, completed: [0,1,2].map(i => Boolean(value.completed?.[i])), currentStep: Math.min(2, Math.max(0, Number(value.currentStep) || 0)) as OnboardingStep }; } catch {}
+  return { version: ONBOARDING_VERSION, completed: [false, false, false], currentStep: 0 };
+}
+export function saveOnboardingProgress(progress: OnboardingProgress, storage: Pick<Storage, "setItem"> = localStorage) { storage.setItem(ONBOARDING_PROGRESS_KEY, JSON.stringify(progress)); return progress; }
+export function firstIncompleteStep(completed: boolean[]): OnboardingStep { const index = completed.findIndex(value => !value); return (index < 0 ? 2 : index) as OnboardingStep; }
