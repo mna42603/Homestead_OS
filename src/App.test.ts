@@ -5,6 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App, countRemaining, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
+import { saveOnboardingProgress } from './onboardingFlow';
+import { initializeContextAuthority } from './contextModel';
 
 describe('countRemaining', () => {
   it('counts only unfinished chores', () => {
@@ -68,5 +70,38 @@ describe('incomplete onboarding shell', () => {
     expect(navigation?.textContent).not.toContain('Property');
     expect(host.textContent).toContain('Finish setup to unlock your homestead.');
     expect(host.querySelector('[aria-label="Search"]')).toBeNull();
+  });
+});
+describe('module Settings routes', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '';
+    initializeContextAuthority(localStorage);
+    saveOnboardingProgress({ version: 1, completed: [true, true, true], currentStep: 2 }, localStorage);
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear();
+  });
+
+  it.each([
+    ['garden/settings', 'Garden settings'],
+    ['livestock/settings', 'Livestock settings'],
+    ['property/settings', 'Property settings'],
+  ])('opens %s in the intended collapsed readiness view', async (route, title) => {
+    window.location.hash = '#' + route;
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.textContent).toContain(title);
+    expect(host.textContent).toContain('Readiness overview');
+    expect(host.querySelector('select')).toBeNull();
+    const openConfiguration = [...host.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes('Configuration'));
+    expect(openConfiguration).toBeTruthy();
+    await act(async () => openConfiguration!.click());
+    expect(host.textContent).toContain('Configuration');
   });
 });
