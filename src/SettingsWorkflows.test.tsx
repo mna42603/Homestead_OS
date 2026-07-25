@@ -2,7 +2,7 @@
 
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
 import { getSetupReadiness, initializeSettingsAuthority } from "./settingsRegistry";
 import { SettingsWorkflows } from "./SettingsWorkflows";
@@ -22,7 +22,7 @@ describe("scoped Settings readiness", () => {
   it("keeps detailed forms closed until the configuration row opens them", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
     expect(host.textContent).toContain("Readiness overview");
-    expect(host.textContent).toContain("Needs one item");
+    expect(host.textContent).toContain("Not started");
     expect(host.querySelector("select")).toBeNull();
     const row = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Configuration"))!;
     await act(async () => row.click());
@@ -39,6 +39,15 @@ describe("scoped Settings readiness", () => {
     const restore = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Restore")!;
     await act(async () => restore.click());
     expect(getSetupReadiness("module-settings:garden:configuration")?.status).toBe("needs-attention");
-    expect(host.textContent).toContain("Garden configuration");
+    expect(host.textContent).toContain("Growing environments");
   });
-});
+
+  it("selects stable deep-linked tabs and reports tab changes", async () => {
+    const onSectionChange = vi.fn();
+    await act(async () => root.render(<SettingsWorkflows scope="property" section="receipts" onSectionChange={onSectionChange} />));
+    expect(host.textContent).toContain("Receipt and expense review");
+    expect(host.querySelector<HTMLButtonElement>("[role=tab][aria-selected=true]")?.textContent).toContain("Receipts & expenses");
+    const assets = [...host.querySelectorAll<HTMLButtonElement>("[role=tab]")].find((tab) => tab.textContent === "Assets & categories")!;
+    await act(async () => assets.click());
+    expect(onSectionChange).toHaveBeenCalledWith("assets");
+  });});

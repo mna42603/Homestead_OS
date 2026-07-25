@@ -92,7 +92,7 @@ describe('module Settings routes', () => {
   it.each([
     ['garden/settings', 'Garden settings'],
     ['livestock/settings', 'Livestock settings'],
-    ['property/settings', 'Property settings'],
+    ['property/settings', 'Property & Equipment settings'],
   ])('opens %s in the intended collapsed readiness view', async (route, title) => {
     window.location.hash = '#' + route;
     await act(async () => { root.render(createElement(App)); });
@@ -104,4 +104,12 @@ describe('module Settings routes', () => {
     await act(async () => openConfiguration!.click());
     expect(host.textContent).toContain('Configuration');
   });
-});
+
+  it('keeps module Settings tabs in the hash for reloadable deep links', async () => {
+    window.location.hash = '#livestock/settings/species';
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.querySelector<HTMLButtonElement>('[role=tab][aria-selected=true]')?.textContent).toContain('Species & breeds');
+    const tracking = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((tab) => tab.textContent === 'Tracking & groups')!;
+    await act(async () => tracking.click());
+    expect(window.location.hash).toBe('#livestock/settings/tracking');
+  });});

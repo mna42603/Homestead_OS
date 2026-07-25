@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute, type NavigationClient } from "./navigationEligibility";
@@ -35,8 +35,9 @@ describe("navigation eligibility", () => {
     initializeSettingsAuthority(localStorage);
     updateSettingsConfiguration({ modules: { "module.business": true }, capabilities: { "capability.business-records": { enabled: true, value: true } } }, localStorage);
     expect(navigationEligibilityForRoute("property", account, localStorage)?.moduleId).toBe("module.property");
-    expect(["garden/settings", "livestock/settings", "property/settings"].map(canonicalNavigationRoute)).toEqual(["garden/settings", "livestock/settings", "property/settings"]);
+    expect(["garden/settings", "livestock/settings", "property/settings", "garden/settings/methods", "livestock/settings/species"].map(canonicalNavigationRoute)).toEqual(["garden/settings", "livestock/settings", "property/settings", "garden/settings/methods", "livestock/settings/species"]);
     expect(navigationEligibilityForRoute("garden/settings", account, localStorage)?.moduleId).toBe("module.garden");
+    expect(navigationEligibilityForRoute("garden/settings/methods", account, localStorage)?.moduleId).toBe("module.garden");
     expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(["poultry", "poultry-dashboard", "flocks"].map(canonicalNavigationRoute)).toEqual(["livestock", "livestock", "livestock"]);
     expect(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"].map(canonicalNavigationRoute)).toEqual(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"]);

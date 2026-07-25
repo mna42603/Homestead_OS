@@ -73,12 +73,14 @@ function setupTabForRoute(route: string): SetupTab {
 function isSetupRoute(route: string) {
   return route === "setup" || route.startsWith("setup/") || route === "landmap" || route === "weather-settings";
 }
-function moduleSettingsScope(route: string): SettingsWorkflowScope | null {
-  return route === "garden/settings" ? "garden" : route === "livestock/settings" ? "livestock" : route === "property/settings" ? "property" : null;
+type ModuleSettingsRoute = { scope: SettingsWorkflowScope; section?: string };
+function moduleSettingsRoute(route: string): ModuleSettingsRoute | null {
+  const match = /^(garden|livestock|property)\/settings(?:\/([a-z-]+))?$/.exec(route);
+  return match ? { scope: match[1] as SettingsWorkflowScope, section: match[2] } : null;
 }
-function ModuleSettingsPage({ scope }: { scope: SettingsWorkflowScope }) {
-  const label = scope === "garden" ? "Garden" : scope === "livestock" ? "Livestock" : "Property";
-  return <section><div className="page-title"><div><span className="eyebrow">{label} module</span><h1>{label} settings</h1><p>These settings are shared with the homestead authority and apply only to this module.</p></div></div><SettingsWorkflows scope={scope} /></section>;
+function ModuleSettingsPage({ scope, section }: ModuleSettingsRoute) {
+  const label = scope === "garden" ? "Garden" : scope === "livestock" ? "Livestock" : "Property & Equipment";
+  return <section><div className="page-title"><div><span className="eyebrow">{label} module</span><h1>{label} settings</h1><p>These settings use the shared homestead authority and keep detailed configuration focused one section at a time.</p></div></div><SettingsWorkflows scope={scope} section={section} onSectionChange={(next) => { window.location.hash = `${scope}/settings/${next}`; }} /></section>;
 }
 export function countRemaining<T extends {done:boolean}>(chores: T[]): number {
   return chores.filter((chore) => !chore.done).length;
@@ -182,7 +184,7 @@ export function App() {
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
   const routeMetadata = demoRouteFor(route);
-  const scopedSettings = moduleSettingsScope(route);
+  const scopedSettings = moduleSettingsRoute(route);
   const routeEligibility = navigationEligibilityForRoute(route, account);
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
@@ -282,7 +284,7 @@ export function App() {
           ) : !onboardingComplete || isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
           ) : scopedSettings ? (
-            <ModuleSettingsPage scope={scopedSettings} />
+            <ModuleSettingsPage {...scopedSettings} />
           ) : route === "tasks" ? (
             <TodoPage />
           ) : route === "calendar" ? (
