@@ -34,14 +34,26 @@ describe("scoped Settings readiness", () => {
     await act(async () => root.render(<SettingsWorkflows scope="garden" />));
     const notNeeded = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Mark not needed")!;
     await act(async () => notNeeded.click());
-    expect(getSetupReadiness("module-settings:garden:configuration")?.status).toBe("not-needed");
+    expect(getSetupReadiness("module-settings:garden:getting-started")?.status).toBe("not-needed");
     expect(host.textContent).toContain("This section is resolved");
     const restore = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Restore")!;
     await act(async () => restore.click());
-    expect(getSetupReadiness("module-settings:garden:configuration")?.status).toBe("needs-attention");
+    expect(getSetupReadiness("module-settings:garden:getting-started")?.status).toBe("needs-attention");
     expect(host.textContent).toContain("Growing environments");
   });
 
+  it("groups section readiness and preserves decisions independently", async () => {
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
+    expect(host.textContent).toContain("Ready now");
+    expect(host.textContent).toContain("Improve guidance and recommendations");
+    expect(host.textContent).toContain("Advanced and optional");
+    const advanced = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Care, health & production"))!;
+    await act(async () => advanced.click());
+    const complete = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Complete configuration"))!;
+    await act(async () => complete.click());
+    expect(getSetupReadiness("module-settings:livestock:care")?.status).toBe("complete");
+    expect(getSetupReadiness("module-settings:livestock:getting-started")).toBeNull();
+  });
   it("selects stable deep-linked tabs and reports tab changes", async () => {
     const onSectionChange = vi.fn();
     await act(async () => root.render(<SettingsWorkflows scope="property" section="receipts" onSectionChange={onSectionChange} />));
