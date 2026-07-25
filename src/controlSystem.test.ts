@@ -8,5 +8,6 @@ describe("shared control contract", () => {
     expect(controlClass("destructive", "touch")).toBe("control control-destructive control-touch");
     expect(controlContract.minimumTouchTarget).toBe(44);
     expect(controlContract.standardHeight).toBe(44);
+    expect(controlClass("secondary", "compact")).toBe("control control-secondary control-compact");
   });
 });
