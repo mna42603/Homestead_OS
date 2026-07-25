@@ -19,6 +19,15 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ""; localStorage.clear(); sessionStorage.clear(); });
 
 describe("scoped Settings readiness", () => {
+  it("routes the livestock readiness action into Species & breeds and leaves one primary completion action", async () => {
+    const onSectionChange = vi.fn();
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" onSectionChange={onSectionChange} />));
+    const chooseSpecies = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Choose species")!;
+    await act(async () => chooseSpecies.click());
+    expect(onSectionChange).toHaveBeenCalledWith("species");
+    expect(host.textContent).toContain("Enabled species");
+    expect(host.querySelectorAll(".control-primary")).toHaveLength(1);
+  });
   it("keeps detailed forms closed until the configuration row opens them", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
     expect(host.textContent).toContain("Readiness overview");
