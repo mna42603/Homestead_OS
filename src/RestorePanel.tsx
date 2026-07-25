@@ -9,6 +9,7 @@ import {
   type RecoveryReport,
   type RestorePreview,
 } from "./backupClient";
+import { controlClass } from "./controlSystem";
 import "./restoreSettings.css";
 
 export function RestorePanel({ destinations }: { destinations: BackupDestination[] }) {
@@ -87,16 +88,16 @@ export function RestorePanel({ destinations }: { destinations: BackupDestination
         {destinations.filter(item => item.status === "available").map(item => <option value={item.id} key={item.id}>{item.label}</option>)}
       </select></label>
     </div>
-    {!preview && <button className="primary" disabled={working || passphrase.length < 12 || !archivePath.trim()} onClick={() => void inspect()}><ShieldAlert/>Validate and preview</button>}
+    {!preview && <button className={controlClass("primary")} disabled={working || passphrase.length < 12 || !archivePath.trim()} onClick={() => void inspect()}><ShieldAlert/>Validate and preview</button>}
     {preview && <div className="restore-preview">
       <h3>Restore plan</h3>
       <p><b>{preview.recordCount}</b> records and <b>{preview.attachmentCount}</b> attachments · schema {preview.migrationFrom} → {preview.migrationTo}{preview.migrationRequired ? " (migration required)" : ""}</p>
       <p>Source installation: {preview.sourceInstallationId}<br/>Source farm: {preview.sourceFarmContextId}</p>
       {preview.conflicts.length ? <div><b>{preview.conflicts.length} conflicts require a choice</b>{preview.conflicts.map(conflict => <label key={conflict.recordId}>{conflict.owner} · {conflict.recordId} · {conflict.kind}<select value={resolutions[conflict.recordId]} onChange={event => setResolutions(current => ({ ...current, [conflict.recordId]: event.target.value as "use-backup" | "keep-current" }))}><option value="keep-current">Keep current</option><option value="use-backup">Use backup</option></select></label>)}</div> : <p>No ambiguous record conflicts detected.</p>}
       <p className="restore-warning">Applying this plan changes canonical data. Homestead OS first creates and verifies an encrypted safety backup. Full restore replaces accounts and signs out current sessions.</p>
-      <button className="primary" disabled={working || !safetyDestinationId} onClick={() => void apply()}><RotateCcw/>Create safety backup and restore</button>
-      <button disabled={working} onClick={() => setPreview(null)}>Discard preview</button>
+      <button className={controlClass("destructive")} disabled={working || !safetyDestinationId} onClick={() => void apply()}><RotateCcw/>Create safety backup and restore</button>
+      <button className={controlClass("secondary")} disabled={working} onClick={() => setPreview(null)}>Discard preview</button>
     </div>}
-    <div className="restore-reports"><h3><History/>Recovery reports</h3>{reports.map(report => <article key={report.restoreId}><div><b>{report.status} · {report.mode}</b><small>{report.restoredRecords} records · {report.restoredAttachments} attachments · {report.keptCurrentConflicts} kept conflicts</small><small>Safety backup: {report.safetyBackupPath}</small></div>{report.rollbackAvailable && <button disabled={working} onClick={() => void rollback(report)}><RotateCcw/>Rollback</button>}</article>)}</div>
+    <div className="restore-reports"><h3><History/>Recovery reports</h3>{reports.map(report => <article key={report.restoreId}><div><b>{report.status} · {report.mode}</b><small>{report.restoredRecords} records · {report.restoredAttachments} attachments · {report.keptCurrentConflicts} kept conflicts</small><small>Safety backup: {report.safetyBackupPath}</small></div>{report.rollbackAvailable && <button className={controlClass("secondary")} disabled={working} onClick={() => void rollback(report)}><RotateCcw/>Rollback</button>}</article>)}</div>
   </section>;
 }

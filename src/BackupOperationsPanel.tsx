@@ -6,6 +6,7 @@ import {
   saveBackupPolicy, type BackupDestination, type BackupHealth, type BackupPolicy,
   type PolicyEvaluation, type RepairPlan, type RetentionPlan,
 } from "./backupClient";
+import { controlClass } from "./controlSystem";
 import "./backupOperations.css";
 
 const size = (bytes: number) => (bytes / 1024 / 1024).toFixed(1) + " MiB";
@@ -103,18 +104,18 @@ export function BackupOperationsPanel({ destinations }: { destinations: BackupDe
         {cadence === "weekly" && <label>Weekday<select value={weekday} onChange={event => setWeekday(Number(event.target.value))}>{["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map((day, index) => <option value={index + 1} key={day}>{day}</option>)}</select></label>}
         <label>Keep latest<input type="number" min={1} max={100} value={keepLast} onChange={event => setKeepLast(Number(event.target.value))} /></label>
         <label><input type="checkbox" checked={tieredRetention} onChange={event => setTieredRetention(event.target.checked)} /> Keep weekly/monthly tiers</label>
-        <button className="primary" disabled={working || !destinationId}><CalendarClock/>Save policy</button>
+        <button className={controlClass("primary")} disabled={working || !destinationId}><CalendarClock/>Save policy</button>
       </form>
       <div className="health-summary">
         <h3><Activity/>Storage health</h3>
         {health ? <><strong className={health.status}>{health.status}</strong><p>Database: {health.databaseIntegrity} · links: {health.foreignKeyViolations}</p><p>Missing attachments: {health.missingAttachments} · orphan files: {health.orphanAttachmentFiles} · incomplete writes: {health.incompleteWrites}</p><p>Data directory: {size(health.storage.totalBytes ?? 0)} · backups: {size(health.storage.backupsBytes ?? 0)}</p></> : <p>Health not loaded.</p>}
-        <button disabled={working} onClick={() => void evaluate()}><CalendarClock/>Evaluate schedules</button>
-        <button disabled={working} onClick={() => void planRepair()}><Wrench/>Preview safe repair</button>
-        <button disabled={working} onClick={() => void downloadSupport()}><FileDown/>Redacted support bundle</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void evaluate()}><CalendarClock/>Evaluate schedules</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void planRepair()}><Wrench/>Preview safe repair</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void downloadSupport()}><FileDown/>Redacted support bundle</button>
       </div>
     </div>
-    <div className="policy-list">{policies.map(policy => { const evaluation = evaluations.find(item => item.policyId === policy.id); return <article key={policy.id}><div><b>{policy.label} · {policy.cadence}</b><small>{evaluation?.missed ? "Missed backup" : evaluation?.due ? "Backup due" : "Current"} · keep {policy.keepLast}{policy.tieredRetention ? " + tiers" : ""}</small><small>{evaluation?.executionCapability ?? "Evaluate to check host execution capability"}</small></div><button disabled={working} onClick={() => void planRetention(policy.id)}><Trash2/>Preview retention</button></article>; })}</div>
-    {retention && <div className="maintenance-preview"><h3>Retention preview</h3><p>Keep {retention.keep.length}; prune {retention.prune.length}; reclaim about {size(retention.reclaimBytes)}.</p><button className="danger" disabled={working || !retention.prune.length} onClick={() => void prune()}><Trash2/>Apply reviewed pruning</button><button onClick={() => setRetention(null)}>Cancel</button></div>}
-    {repair && <div className="maintenance-preview"><h3>Repair preview</h3><p>{repair.actions.length} actions; reclaim about {size(repair.reclaimBytes)}. Only missing metadata state, incomplete writes, cache, and logs can change.</p>{repair.actions.slice(0, 8).map((action, index) => <small key={index}>{action.kind} · {size(action.bytes)}</small>)}<button className="primary" disabled={working || !repair.actions.length} onClick={() => void executeRepair()}><ShieldCheck/>Apply safe repair</button><button onClick={() => setRepair(null)}>Cancel</button></div>}
+    <div className="policy-list">{policies.map(policy => { const evaluation = evaluations.find(item => item.policyId === policy.id); return <article key={policy.id}><div><b>{policy.label} · {policy.cadence}</b><small>{evaluation?.missed ? "Missed backup" : evaluation?.due ? "Backup due" : "Current"} · keep {policy.keepLast}{policy.tieredRetention ? " + tiers" : ""}</small><small>{evaluation?.executionCapability ?? "Evaluate to check host execution capability"}</small></div><button className={controlClass("secondary")} disabled={working} onClick={() => void planRetention(policy.id)}><Trash2/>Preview retention</button></article>; })}</div>
+    {retention && <div className="maintenance-preview"><h3>Retention preview</h3><p>Keep {retention.keep.length}; prune {retention.prune.length}; reclaim about {size(retention.reclaimBytes)}.</p><button className={controlClass("destructive")} disabled={working || !retention.prune.length} onClick={() => void prune()}><Trash2/>Apply reviewed pruning</button><button className={controlClass("secondary")} onClick={() => setRetention(null)}>Cancel</button></div>}
+    {repair && <div className="maintenance-preview"><h3>Repair preview</h3><p>{repair.actions.length} actions; reclaim about {size(repair.reclaimBytes)}. Only missing metadata state, incomplete writes, cache, and logs can change.</p>{repair.actions.slice(0, 8).map((action, index) => <small key={index}>{action.kind} · {size(action.bytes)}</small>)}<button className={controlClass("primary")} disabled={working || !repair.actions.length} onClick={() => void executeRepair()}><ShieldCheck/>Apply safe repair</button><button className={controlClass("secondary")} onClick={() => setRepair(null)}>Cancel</button></div>}
   </section>;
 }
