@@ -186,3 +186,7 @@
     grid-row: auto;
   }
 }
+
+/* Garden field-help touch-target alignment. */
+.planner-fields .help-trigger,.timeline-controls .help-trigger,.follow-on-fields .help-trigger,.stage-label-help .help-trigger,.climate-strip .help-trigger,.garden-location-controls .help-trigger{width:44px!important;height:44px!important;min-height:44px!important}.planner-fields .help-trigger svg,.timeline-controls .help-trigger svg,.follow-on-fields .help-trigger svg,.stage-label-help .help-trigger svg,.climate-strip .help-trigger svg,.garden-location-controls .help-trigger svg{width:20px!important;height:20px!important}
+.climate-strip>label{grid-template-rows:44px 44px}.climate-strip .field-heading,.garden-location-controls .field-heading{min-height:44px}
