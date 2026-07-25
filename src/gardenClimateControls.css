@@ -42,3 +42,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Climate control readability alignment. */
+.climate-strip>label{grid-template-rows:32px 44px}.climate-strip>label input,.climate-strip label select{height:44px;font-size:14px}.climate-strip label select option{font-size:13px}
