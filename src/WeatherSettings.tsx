@@ -13,6 +13,7 @@ import { loadHomesteadProfile } from "./homesteadProfile";
 import { synchronizeWeatherSettings } from "./settingsRegistry";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { getCapabilityState } from "./settingsRegistry";
+import { controlClass } from "./controlSystem";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
 
@@ -275,6 +276,7 @@ export function WeatherSettings() {
                 />
                 <button
                   type="button"
+                  className={controlClass("icon")}
                   aria-label={showKey ? "Hide API key" : "Show API key"}
                   onClick={() => setShowKey((value) => !value)}
                 >
@@ -306,7 +308,7 @@ export function WeatherSettings() {
         )}
         <div className="settings-actions">
           <span>{saved && "Settings saved locally."}</span>
-          <button className="primary" type="submit">
+          <button className={controlClass("primary")} type="submit">
             <Save />
             Save settings
           </button>
