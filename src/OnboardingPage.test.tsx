@@ -33,7 +33,8 @@ describe("onboarding Continue acceptance", () => {
     expect(host.textContent).toContain("Enter a farm or homestead name.");
     expect(host.textContent).toContain("Enter the first owner’s display name.");
     const fields = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
-    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
+    const continueButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.type === "submit")!;
+    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); continueButton.click(); await Promise.resolve(); });
     expect(host.textContent).toContain("Location and acreage");
     expect(loadOnboardingProgress().currentStep).toBe(1);
     expect(host.querySelector(".control-primary")).not.toBeNull();
@@ -56,7 +57,8 @@ describe("onboarding Continue acceptance", () => {
     await act(async () => root.render(<OnboardingPage />));
     const form = host.querySelector("form")!;
     const fields = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
-    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
+    const continueButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.type === "submit")!;
+    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); continueButton.click(); await Promise.resolve(); });
     expect(host.textContent).toContain("Location and acreage");
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
     const garden = host.querySelector<HTMLButtonElement>(".interest-grid button")!;
@@ -69,7 +71,8 @@ describe("onboarding Continue acceptance", () => {
     await act(async () => root.render(<OnboardingPage />));
     const form = host.querySelector("form")!;
     let fields = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
-    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
+    const continueButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.type === "submit")!;
+    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); continueButton.click(); await Promise.resolve(); });
     expect([...host.querySelectorAll("label")].filter((label) => label.textContent?.includes("ZIP or postal code")).length).toBe(1);
     const locationInputs = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
     const selects = host.querySelectorAll<HTMLSelectElement>("select");
@@ -84,7 +87,8 @@ describe("onboarding Continue acceptance", () => {
     await act(async () => root.render(<OnboardingPage />));
     const form = host.querySelector("form")!;
     const fields = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
-    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
+    const continueButton = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.type === "submit")!;
+    await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); continueButton.click(); await Promise.resolve(); });
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
     expect(host.textContent).toContain("What do you want to do with your property and family?");
     expect([...host.querySelectorAll<HTMLButtonElement>(".interest-grid button")].filter((button) => !button.disabled).map((button) => button.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Garden"), expect.stringContaining("Livestock"), expect.stringContaining("Property"), expect.stringContaining("Weather")]));
