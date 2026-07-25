@@ -51,3 +51,8 @@ This matrix records reproducible agent-owned evidence from the final #218 audit.
 2. Open `#garden/settings`, `#livestock/settings`, and `#property/settings`; verify each starts on Readiness overview and opens Configuration only on demand.
 3. Visit Overview, Tasks, Calendar, Garden, Livestock, Property, Backup, Users, and Weather; exercise primary, secondary, and destructive controls where present.
 4. Repeat at 320x800, 390x844, 768x1024, 1024x768, and wide desktop. Confirm reachable focus, visible labels/errors, and no horizontal clipping.
+## Post-#230 acceptance reconciliation
+
+- Revalidated the standardized Garden, Livestock, and Property & Equipment Settings sections introduced by #230: 12 deep-link section routes at five viewports (60 checks) restored the intended selected tab and panel with no body overflow or raw parse-error UI. Arrow-key navigation updated focus, selected tab, and the URL hash.
+- The final route sweep exposed Calendar's nested horizontal week-board scroller at non-wide viewports. It was corrected with a seven-column wide layout, two-column tablet layout, and one-column phone layout; the obsolete shared mobile overflow override was removed.
+- Current final checks: `npm.cmd run test` (80 files / 370 tests), `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git diff --check` all pass. The Vite >500 kB advisory remains non-fatal.
