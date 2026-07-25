@@ -3,3 +3,18 @@
 @media(max-width:900px){.area-facts,.catalog-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.area-facts,.catalog-summary{grid-template-columns:1fr}.garden-form-grid .wide{grid-column:auto}.area-actions,.reassign-controls,.dependency-summary article{align-items:stretch;flex-direction:column}.modal-actions{align-items:stretch;flex-direction:column-reverse}.modal-actions button{justify-content:center;width:100%}}
 .climate-strip select{display:block;width:100%;margin-top:4px;border:1px solid #ccd4cd;border-radius:7px;padding:7px;background:#fff}.timing-summary{grid-column:1/-1;margin:3px 0;display:grid;gap:3px}.timing-summary>div{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #e8e8e1;font-size:7px}.timing-summary dt{font-weight:800}.timing-summary dd{margin:0;text-align:right;color:#52665a}.dimension-summary{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}.dimension-summary span{font-size:6px;background:#f0f1ec;border-radius:8px;padding:3px 5px;text-transform:capitalize}
+
+/* Garden planning readability alignment. */
+.climate-strip b{font-size:13px}.climate-strip small{font-size:11px;line-height:1.35}.climate-strip label{font-size:12px}
+.climate-strip input,.climate-strip select{min-height:44px;font-size:14px}
+.garden-panel-head p{font-size:12px;line-height:1.4}.area-list>button{min-height:64px}.area-list b{font-size:12px}.area-list small{font-size:11px}.area-status{font-size:10px}
+.garden-empty h3{font-size:15px}.garden-empty p{font-size:12px;line-height:1.45}
+.crop-result b{font-size:13px}.crop-result small{font-size:11px;line-height:1.35}.crop-result>span{font-size:10px}.crop-result p,.crop-result em{font-size:12px}
+.delete-area{min-height:44px;font-size:12px}.setup-step>b{font-size:12px}
+.category-choices button,.type-choices button{min-height:44px;font-size:12px}
+.garden-form-grid>label,.garden-form-grid fieldset{font-size:12px}.garden-form-grid input,.garden-form-grid select{min-height:44px;font-size:14px}.garden-form-grid label>small{font-size:11px;line-height:1.35}.measurement-input span{font-size:11px}
+.calculation-card b{font-size:12px}.calculation-card small{font-size:11px;line-height:1.35}.advanced-fields>p{font-size:12px;line-height:1.45}
+.requirement{font-size:10px}.help-popover b{font-size:12px}.help-popover>span{font-size:11px}.form-section-title p{font-size:12px;line-height:1.4}
+.garden-location-head b{font-size:13px}.garden-location-head small{font-size:11px;line-height:1.35}.garden-location-head>a,.garden-map-missing>a{font-size:12px}
+.garden-location-controls label{font-size:12px}.garden-location-controls input,.garden-location-controls select{min-height:44px;font-size:14px}.garden-location-controls button{font-size:12px}
+.garden-map-canvas>span{font-size:11px}.garden-map-missing b{font-size:12px}.garden-map-missing p{font-size:11px;line-height:1.35}
