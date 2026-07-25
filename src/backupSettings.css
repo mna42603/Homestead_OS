@@ -2,3 +2,8 @@
 
 /* Shared touch contract for backup actions. */
 .backup-panel button{min-height:44px}
+/* Backup readability alignment for safety-critical setup and history. */
+.backup-settings .backup-heading p,.backup-settings .backup-policy p,.backup-settings .backup-panel>small,.backup-settings .destination-list small,.backup-settings .backup-history small{font-size:12px;line-height:1.45}
+.backup-settings .backup-panel label{font-size:13px}
+.backup-settings .backup-panel input,.backup-settings .backup-panel select{min-height:44px;font-size:13px}
+.backup-settings .backup-message,.backup-settings .backup-progress>div{font-size:12px}
