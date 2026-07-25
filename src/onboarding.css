@@ -12,3 +12,10 @@
 
 /* Responsive QA: form fields retain a 44px touch target. */
 .onboarding-page .setup-fields input,.onboarding-page .setup-fields select{min-height:44px}
+
+/* Onboarding and brand-setting readability alignment. */
+.setup-card-title p{font-size:12px;line-height:1.4}.setup-fields label{font-size:12px}.setup-fields input,.setup-fields select{min-height:44px;font-size:14px}.setup-fields label small{font-size:11px;line-height:1.35}
+.zone-actions button,.zone-actions a{min-height:44px;font-size:12px}.zone-note{font-size:11px;line-height:1.45}.practice-choice b{font-size:12px}.practice-choice small{font-size:11px}.land-foundation p,.land-foundation .legal-disclaimer{font-size:12px}.setup-save span{font-size:11px}
+.location-level b,.interest-choice b{font-size:12px}.location-level p,.interest-choice small{font-size:11px;line-height:1.4}
+.logo-control p,.palette-control p,.font-control p{font-size:11px}.upload-logo,.remove-logo{min-height:44px;font-size:12px}.theme-toggle{font-size:12px}.palette-option b,.font-option>b{font-size:12px}.palette-option small,.font-option>small{font-size:11px;line-height:1.35}
+.logo-message{font-size:11px}.derived-colors label{font-size:11px}.derived-colors small{font-size:10px}.onboarding-steps span{font-size:11px}.onboarding-steps b{font-size:13px}.setup-location-disclosure{font-size:12px}
