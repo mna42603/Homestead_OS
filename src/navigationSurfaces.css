@@ -12,3 +12,6 @@
   .mobile-navigation svg { width: 20px; height: 20px; }
   .mobile-navigation span { font-size: 9px; font-weight: 700; white-space: nowrap; }
 }
+
+/* Mobile navigation readability alignment. */
+@media (max-width:620px){.mobile-navigation span{font-size:10px;line-height:1.1}}
