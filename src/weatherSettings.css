@@ -8,3 +8,6 @@
 .weather-settings-page .provider-role span,.weather-settings-page .connection-summary span{font-size:11px;line-height:1.4}
 .weather-settings-page .connection-summary b{font-size:10px}
 .weather-settings-page .settings-errors p,.weather-settings-page .settings-actions span{font-size:12px}
+
+/* Weather action touch-target alignment. */
+.weather-settings-page .settings-actions .primary{min-height:44px}.weather-settings-page .secret-input button{min-width:44px;min-height:44px;padding:0;display:grid;place-items:center}
