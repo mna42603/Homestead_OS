@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users } from "lucide-react";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
 import {
@@ -34,6 +34,8 @@ import {
 } from "./livestockGroups";
 
 export type Animal = AnimalIdentity;
+
+import { controlClass } from "./controlSystem";
 
 const selectedPurposes = () => {
   const value = getCapabilityState("capability.production-purposes").value;
@@ -269,7 +271,7 @@ export function LivestockPage() {
   }
 
   return <div className="livestock-page">
-    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className="primary" disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="livestock-actions"><a href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
     {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
     {(migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
@@ -290,7 +292,7 @@ export function LivestockPage() {
           <div><small>Count</small><b>{count}</b></div>
           <div><small>Composition</small><b>{composition.map((item) => speciesDefinition(item.speciesId)?.label + " " + item.count).join(", ") || "Empty"}</b></div>
           <div><small>Status / source</small><b>{group.status} Â· {group.source || "Not recorded"}</b></div>
-          <button disabled={group.status === "merged" || group.status === "closed"} onClick={() => openGroupAction(group.id)}><ArrowRightLeft />Record change</button>
+          <button className={controlClass("secondary")} disabled={group.status === "merged" || group.status === "closed"} onClick={() => openGroupAction(group.id)}><ArrowRightLeft />Record change</button>
         </article>;
       })}
     </section>
@@ -318,7 +320,7 @@ export function LivestockPage() {
       <label>First care reminder (optional)<input value={routineTitle} onChange={(event) => setRoutineTitle(event.target.value)} placeholder="e.g. Weigh-in" /></label>
       <label>First care date<input type="date" value={routineDate} onChange={(event) => setRoutineDate(event.target.value)} /></label>
       <label>Care repeats<select value={routineRepeat} onChange={(event) => setRoutineRepeat(event.target.value as typeof routineRepeat)}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
-      <div className="modal-actions"><button onClick={() => setAdding(false)}>Cancel</button><button className="primary" disabled={!name.trim() || !speciesId} onClick={save}>Save animal</button></div>
+      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setAdding(false)}>Cancel</button><button className={controlClass("primary")} disabled={!name.trim() || !speciesId} onClick={save}>Save animal</button></div>
     </div></div>}
     {addingGroup && <div className="modal-backdrop" onMouseDown={() => setAddingGroup(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Group tracking</span><h2>Add a herd, flock, or cohort</h2>
       <div className="form-grid">
@@ -340,7 +342,7 @@ export function LivestockPage() {
       </div>
       {purposes.length > 0 && <fieldset><legend>Purposes</legend>{purposes.map((item) => <label key={item.id}><input type="checkbox" checked={groupPurposeIds.includes(item.id)} onChange={() => setGroupPurposeIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} /> {item.label}</label>)}</fieldset>}
       {groupError && <p className="form-error" role="alert">{groupError}</p>}
-      <div className="modal-actions"><button onClick={() => setAddingGroup(false)}>Cancel</button><button className="primary" disabled={!groupName.trim() || !groupSpeciesId} onClick={saveGroup}>Save group</button></div>
+      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setAddingGroup(false)}>Cancel</button><button className={controlClass("primary")} disabled={!groupName.trim() || !groupSpeciesId} onClick={saveGroup}>Save group</button></div>
     </div></div>}
     {selectedGroup && <div className="modal-backdrop" onMouseDown={() => setActionGroupId(null)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Count integrity</span><h2>Record change for {selectedGroup.name}</h2>
       <div className="form-grid">
@@ -354,7 +356,7 @@ export function LivestockPage() {
         <label className="wide">Note<input value={actionNote} onChange={(event) => setActionNote(event.target.value)} /></label>
       </div>
       {groupError && <p className="form-error" role="alert">{groupError}</p>}
-      <div className="modal-actions"><button onClick={() => setActionGroupId(null)}>Cancel</button><button className="primary" disabled={!actionSpeciesId || (groupAction === "promote" ? !promotedName.trim() : !Number(actionQuantity))} onClick={applyGroupAction}>Record adjustment</button></div>
+      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setActionGroupId(null)}>Cancel</button><button className={controlClass("primary")} disabled={!actionSpeciesId || (groupAction === "promote" ? !promotedName.trim() : !Number(actionQuantity))} onClick={applyGroupAction}>Record adjustment</button></div>
     </div></div>}
   </div>;
 }
