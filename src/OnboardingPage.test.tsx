@@ -36,6 +36,8 @@ describe("onboarding Continue acceptance", () => {
     await act(async () => { setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve(); });
     expect(host.textContent).toContain("Location and acreage");
     expect(loadOnboardingProgress().currentStep).toBe(1);
+    expect(host.querySelector(".control-primary")).not.toBeNull();
+    expect(host.querySelector(".control-secondary")).not.toBeNull();
   });
 
   it("makes the owner and optional people canonical exactly once when Continue is replayed", async () => {
