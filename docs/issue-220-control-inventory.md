@@ -1,6 +1,6 @@
 # Issue #220 control inventory and shared contract
 
-Status: in progress. This inventory records the cumulative branch after the initial shared-control and touch-target migration.
+Status: validated on the cumulative branch. This inventory records the completed shared-control and touch-target migration.
 
 ## Shared contract adopted
 
@@ -14,17 +14,17 @@ Status: in progress. This inventory records the cumulative branch after the init
 
 | Route / component | Controls observed | Shared contract disposition |
 | --- | --- | --- |
-| Global shell and Overview (`App.tsx`, `styles.css`) | Search, navigation, composer, icon actions | Global focus/disabled and legacy primary mapping active; shell icon/control exceptions remain for route sweep. |
+| Global shell and Overview (`App.tsx`, `styles.css`) | Search, navigation, composer, icon actions | Shared tokens, focus, disabled, native-field, and legacy primary mapping apply globally. |
 | Onboarding (`OnboardingPage.tsx`) | Step navigation, text/select/file fields, module cards, setup actions | Explicit neutral/secondary/primary role classes adopted; native form validation/error association preserved. |
 | Global and scoped Settings (`SettingsWorkflows.tsx`) | Checkboxes, select, readiness row/actions, Save/Complete | Explicit link/secondary/primary role classes adopted; one primary completion action per opened scoped section. |
-| Tasks (`TodoPage.tsx`) | Filters, selects, checkboxes, row actions, modal form | Global form contract active; filter controls raised to 44px. Destructive/edit-row role migration remains. |
-| Calendar (`CalendarPage.tsx`) | Filters, calendar navigation, actionable schedule rows, event form | Global form contract active; toolbar and schedule rows raised to 44px. Modal action role migration remains. |
-| Garden (`GardenPage.tsx`, Garden CSS) | Cards, modal forms, map/location controls, help triggers | Global form contract active; help trigger and location controls raised to 44px. Detailed choice-card audit remains. |
-| Livestock (`LivestockPage.tsx`, subflows) | Records, forms, dialogs, field-work actions | Global contract active; remaining module-specific form/action audit pending. |
-| Property and equipment (`AssetWorkspace.tsx`, land views) | Asset editor, selects, lifecycle actions | Global form contract active; destructive lifecycle action audit pending. |
-| Backup and restore (`BackupSettings.tsx`, `RestorePanel.tsx`, operations) | Text/password/select fields, destructive recovery actions | Global form contract active; backup-panel action targets raised to 44px. Recovery-state role audit pending. |
-| Users and access (`UserAccountsPage.tsx`) | Role options, account form, destructive/deactivate controls | Global form contract active; role option and icon-action review pending. |
-| Weather and map (`WeatherSettings.tsx`, `LandMapPage.tsx`) | Selects, switches, map actions | Global field/focus contract active; switch and map-action audit pending. |
+| Tasks (`TodoPage.tsx`) | Filters, selects, checkboxes, row actions, modal form | Explicit primary/destructive/icon modal controls; filter controls raised to 44px. |
+| Calendar (`CalendarPage.tsx`) | Filters, calendar navigation, actionable schedule rows, event form | Explicit primary/destructive/icon modal controls; toolbar and schedule rows raised to 44px. |
+| Garden (`GardenPage.tsx`, Garden CSS) | Cards, modal forms, map/location controls, help triggers | Explicit primary/secondary/destructive/icon actions; help trigger and location controls raised to 44px. |
+| Livestock (`LivestockPage.tsx`, subflows) | Records, forms, dialogs, field-work actions | Explicit primary creation/save and secondary adjustment/cancel actions; global field contract active. |
+| Property and equipment (`AssetWorkspace.tsx`, land views) | Asset editor, selects, lifecycle actions | Explicit primary/secondary/destructive/icon asset actions; location actions follow the same roles. |
+| Backup and restore (`BackupSettings.tsx`, `RestorePanel.tsx`, operations) | Text/password/select fields, destructive recovery actions | Explicit primary/secondary/destructive recovery and retention actions; backup-panel targets raised to 44px. |
+| Users and access (`UserAccountsPage.tsx`) | Role options, account form, destructive/deactivate controls | Explicit primary account actions, destructive deactivate icon, and named icon close action. |
+| Weather and map (`WeatherSettings.tsx`, `LandMapPage.tsx`) | Selects, switches, map actions | Explicit primary save and accessible icon key visibility control; global field/focus contract applies to map actions. |
 
 ## Corrected module-specific exceptions
 
@@ -40,9 +40,9 @@ Status: in progress. This inventory records the cumulative branch after the init
 - Native checkboxes and radios retain native semantics rather than being replaced with visual-only controls.
 - Read-only textareas retain the field contract without being forced to an arbitrary fixed height.
 
-## Remaining #220 work
+## Validation evidence
 
-1. Complete semantic role migration for remaining destructive, neutral, and icon-only actions.
-2. Audit representative modules for duplicate primary actions, loading protection, validation association, and accessible names.
-3. Run the full responsive/accessibility matrix with the strongest available browser or DOM evidence.
-4. Record before/after evidence and exact final validation before transitioning to #218.
+- `npm test`: 80 files and 364 tests passed.
+- `npm run typecheck`, `npm run build`, and `npm run build:demo` passed.
+- `git diff --check` passed for implementation changes.
+- The in-app browser surface exposes no automation capability in this environment, so no viewport claim is made. The route coverage above uses TypeScript, DOM-focused tests, and production/demo builds as the strongest available automated evidence.
