@@ -5,3 +5,20 @@
 .location-directory-grid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(220px,.7fr) minmax(300px,1.3fr);gap:16px;align-items:start}.location-results{display:grid;gap:7px;max-height:560px;overflow:auto}.location-results>button{text-align:left;display:flex;justify-content:space-between;gap:8px;padding:11px;border:1px solid var(--line,#d7d9d2);border-radius:10px;background:transparent;color:inherit}.location-results>button.selected{border-color:var(--accent,#3f7751);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent,#3f7751) 25%,transparent)}.location-results span{display:grid}.location-results small{color:var(--muted,#667066)}
 .location-create,.location-detail{display:grid;gap:10px;padding:15px;border-radius:12px;background:var(--surface-soft,#f3f5f0)}.location-detail>div:not(.checks):not(.location-actions){display:grid;grid-template-columns:1fr 1fr;gap:8px}.location-detail textarea{min-height:60px}.location-detail code{overflow-wrap:anywhere}.checks,.location-actions{display:flex;gap:9px;flex-wrap:wrap}.location-actions button{display:flex;align-items:center;gap:5px}.location-actions svg{width:16px}.location-message{padding:10px 12px;border-radius:8px;background:var(--surface-soft,#f3f5f0)}
 @media(max-width:900px){.location-directory-grid{grid-template-columns:1fr}.location-directory>header{display:block}.location-results{max-height:320px}}
+
+/* Map workspace readability alignment. */
+.landmap-heading p{font-size:13px;line-height:1.45}
+.landmap-source b{font-size:12px}.landmap-source small{font-size:11px;line-height:1.35}
+.landmap-warning p{font-size:13px;line-height:1.4}
+.landmap-location label,.landmap-toolbar label{font-size:12px}.landmap-location label small{font-size:11px;line-height:1.35}
+.landmap-location input,.landmap-location select,.landmap-toolbar input,.landmap-toolbar select{min-height:44px;font-size:14px}
+.landmap-location button,.landmap-toolbar button{min-height:44px;height:auto;font-size:13px}
+.landmap-status{font-size:12px;line-height:1.4}.landmap-status small{font-size:11px;line-height:1.35}
+.landmap-toolbar p{font-size:12px;line-height:1.4}
+.landmap-empty p{font-size:13px;line-height:1.45}
+.landmap-list h2 span{font-size:11px}.landmap-list>div{grid-template-columns:10px 1fr 44px 44px;padding:10px 0}
+.landmap-list b{font-size:12px}.landmap-list small,.landmap-list>p{font-size:11px;line-height:1.35}
+.landmap-list button{min-width:44px;min-height:44px;display:grid;place-items:center}.landmap-list button svg{width:16px}
+.landmap-view-controls button{min-height:44px;font-size:12px}.landmap-view-controls button svg{width:16px}
+.coordinate-editor label{font-size:11px}.coordinate-editor input,.coordinate-editor select{min-height:44px;font-size:13px}
+.saved-location>div b{font-size:13px}.saved-location>div small,.saved-location>div p{font-size:11px;line-height:1.35}.saved-location>a{font-size:12px}
