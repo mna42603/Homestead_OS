@@ -17,3 +17,8 @@
 .settings-validation p.error{color:#9b302b}
 .settings-validation p.warning{color:#594718}
 @media(max-width:680px){.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid{grid-template-columns:1fr}.settings-module,.settings-toggle,.settings-choice{padding:.7rem}.settings-workflow-card{padding:1rem}}
+
+.settings-readiness{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--line,#d9ded7);border-radius:.8rem;background:var(--surface,#fff)}
+.settings-readiness h2{margin:.15rem 0;font-size:1.15rem}.settings-readiness p{margin:0;color:var(--muted,#607067);line-height:1.45}
+.settings-readiness-row{display:grid;gap:.65rem;border-top:1px solid var(--line,#d9ded7);padding-top:.8rem}.settings-readiness-open{display:flex;width:100%;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem;border:1px solid var(--line,#d9ded7);border-radius:.7rem;background:var(--surface,#fff);text-align:left}.settings-readiness-open span{display:grid;gap:.2rem;min-width:0}.settings-readiness-open small{color:var(--muted,#607067);line-height:1.4}.settings-readiness-open strong{flex:none;font-size:.8rem}.settings-readiness-actions{display:flex;flex-wrap:wrap;gap:.5rem}.settings-readiness-actions button{min-height:44px}
+@media(max-width:680px){.settings-readiness-open{align-items:flex-start;flex-direction:column}.settings-readiness-actions button{flex:1}}

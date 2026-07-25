@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
 import { listIdentityParticipants } from "./identityModel";
 import { listMemberships } from "./membershipModel";
+import { navigationEligibility } from "./navigationEligibility";
 import { OnboardingPage } from "./OnboardingPage";
-import { loadLocationSetup, loadOnboardingProgress } from "./onboardingFlow";
-import { loadHomesteadProfile } from "./homesteadProfile";
+import { applyOnboardingModules, loadLocationSetup, loadOnboardingProgress } from "./onboardingFlow";
+import { emptyHomesteadProfile, loadHomesteadProfile } from "./homesteadProfile";
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -87,5 +88,39 @@ describe("onboarding Continue acceptance", () => {
     expect([...host.querySelectorAll<HTMLButtonElement>(".interest-grid button")].filter((button) => !button.disabled).map((button) => button.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Garden"), expect.stringContaining("Livestock"), expect.stringContaining("Property"), expect.stringContaining("Weather")]));
     expect([...host.querySelectorAll<HTMLButtonElement>(".interest-grid button")].filter((button) => button.disabled).map((button) => button.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Farm business"), expect.stringContaining("Homeschool")]));
     expect(host.textContent).not.toContain("Poultry");
+  });
+  it("creates dependent and worker quick-adds once and preserves their canonical categories", async () => {
+    await act(async () => root.render(<OnboardingPage />));
+    const form = host.querySelector("form")!;
+    const addPerson = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add a person"))!;
+    await act(async () => { addPerson.click(); addPerson.click(); });
+    const fields = host.querySelectorAll<HTMLInputElement>('input:not([type="file"])');
+    const categories = host.querySelectorAll<HTMLSelectElement>("select");
+    await act(async () => {
+      setValue(fields[0], "Cedar Ridge"); setValue(fields[1], "Avery Owner"); setValue(fields[2], "Drew Dependent"); setValue(fields[3], "Wren Worker");
+      setSelect(categories[0], "dependent"); setSelect(categories[1], "worker");
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await Promise.resolve();
+    });
+    expect(listIdentityParticipants().filter((participant) => participant.displayName === "Drew Dependent" && participant.type === "dependent")).toHaveLength(1);
+    expect(listIdentityParticipants().filter((participant) => participant.displayName === "Wren Worker" && participant.type === "volunteer")).toHaveLength(1);
+    expect(listMemberships()).toHaveLength(3);
+  });
+
+  it("persists single and multi-module selections while leaving unselected modules out of navigation", () => {
+    applyOnboardingModules(["garden"]);
+    const owner = { id: "owner-1", username: "owner", display_name: "Owner", role: "owner" as const, birth_date: null, sex: null, color: "#345678", permissions: { "*": "manage" as const }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
+    expect(navigationEligibility(owner).find((item) => item.moduleId === "module.garden")?.allowed).toBe(true);
+    expect(navigationEligibility(owner).find((item) => item.moduleId === "module.livestock")?.allowed).toBe(false);
+    applyOnboardingModules(["garden", "livestock", "property"]);
+    expect(navigationEligibility(owner).filter((item) => ["module.garden", "module.livestock", "module.property"].includes(item.moduleId) && item.allowed)).toHaveLength(3);
+  });
+
+  it("removes an uploaded logo in the current step and returns to the letter placeholder", async () => {
+    localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify({ ...emptyHomesteadProfile(), name: "Cedar Ridge", logoDataUrl: "data:image/png;base64,logo" }));
+    await act(async () => root.render(<OnboardingPage />));
+    expect(host.textContent).toContain("Logo ready.");
+    const remove = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Remove logo")!;
+    await act(async () => remove.click());
+    expect(host.textContent).toContain("A letter placeholder is used until you upload a logo.");
   });
 });

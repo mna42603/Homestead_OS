@@ -15,6 +15,8 @@ export type SettingValueKind = "boolean" | "string" | "number" | "string-list";
 export type ModuleDefinition = { id: string; name: string; defaultEnabled: boolean; required: boolean };
 export type CapabilityDefinition = { id: string; moduleId: string; name: string; kind: SettingValueKind; defaultEnabled: boolean; defaultValue: SettingValue; allowedValues?: readonly string[] };
 export type ModuleSetting = { enabled: boolean; [key: string]: unknown };
+export type SetupReadinessStatus = "complete" | "not-needed" | "deferred" | "needs-attention";
+export type SetupReadinessEntry = { status: SetupReadinessStatus; updatedAt: string };
 export type CapabilitySetting = { enabled: boolean; value: SettingValue; [key: string]: unknown };
 export type SettingsDocument = {
   schemaVersion: 1;
@@ -22,6 +24,7 @@ export type SettingsDocument = {
   revision: number;
   modules: Record<string, ModuleSetting>;
   capabilities: Record<string, CapabilitySetting>;
+  readiness: Record<string, SetupReadinessEntry>;
   migratedLegacyKeys: string[];
   updatedAt: string;
   [key: string]: unknown;
@@ -108,6 +111,7 @@ function createDefaults(farmContextId: string): SettingsDocument {
     revision: 1,
     modules: Object.fromEntries(moduleRegistry.map((item) => [item.id, { enabled: item.defaultEnabled }])),
     capabilities: Object.fromEntries(capabilityRegistry.map((item) => [item.id, { enabled: item.defaultEnabled, value: item.defaultValue }])),
+    readiness: {},
     migratedLegacyKeys: [],
     updatedAt: stamp(),
   };
@@ -132,7 +136,11 @@ function normalize(value: unknown, farmContextId: string): SettingsDocument {
     capabilities[id] = { ...entry, enabled: entry.enabled, value: (entry.value ?? null) as SettingValue };
   }
   for (const definition of capabilityRegistry) capabilities[definition.id] ??= { enabled: definition.defaultEnabled, value: definition.defaultValue };
-  return { ...value, schemaVersion: 1, farmContextId, revision: typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision > 0 ? value.revision : 1, modules, capabilities, migratedLegacyKeys: [...new Set(value.migratedLegacyKeys.filter((key): key is string => typeof key === "string"))], updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" } as SettingsDocument;
+  const readiness: Record<string, SetupReadinessEntry> = {};
+  if (isRecord(value.readiness)) for (const [key, entry] of Object.entries(value.readiness)) {
+    if (isRecord(entry) && ["complete", "not-needed", "deferred", "needs-attention"].includes(String(entry.status)) && typeof entry.updatedAt === "string") readiness[key] = { status: entry.status as SetupReadinessStatus, updatedAt: entry.updatedAt };
+  }
+  return { ...value, schemaVersion: 1, farmContextId, revision: typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision > 0 ? value.revision : 1, modules, capabilities, readiness, migratedLegacyKeys: [...new Set(value.migratedLegacyKeys.filter((key): key is string => typeof key === "string"))], updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" } as SettingsDocument;
 }
 function parseLegacy(storage: Pick<Storage, "getItem" | "setItem">, key: string) {
   const raw = storage.getItem(key);
@@ -282,6 +290,22 @@ export function updateCapabilityState(capabilityId: string, patch: Partial<Pick<
   document.updatedAt = stamp();
   write(storage, document);
   return { ...definition, ...next };
+}
+export function getSetupReadiness(sectionId: string, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  return loadSettings(storage).readiness[sectionId] ?? null;
+}
+export function updateSetupReadiness(sectionId: string, status: SetupReadinessStatus, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
+  if (!sectionId.trim()) throw failure("readiness.sectionId", "invalid-value", "A setup section is required.");
+  if (!["complete", "not-needed", "deferred", "needs-attention"].includes(status)) throw failure("readiness.status", "invalid-value", "The setup readiness status is invalid.");
+  const document = loadSettings(storage), current = document.readiness[sectionId];
+  if (current?.status === status) return current;
+  const next = { status, updatedAt: stamp() };
+  document.readiness = { ...document.readiness, [sectionId]: next };
+  document.revision += 1;
+  document.updatedAt = stamp();
+  write(storage, document);
+  return next;
 }
 export function synchronizeModuleInterests(interests: string[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
   assertCanManageSettings(account);
