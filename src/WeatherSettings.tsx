@@ -13,6 +13,7 @@ import { loadHomesteadProfile } from "./homesteadProfile";
 import { synchronizeWeatherSettings } from "./settingsRegistry";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { getCapabilityState } from "./settingsRegistry";
+import { recordProviderConsent } from "./application/externalAdapters";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
 
@@ -104,6 +105,7 @@ export function validateWeatherConfig(config: WeatherConfig): string[] {
 
 export function saveWeatherConfig(config: WeatherConfig, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): void {
   synchronizeWeatherSettings(config, storage);
+  if (config.enabled) recordProviderConsent(config.provider, storage);
   if (!(storage === localStorage && productionDataPlatform.writeDocument("settings", storageKey, "weather-config", config))) storage.setItem(storageKey, JSON.stringify(config));
 }
 export function WeatherSettings() {

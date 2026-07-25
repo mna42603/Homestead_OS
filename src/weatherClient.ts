@@ -1,5 +1,6 @@
 import { loadWeatherConfig, type WeatherConfig } from "./WeatherSettings";
 import {loadHomesteadProfile} from "./homesteadProfile";
+import { invokeExternalAdapter } from "./application/externalAdapters";
 
 export type Forecast = {
   provider: WeatherConfig["provider"];
@@ -93,10 +94,10 @@ export function readCachedForecast(): Forecast | null {
     return null;
   }
 }
-function request(url: string): Promise<Response> {
+function request(provider: WeatherConfig["provider"], url: string): Promise<Response> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 10_000);
-  return fetch(url, { signal: controller.signal }).finally(() =>
+  return invokeExternalAdapter({ providerId: provider, url, init: { signal: controller.signal } }).finally(() =>
     window.clearTimeout(timer),
   );
 }
@@ -120,7 +121,7 @@ export async function fetchOpenMeteo(
       geoUrl.searchParams.set("count", "1");
       geoUrl.searchParams.set("language", "en");
       geoUrl.searchParams.set("countryCode", "US");
-      const geoResponse = await request(geoUrl.toString());
+      const geoResponse = await request(config.provider, geoUrl.toString());
       if (!geoResponse.ok) continue;
       const geo = (await geoResponse.json()) as GeocodeResponse;
       const candidate = geo.results?.[0];
@@ -150,7 +151,7 @@ export async function fetchOpenMeteo(
     forecastUrl.searchParams.set("wind_speed_unit", fahrenheit ? "mph" : "kmh");
     forecastUrl.searchParams.set("timezone", "auto");
     forecastUrl.searchParams.set("forecast_days", "5");
-    const response = await request(forecastUrl.toString());
+    const response = await request(config.provider, forecastUrl.toString());
     if (!response.ok) throw new Error("Forecast request failed.");
     const data = (await response.json()) as ForecastResponse;
     if (

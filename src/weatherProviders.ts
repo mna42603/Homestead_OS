@@ -1,7 +1,8 @@
 import type { WeatherConfig } from "./WeatherSettings";
 import { fetchOpenMeteo, weatherLocationCandidates, type Forecast } from "./weatherClient";
+import { invokeExternalAdapter } from "./application/externalAdapters";
 const cacheKey = "hearthland.weather.forecast.v1";
-const get = (url: string, init?: RequestInit) => fetch(url, init);
+const get = (provider: WeatherConfig["provider"], url: string, init?: RequestInit) => invokeExternalAdapter({ providerId: provider, url, init });
 const q = (c: WeatherConfig) =>
   c.locationMode === "postal" ? c.postalCode.trim() : c.address.trim();
 export const parseWindSpeed = (v: string | number) =>
@@ -24,7 +25,7 @@ async function coords(c: WeatherConfig) {
     u.searchParams.set("name", query);
     u.searchParams.set("count", "1");
     u.searchParams.set("countryCode", "US");
-    const r = await get(u.toString());
+    const r = await get(c.provider, u.toString());
     const d = (await r.json()) as { results?: Array<{ latitude: number; longitude: number; name: string; admin1?: string }> };
     if (r.ok && d.results?.[0]) return d.results[0];
   }
@@ -36,14 +37,14 @@ async function nws(c: WeatherConfig): Promise<Forecast> {
     Accept: "application/geo+json",
     "User-Agent": "Hearthland/0.1 local self-hosted application",
   };
-  const pr = await get(
+  const pr = await get(c.provider,
     `https://api.weather.gov/points/${p.latitude},${p.longitude}`,
     { headers },
   );
   const pd = (await pr.json()) as { properties?: { forecast?: string } };
   if (!pr.ok || !pd.properties?.forecast)
     throw new Error("NWS location lookup failed.");
-  const r = await get(pd.properties.forecast, { headers });
+  const r = await get(c.provider, pd.properties.forecast, { headers });
   const d = (await r.json()) as {
     properties?: {
       periods?: Array<{
@@ -98,7 +99,7 @@ async function visual(c: WeatherConfig): Promise<Forecast> {
   u.searchParams.set("include", "current,days");
   u.searchParams.set("key", c.apiKey);
   u.searchParams.set("contentType", "json");
-  const r = await get(u.toString());
+  const r = await get(c.provider, u.toString());
   const d = (await r.json()) as {
     resolvedAddress?: string;
     currentConditions?: {
@@ -145,7 +146,7 @@ async function local(c: WeatherConfig): Promise<Forecast> {
       c.provider === "home_assistant"
         ? `${base}/api/states/weather.home`
         : base,
-    r = await get(
+    r = await get(c.provider,
       url,
       c.apiKey
         ? { headers: { Authorization: `Bearer ${c.apiKey}` } }
@@ -203,11 +204,11 @@ export async function fetchConfiguredWeather(
         let data: ServiceForecast | null = null;
         let providerError = "Local weather service rejected every saved location candidate.";
         for (const location of weatherLocationCandidates(c)) {
-          const response = await fetch("http://127.0.0.1:4173/api/weather/forecast", {
+          const response = await invokeExternalAdapter({ providerId: c.provider, url: "http://127.0.0.1:4173/api/weather/forecast", init: {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ provider: c.provider, location, temperature_unit: c.temperatureUnit, force_refresh: force, latitude:c.latitude, longitude:c.longitude }),
-          });
+          }});
           if (response.ok) { data = await response.json() as ServiceForecast; break; }
           try { providerError = ((await response.json()) as {error?:string}).error ?? providerError; } catch { /* Try the next candidate. */ }
         }
