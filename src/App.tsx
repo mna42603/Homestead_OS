@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CalendarDays,
@@ -159,7 +159,7 @@ export function App() {
   }, [menuOpen]);
   useEffect(() => {
     let active = true;
-    document.title = homestead.name.trim() ? `${homestead.name.trim()} Â· Homestead OS` : "Homestead OS";
+    document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
     return () => { active = false; };
   }, [homestead.logoDataUrl, homestead.name]);
@@ -304,7 +304,7 @@ export function App() {
                 <div>
                   <p>{today || "Today"}</p>
                   <h1>Welcome to {homesteadName}.</h1>
-                  <span>Hereâ€™s whatâ€™s happening around the homestead.</span>
+                  <span>Here’s what’s happening around the homestead.</span>
                 </div>
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
@@ -320,7 +320,7 @@ export function App() {
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               <section className="section-head">
                 <div>
-                  <h2>Todayâ€™s chores</h2>
+                  <h2>Today’s chores</h2>
                   <p>{remaining} left to finish</p>
                 </div>
                 <a href="#tasks">
@@ -345,7 +345,7 @@ export function App() {
                     <span className={`task-dot ${chore.tone}`} />
                     <div>
                       <h3>{chore.title}</h3>
-                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` Â· ${taskWorkLabel(chore).locationName}` : ""}</p>
+                      <p>{chore.detail}{taskWorkLabel(chore).locationName ? ` · ${taskWorkLabel(chore).locationName}` : ""}</p>
                     </div>
                     <time>{chore.time}</time>
                   </article>

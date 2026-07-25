@@ -27,5 +27,10 @@ export default defineConfig(({ mode }) => {
       }] : []),
     ],
     define: { __APP_BUILD_ID__: JSON.stringify(buildId()) },
+    server: {
+      proxy: {
+        "/api": "http://127.0.0.1:4173",
+      },
+    },
   };
 });

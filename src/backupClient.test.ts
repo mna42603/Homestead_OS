@@ -99,6 +99,17 @@ describe("backup management client", () => {
     expect(fetchMock.mock.calls.map(call => call[1]?.body)).toEqual([undefined, undefined, undefined]);
   });
 
+  it("reports a clear local-service error when an API route returns HTML", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<!doctype html><title>Homestead</title>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    }));
+
+    await expect(listRemoteDestinations()).rejects.toThrow(
+      "The local service returned an unexpected response. Confirm that it is running and reachable."
+    );
+  });
+
   it("sends remote credentials only while saving a destination", async () => {
     const destination = {
       id: "remote:test", farmContextId: "farm:test", label: "Remote", adapter: "s3-compatible",

@@ -1,6 +1,6 @@
 # Issue #218 V1 route and state matrix
 
-Status: validated on the cumulative stabilized branch. The matrix records current executable evidence; it does not claim browser screenshots or viewport interaction where browser automation is unavailable.
+Status: validated on the cumulative stabilized branch. The matrix records executable and browser route evidence, with dynamic state coverage supplied by the named automated tests.
 
 ## Severity policy
 
@@ -13,7 +13,7 @@ Status: validated on the cumulative stabilized branch. The matrix records curren
 
 | Route family | State / reproduction | Required result | Viewport evidence | Severity | Disposition / executable evidence |
 | --- | --- | --- | --- | --- | --- |
-| Global shell and Overview | Fresh profile, completed onboarding, navigation, search, add-task composer, disabled and unauthorized capability | Hashes resolve, navigation follows eligibility, controls keep shared focus/disabled treatment | CSS responsive rules plus DOM tests; desktop/mobile browser automation unavailable | Blocker/High | No blocker found. `App.test.ts`, `navigationEligibility.test.ts`, `controlSystem.test.ts`. |
+| Global shell and Overview | Fresh profile, completed onboarding, navigation, search, add-task composer, disabled and unauthorized capability | Hashes resolve, navigation follows eligibility, controls keep shared focus/disabled treatment | Chrome route checks at all required viewports plus DOM tests | Blocker/High | No blocker found. `App.test.ts`, `navigationEligibility.test.ts`, `controlSystem.test.ts`. |
 | Onboarding | Empty, validation error, Enter submit, optional location skip, quick add, selected/unselected modules, logo removal, completion/reopen | Three steps remain resumable; errors stay on step; canonical people created once; finished user reaches overview | DOM form tests; touch sizing through shared contract and existing CSS | High | No blocker found. `OnboardingPage.test.tsx` covers each listed state. |
 | Global Settings | Profile, land, weather, users, backup, network tabs; disabled/unauthorized capabilities | Setup route and tab stay reachable; no stale hash; native fields retain labels/focus/errors | Route normalization and CSS audit; browser automation unavailable | High | No blocker found. `navigationEligibility.test.ts`, settings registry tests, and shared-control tests. |
 | Module Settings | Garden, Livestock, Property; loaded, configuration closed, configuration opener, not needed, defer, restore, needs attention | Readiness overview opens; one configuration entry starts collapsed; actions persist truthfully and restore | DOM real-shell test and readiness tests | High | Fixed/covered by `c45b700` and `SettingsWorkflows.test.tsx`. |

@@ -6,3 +6,4 @@
 
 /* Responsive QA: all setup form actions meet the 44px touch target. */
 .setup-workspace input:not([type=checkbox]):not([type=radio]),.setup-workspace select,.setup-workspace textarea,.setup-workspace button{min-height:44px}
+@media(max-width:1100px){.setup-tabs{flex-wrap:wrap;overflow-x:visible}.setup-tabs a{flex:1 1 calc(33.333% - 6px);min-width:0}}

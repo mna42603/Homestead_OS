@@ -27,5 +27,9 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
     throw new Error(message);
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new Error("The local service returned an unexpected response. Confirm that it is running and reachable.");
+  }
 }

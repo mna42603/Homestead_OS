@@ -31,7 +31,7 @@
   font-weight: 400;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .climate-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
