@@ -12,3 +12,6 @@
 .network-option span{font-size:10px}
 .network-option p,.tailscale-guide li,.tailscale-guide p{font-size:12px;line-height:1.55}
 .network-option b{font-size:14px}
+
+/* The onboarding page renders inside the setup workspace, not beside the shell sidebar. */
+.setup-tab-content>.onboarding-page{margin-left:0;width:100%}
