@@ -30,3 +30,12 @@
 
 /* Modal actions retain the shared destructive role instead of inheriting legacy text-only styling. */
 .modal-actions .danger,.modal-actions .control-destructive{background:var(--control-destructive);border-color:var(--control-destructive)!important;color:#fff!important}.modal-actions .danger:hover,.modal-actions .control-destructive:hover{background:var(--control-destructive-hover);border-color:var(--control-destructive-hover)!important}
+/* Livestock record readability: keep dense data scannable without legacy microtype. */
+.livestock-page .livestock-stats small,.livestock-page .livestock-stats p,.livestock-page .records-heading p{font-size:11px;line-height:1.4}
+.livestock-page .livestock-stats strong{font-size:22px}
+.livestock-page .record-tools label{min-height:44px;height:auto;font-size:12px}
+.livestock-page .record-tools input,.livestock-page .record-tools select{font-size:13px}
+.livestock-page .animal-name h3{font-size:14px}
+.livestock-page .animal-name p,.livestock-page .animal-row small,.livestock-page .animal-row b{font-size:11px;line-height:1.35}
+.livestock-page .status-pill{font-size:10px;padding:6px 9px}
+.livestock-page .empty-records{font-size:13px;line-height:1.45}
