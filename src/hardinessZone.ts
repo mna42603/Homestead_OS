@@ -1,5 +1,6 @@
 import { weatherLocationCandidates } from "./weatherClient";
 import { geocodeCensusAddress } from "./landMapService";
+import { invokeExternalAdapter } from "./application/externalAdapters";
 
 export type HardinessZoneResult = {
   zone: string;
@@ -21,11 +22,11 @@ type GeocodedLocation = {
 
 const zoneLayer = "https://services1.arcgis.com/vdxp8SwMGji0hqly/ArcGIS/rest/services/Plant_Hardiness_Zones_/FeatureServer/0/query";
 
-async function fetchJson(url: string): Promise<unknown> {
+async function fetchJson(providerId: "open_meteo" | "usda_hardiness", url: string): Promise<unknown> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 12_000);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await invokeExternalAdapter({ providerId, url, init: { signal: controller.signal } });
     if (!response.ok) throw new Error("Lookup service did not respond.");
     return await response.json();
   } finally {
@@ -49,7 +50,7 @@ async function geocodePlace(address: string, postalCode: string): Promise<{ loca
     url.searchParams.set("name", query);
     url.searchParams.set("count", "1");
     url.searchParams.set("countryCode", "US");
-    const data = (await fetchJson(url.toString())) as { results?: GeocodedLocation[] };
+    const data = (await fetchJson("open_meteo", url.toString())) as { results?: GeocodedLocation[] };
     if (data.results?.[0]) return { location: data.results[0], precision: addressCandidates.includes(query) ? "place" : "postal" };
   }
   return { location: null, precision: "postal" };
@@ -69,7 +70,7 @@ export async function lookupHardinessZone(address: string, postalCode: string): 
   query.searchParams.set("outFields", "zone");
   query.searchParams.set("returnGeometry", "false");
   query.searchParams.set("f", "json");
-  const zoneData = (await fetchJson(query.toString())) as { features?: Array<{ attributes?: { zone?: string } }> };
+  const zoneData = (await fetchJson("usda_hardiness", query.toString())) as { features?: Array<{ attributes?: { zone?: string } }> };
   const zone = zoneData.features?.[0]?.attributes?.zone?.toLowerCase() ?? "";
   if (!/^(?:[1-9]|1[0-3])[ab]$/.test(zone)) throw new Error("No 2023 hardiness zone was found. Choose the zone manually.");
   const warning = conflict ? `The full address was used because its ZIP ${addressPostalCode} differs from the separate ZIP field ${savedPostalCode}. Update the ZIP field to keep weather and regional settings consistent.` : "";
