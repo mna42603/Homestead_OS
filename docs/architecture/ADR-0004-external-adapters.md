@@ -1,0 +1,25 @@
+# ADR-0004: External adapters and runtime network policy
+
+- Status: Accepted
+- Issue: #130
+
+## Decision
+
+All optional provider requests pass through `src/application/externalAdapters.ts`. The registry declares a provider's disclosure version, data classes, credential requirement, offline behavior, and permitted destinations. Invocation requires a matching persisted consent version, rejects an undeclared destination before `fetch`, and refuses all provider calls in demo mode.
+
+The browser-local API client remains a same-origin/application-client transport, not an external provider adapter.
+
+## Initial migration inventory
+
+| Surface | Current boundary | Follow-up owner |
+| --- | --- | --- |
+| Open-Meteo, NWS, Visual Crossing, Home Assistant, personal weather | `externalAdapters` | #108 consent UI and secure credential service |
+| USDA hardiness, Census geocoding, USGS imagery | inventoried direct integrations | #108 / Farm Map migration |
+| Local API | application client transport | #91 production adapter |
+
+## Runtime behavior
+
+- Demo: no provider invocation.
+- Offline: providers report cached-read-only or unavailable behavior from metadata.
+- Production: a provider requires an explicit, versioned consent record.
+- Secrets are not stored by this registry; credential storage remains #92.
