@@ -4,3 +4,13 @@
 
 /* Shared touch contract for calendar navigation and actionable schedule rows. */
 .calendar-toolbar button,.calendar-item{min-height:44px}
+/* Calendar readability alignment for day cards, summaries, and secondary panels. */
+.calendar-page .calendar-summary small,.calendar-page .calendar-day header small{font-size:11px}
+.calendar-page .calendar-toolbar button{font-size:12px}
+.calendar-page .calendar-day header b{font-size:15px}
+.calendar-page .calendar-item b{font-size:12px;line-height:1.35}
+.calendar-page .calendar-item small,.calendar-page .module-feed button small,.calendar-page .leaderboard p,.calendar-page .module-feed p,.calendar-page .make-task small{font-size:11px;line-height:1.4}
+.calendar-page .leaderboard b,.calendar-page .leaderboard strong,.calendar-page .module-feed button b{font-size:12px}
+.calendar-page .leaderboard .place{font-size:11px}
+.calendar-page .calendar-form-grid label{font-size:13px;font-weight:600}
+.calendar-page .calendar-form-grid input,.calendar-page .calendar-form-grid select{min-height:44px;font-size:13px}
