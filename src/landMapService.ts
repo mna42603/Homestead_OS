@@ -23,40 +23,17 @@ export function usgsNaipImageUrl(bounds:MapBounds,width=1400,height=900):string{
 }
 type CensusResponse = { result?: { addressMatches?: Array<{ matchedAddress?: string; coordinates?: { x?: number; y?: number } }> } };
 
-function censusJsonp(url: URL): Promise<CensusResponse> {
-  return new Promise((resolve, reject) => {
-    const callback = "__hearthlandCensus" + Date.now() + Math.random().toString(36).slice(2);
-    const script = document.createElement("script");
-    const callbacks = window as unknown as Record<string, (data: CensusResponse) => void>;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      script.remove();
-      delete callbacks[callback];
-    };
-    const timer = window.setTimeout(() => {
-      cleanup();
-      reject(new Error("The address lookup timed out. Try phone GPS instead."));
-    }, 12000);
-    callbacks[callback] = (data) => {
-      cleanup();
-      resolve(data);
-    };
-    script.onerror = () => {
-      cleanup();
-      reject(new Error("The address service could not be reached. Try phone GPS instead."));
-    };
-    url.searchParams.set("format", "jsonp");
-    url.searchParams.set("callback", callback);
-    script.src = url.toString();
-    document.head.appendChild(script);
-  });
+async function censusJson(url: URL): Promise<CensusResponse> {
+  url.searchParams.set("format", "json");
+  const response = await invokeExternalAdapter({ providerId:"census_geocoder", url:url.toString() });
+  if (!response.ok) throw new Error("The address service could not be reached. Try phone GPS instead.");
+  return await response.json() as CensusResponse;
 }
-
 export async function geocodeCensusAddress(address:string):Promise<MapCenter>{
   const url=new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
   url.searchParams.set("address",address.trim());
   url.searchParams.set("benchmark","Public_AR_Current");
-  const data=await censusJsonp(url);
+  const data=await censusJson(url);
   const match=data.result?.addressMatches?.[0], latitude=match?.coordinates?.y, longitude=match?.coordinates?.x;
   if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw new Error("No precise address match was found. Include street, city, state, and ZIP, or use phone GPS.");
   return {latitude:latitude as number,longitude:longitude as number,accuracyMeters:null,label:match?.matchedAddress||address.trim()};
