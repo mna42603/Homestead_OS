@@ -71,3 +71,6 @@
     margin-left: 1rem;
   }
 }
+
+/* Garden detail action readability alignment. */
+.copy-dialog>label{font-size:12px}.copy-dialog>label input{min-height:44px;font-size:14px}.category-choices button,.type-choices button{font-size:12px}.area-actions button{min-height:44px;height:auto;font-size:12px}
