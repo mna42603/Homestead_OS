@@ -115,7 +115,7 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "context", test: exact(["hearthland.context.registry.v1"]) },
   { owner: "identity", test: exact(["hearthland.identity.v1", "hearthland.participants.cache.v1"]) },
   { owner: "identity", test: exact(["hearthland.authorization.v1"]) },
-  { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1"]) },
+  { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1", "homestead.onboarding.location.v1", "homestead.onboarding.progress.v1"]) },
   { owner: "tasks", test: exact(["homestead.chores.v1"]) },
   { owner: "calendar", test: exact(["hearthland.calendar.events.v1"]) },
   { owner: "scheduling", test: exact(["hearthland.schedule.v2"]) },
@@ -135,6 +135,7 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
 
 const ignored = (key: string) =>
   key.includes(".cache.") ||
+  ["hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1"].includes(key) ||
   key.startsWith("homestead.demo.") ||
   key.startsWith("hearthland.demo.") ||
   key.startsWith("hearthland.auth.");
