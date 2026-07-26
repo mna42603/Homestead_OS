@@ -14,7 +14,7 @@ The browser-local API client remains a same-origin/application-client transport,
 | Surface | Current boundary | Follow-up owner |
 | --- | --- | --- |
 | Open-Meteo, NWS, Visual Crossing, Home Assistant, personal weather | `externalAdapters` | #108 consent UI and secure credential service |
-| USDA hardiness, Census geocoding, USGS imagery | inventoried direct integrations | #108 / Farm Map migration |
+| USDA hardiness, Census geocoding, USGS imagery | `externalAdapters` | #108 consent UI and Map setting disclosures |
 | Local API | application client transport | #91 production adapter |
 
 ## Runtime behavior

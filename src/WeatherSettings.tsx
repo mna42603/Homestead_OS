@@ -13,7 +13,7 @@ import { loadHomesteadProfile } from "./homesteadProfile";
 import { synchronizeWeatherSettings } from "./settingsRegistry";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { getCapabilityState } from "./settingsRegistry";
-import { externalProviderState, providerMetadata, recordProviderConsent } from "./application/externalAdapters";
+import { externalProviderState, providerHealth, providerMetadata, recordProviderConsent } from "./application/externalAdapters";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
 
@@ -127,6 +127,7 @@ export function WeatherSettings() {
   const localProvider = ["home_assistant", "mqtt", "personal_station"].includes(config.provider);
   const providerDisclosure = providerMetadata(config.provider);
   const providerState = externalProviderState(config.provider);
+  const providerStatus = providerHealth(config.provider);
   function update<K extends keyof WeatherConfig>(
     key: K,
     value: WeatherConfig[K],
@@ -263,7 +264,7 @@ export function WeatherSettings() {
                 {Object.entries(providers).map(([id, provider]) => <option value={id} key={id}>{provider.name} — {provider.role}</option>)}
               </select>
             </label>
-            <div className="provider-role"><b>{providers[config.provider].name}</b><span>{providers[config.provider].role}</span><small>Data sent: {providerDisclosure.dataClasses.join(", ")}. Offline: {providerDisclosure.offlineBehavior.replace("-", " ")}. Consent: {providerState.status}.</small></div>
+            <div className="provider-role"><b>{providers[config.provider].name}</b><span>{providers[config.provider].role}</span><small>Data sent: {providerDisclosure.dataClasses.join(", ")}. Offline: {providerDisclosure.offlineBehavior.replace("-", " ")}. Consent: {providerState.status}. Connection: {providerStatus.status}{providerStatus.stale ? " (stale)" : ""}.</small></div>
             {localProvider && <label className="field">
               Local source URL
               <input type="url" value={config.serviceUrl} onChange={(event) => update("serviceUrl", event.target.value)} placeholder="http://homeassistant.local:8123" />
