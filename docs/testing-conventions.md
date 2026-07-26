@@ -2,7 +2,7 @@
 
 Use Vitest tests beside the code they validate: `name.test.ts` for domain and repository tests, and `name.test.tsx` for rendered UI behavior. Prefer focused commands while iterating, then run `npm.cmd run test`, `npm.cmd run typecheck`, and a production build before completing a cross-cutting change.
 
-`src/testSupport.ts` provides isolated in-memory storage, deterministic IDs, a fixed clock, and canonical account/participant fixtures. Use these helpers for new tests when they fit; keep module-specific fixtures local when their details are part of the behavior under test. Do not use production fallback/sample records as fixtures.
+`src/testSupport.ts` provides isolated in-memory storage, deterministic IDs and UUID stubbing, a fixed clock, canonical account/participant fixtures, a settings patch fixture, and an aborting local-API fixture. Use these helpers for new tests when they fit; keep module-specific fixtures local when their details are part of the behavior under test. Do not use production fallback/sample records as fixtures.
 
 Each regression should describe the observable contract: authorization, migration replay, protected history, recovery, or user-visible error behavior. Tests that change time must restore real timers; use `afterEach` for cleanup. Tests that touch browser storage must clear or inject isolated storage so they can run in any order.
 
