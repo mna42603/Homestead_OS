@@ -28,6 +28,7 @@ const providers: Record<ExternalProviderId, ProviderMetadata> = {
 
 export function providerMetadata(id: ExternalProviderId) { return providers[id]; }
 export function recordProviderConsent(id: ExternalProviderId, storage: Pick<Storage,"getItem"|"setItem"> = localStorage) { const value = JSON.parse(storage.getItem(consentKey) ?? "{}"); storage.setItem(consentKey, JSON.stringify({ ...value, [id]: providers[id].disclosureVersion })); }
+export function revokeProviderConsent(id: ExternalProviderId, storage: Pick<Storage,"getItem"|"setItem"> = localStorage) { let value: Record<string, string> = {}; try { value = JSON.parse(storage.getItem(consentKey) ?? "{}"); } catch { /* replace malformed consent state */ } delete value[id]; storage.setItem(consentKey, JSON.stringify(value)); }
 export function hasProviderConsent(id: ExternalProviderId, storage: Pick<Storage,"getItem"> = localStorage) { try { return JSON.parse(storage.getItem(consentKey) ?? "{}")[id] === providers[id].disclosureVersion; } catch { return false; } }
 export type ExternalProviderState = Pick<ProviderMetadata,"id"|"dataClasses"|"offlineBehavior"|"credentialRequired"|"requestPolicy"> & { consented: boolean; status: "disabled" | "ready" };
 type StoredProviderHealth = { status: "unknown" | "healthy" | "unavailable"; lastAttemptAt: string | null; lastSuccessAt: string | null };
