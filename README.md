@@ -19,8 +19,13 @@ Open `http://localhost:5173`. Vite listens on the LAN for household-device testi
 ## Run the local API
 
 ```powershell
-cargo run -p core-api
+npm.cmd run api:start
 ```
+
+The launcher uses the installed Visual C++ build environment when Rust needs
+to compile the API, reports when a healthy API is already running, and keeps
+the API in the foreground. `cargo run -p core-api` remains available from a
+Visual Studio developer shell.
 
 The API binds only to `127.0.0.1:4173` by default. Verify it at `http://127.0.0.1:4173/api/health`.
 
