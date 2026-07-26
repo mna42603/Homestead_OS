@@ -42,7 +42,7 @@ Status: validated on the cumulative branch. This inventory records the completed
 
 ## Validation evidence
 
-- `npm test`: 80 files and 364 tests passed.
-- `npm run typecheck`, `npm run build`, and `npm run build:demo` passed.
+- `npm test`: 81 files and 376 tests passed.
+- `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, and `npm.cmd run build:demo:hosted` passed.
 - `git diff --check` passed for implementation changes.
-- The in-app browser surface exposes no automation capability in this environment, so no viewport claim is made. The route coverage above uses TypeScript, DOM-focused tests, and production/demo builds as the strongest available automated evidence.
+- Agent browser validation covers desktop and 390px scoped Settings and onboarding paths; both 390px checks had no horizontal overflow. The route coverage above uses TypeScript, DOM-focused tests, browser measurements, and production/demo builds.
