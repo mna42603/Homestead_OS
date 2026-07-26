@@ -45,6 +45,7 @@ import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
+import { globalSearchModuleLabel, globalSearchRecordLabel, searchGlobalRecords, type GlobalSearchFilter } from "./globalSearch";
 import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
@@ -103,6 +104,10 @@ export function App() {
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchFilter, setSearchFilter] = useState<GlobalSearchFilter>("all");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchRevision, setSearchRevision] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [onboardingProgress, setOnboardingProgress] = useState(loadOnboardingProgress);
@@ -158,6 +163,20 @@ export function App() {
     return () => window.removeEventListener("hearthland-onboarding-change", refresh);
   }, []);
   useEffect(() => {
+    const focusSearch = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); searchInputRef.current?.focus(); setSearchOpen(true); }
+      if (event.key === "Escape" && document.activeElement === searchInputRef.current) { setSearchOpen(false); searchInputRef.current?.blur(); }
+    };
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
+  useEffect(() => {
+    const refresh = () => setSearchRevision((revision) => revision + 1);
+    const events = ["hearthland-task-change", "hearthland-calendar-change", "hearthland-identity-change", "hearthland-livestock-change", "hearthland-garden-change", "hearthland-garden-records-change", "hearthland-assets-change", "hearthland-land-change", "hearthland-maintenance-change"];
+    events.forEach((event) => window.addEventListener(event, refresh));
+    return () => events.forEach((event) => window.removeEventListener(event, refresh));
+  }, []);
+  useEffect(() => {
     if (!menuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") closeMenu(); };
     document.addEventListener("keydown", closeOnEscape);
@@ -193,6 +212,10 @@ export function App() {
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
+  const recentSearchIds = (() => { try { const value = JSON.parse(sessionStorage.getItem("hearthland.search.recent.v1") ?? "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []; } catch { return []; } })();
+  const rawSearchState = searchGlobalRecords(searchQuery, account, searchFilter, recentSearchIds);
+  const searchState = platformState === "blocked" ? { results: [], freshness: "unavailable" as const, reason: "unavailable" as const } : rawSearchState;
+  void searchRevision;
 
   function addChore(event: React.FormEvent) {
     event.preventDefault();
@@ -277,7 +300,7 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : !onboardingComplete ? <div className="topbar-status">Finish setup to unlock your homestead.</div> : <>
-            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
+            <div className="search"><Search aria-hidden="true" /><input ref={searchInputRef} aria-label="Search" aria-expanded={searchOpen} aria-controls="global-search-results" placeholder="Search your homestead" value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }} />{searchOpen && <section className="search-results" id="global-search-results" aria-label="Search results" role="region"><div className="search-filters" aria-label="Filter search results"><button className={searchFilter === "all" ? "active" : ""} onClick={() => setSearchFilter("all")}>All</button>{[...new Set(searchState.results.map((item) => item.moduleId))].map((moduleId) => <button className={searchFilter === moduleId ? "active" : ""} key={moduleId} onClick={() => setSearchFilter(moduleId)}>{globalSearchModuleLabel(moduleId)}</button>)}</div>{searchState.results.length ? <div className="search-result-list">{searchState.results.map((item) => <a href={"#" + item.route} key={item.recordType + ":" + item.id} onClick={() => { item.open?.(); const next = [item.id, ...recentSearchIds.filter((id) => id !== item.id)].slice(0, 8); sessionStorage.setItem("hearthland.search.recent.v1", JSON.stringify(next)); setSearchQuery(""); setSearchOpen(false); }}><span><b>{item.label}</b><small>{globalSearchModuleLabel(item.moduleId)} · {globalSearchRecordLabel(item.recordType)}{item.summary ? ` · ${item.summary}` : ""}</small></span></a>)}</div> : <p className="search-empty" role="status">{searchState.reason === "unauthorized" ? "No included records are available to this participant." : searchState.reason === "unavailable" ? "Search is unavailable until the local data migration is repaired; records were not changed." : searchQuery.trim() ? "No authorized included records match this search." : "Search tasks, records, places, and people. Recent items appear here after you open them."}</p>}<small className="search-freshness">Search reads current authorized local records; no separate index is retained.</small></section>}</div>
           </>}
           <a className="avatar" href="#setup/users" aria-label={`Open profile and access settings for ${account?.display_name ?? homesteadName}`}>{avatar}</a>
         </header>

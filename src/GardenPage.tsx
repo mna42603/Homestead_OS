@@ -51,7 +51,7 @@ function draftFrom(area: GrowingArea): GrowingAreaDraft {
 export function GardenPage() {
   const [areas, setAreas] = useState(() => loadGrowingAreas({ includeArchived: true }));
   const [climate, setClimate] = useState(deriveClimateProfile);
-  const [selectedId, setSelectedId] = useState(() => areas[0]?.id ?? "");
+  const [selectedId, setSelectedId] = useState(() => sessionStorage.getItem("hearthland.open-growing-area") ?? areas[0]?.id ?? "");
   const [showArchived, setShowArchived] = useState(false);
   const [scheduleSeason, setScheduleSeason] = useState<PlanningSeason>("spring");
   const [mode, setMode] = useState<"create" | "edit" | null>(null);
@@ -64,6 +64,7 @@ export function GardenPage() {
   const [reassignTo, setReassignTo] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => { const pending = sessionStorage.getItem("hearthland.open-growing-area"); if (pending) { sessionStorage.removeItem("hearthland.open-growing-area"); setSelectedId(pending); } }, []);
 
   const visibleAreas = areas.filter((area) => showArchived || area.status !== "archived");
   const selected = areas.find((area) => area.id === selectedId) ?? visibleAreas[0] ?? null;
