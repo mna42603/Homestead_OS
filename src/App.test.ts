@@ -73,6 +73,35 @@ describe('incomplete onboarding shell', () => {
     expect(host.querySelector('[aria-label="Search"]')).toBeNull();
   });
 });
+describe('onboarding completion transition', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '';
+    window.location.hash = '#setup/profile';
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear();
+  });
+
+  it('updates the shell after Finish setup without requiring a restart', async () => {
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.textContent).toContain('Finish setup to unlock your homestead.');
+    await act(async () => {
+      saveOnboardingProgress({ version: 1, completed: [true, true, true], currentStep: 2 }, localStorage);
+      window.location.hash = '#overview';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(host.textContent).not.toContain('Finish setup to unlock your homestead.');
+    expect(host.querySelector('[aria-label="Search"]')).not.toBeNull();
+  });
+});
+
 describe('module Settings routes', () => {
   let host: HTMLDivElement;
   let root: Root;

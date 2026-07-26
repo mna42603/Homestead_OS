@@ -5,11 +5,18 @@ import { checkPolicy } from "./authorizationPolicy";
 import { initializeContextAuthority } from "./contextModel";
 import { LEGACY_PARTICIPANTS_KEY, listIdentityParticipants } from "./identityModel";
 import { listMemberships } from "./membershipModel";
-import { ensureOnboardingIdentity, type OnboardingProgress } from "./onboardingFlow";
+import { ensureOnboardingIdentity, loadOnboardingProgress, ONBOARDING_PROGRESS_KEY, type OnboardingProgress } from "./onboardingFlow";
 
 const progress: OnboardingProgress = { version: 1, completed: [false, false, false], currentStep: 0 };
 
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
+
+describe("onboarding progress", () => {
+  it("resumes at the first incomplete step even after an interrupted stale route write", () => {
+    localStorage.setItem(ONBOARDING_PROGRESS_KEY, JSON.stringify({ version: 1, completed: [true, false, false], currentStep: 2 }));
+    expect(loadOnboardingProgress(localStorage)).toMatchObject({ completed: [true, false, false], currentStep: 1 });
+  });
+});
 
 describe("onboarding identity authority", () => {
   it("creates account-free participants and deny-by-default memberships exactly once across replay", () => {

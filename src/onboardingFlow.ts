@@ -12,13 +12,16 @@ export const ONBOARDING_PROGRESS_KEY = "homestead.onboarding.progress.v1";
 export function loadOnboardingProgress(storage: Pick<Storage, "getItem"> = localStorage): OnboardingProgress {
   try {
     const value = JSON.parse(storage.getItem(ONBOARDING_PROGRESS_KEY) || "null") as Partial<OnboardingProgress> | null;
-    if (value?.version === ONBOARDING_VERSION && Array.isArray(value.completed)) return {
-      version: ONBOARDING_VERSION,
-      completed: [0, 1, 2].map((index) => Boolean(value.completed?.[index])),
-      currentStep: Math.min(2, Math.max(0, Number(value.currentStep) || 0)) as OnboardingStep,
-      ownerParticipantId: typeof value.ownerParticipantId === "string" ? value.ownerParticipantId : undefined,
-      quickAddParticipantIds: value.quickAddParticipantIds && typeof value.quickAddParticipantIds === "object" ? value.quickAddParticipantIds as Record<string, string> : undefined,
-    };
+    if (value?.version === ONBOARDING_VERSION && Array.isArray(value.completed)) {
+      const completed = [0, 1, 2].map((index) => Boolean(value.completed?.[index]));
+      return {
+        version: ONBOARDING_VERSION,
+        completed,
+        currentStep: firstIncompleteStep(completed),
+        ownerParticipantId: typeof value.ownerParticipantId === "string" ? value.ownerParticipantId : undefined,
+        quickAddParticipantIds: value.quickAddParticipantIds && typeof value.quickAddParticipantIds === "object" ? value.quickAddParticipantIds as Record<string, string> : undefined,
+      };
+    }
   } catch { /* Start safely when an interrupted browser write is unreadable. */ }
   return { version: ONBOARDING_VERSION, completed: [false, false, false], currentStep: 0 };
 }

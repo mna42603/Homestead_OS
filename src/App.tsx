@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Check,
@@ -151,6 +151,11 @@ export function App() {
     window.addEventListener("hearthland-policy-change", refresh);
     window.addEventListener("hearthland-context-change", refresh);
     return () => { window.removeEventListener("hearthland-auth-change", refresh); window.removeEventListener("hearthland-settings-change", refresh); window.removeEventListener("hearthland-policy-change", refresh); window.removeEventListener("hearthland-context-change", refresh); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setOnboardingProgress(loadOnboardingProgress());
+    window.addEventListener("hearthland-onboarding-change", refresh);
+    return () => window.removeEventListener("hearthland-onboarding-change", refresh);
   }, []);
   useEffect(() => {
     if (!menuOpen) return;
