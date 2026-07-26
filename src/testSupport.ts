@@ -27,6 +27,11 @@ export function useFixedClock(instant = TEST_INSTANT) {
   return () => vi.useRealTimers();
 }
 
+export function createAbortingFetch() {
+  return vi.fn((_path: string, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+  }));
+}
 export function accountFixture(overrides: Partial<UserAccount> = {}): UserAccount {
   return { id: "account:test-owner", username: "owner", display_name: "Test Owner", role: "owner", birth_date: null, sex: null, color: "#345678", permissions: { "*": "manage" }, active: true, created_at: TEST_INSTANT, updated_at: TEST_INSTANT, ...overrides };
 }

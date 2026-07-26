@@ -2,6 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalApiError, localApiRequest } from "./localApi";
+import { createAbortingFetch, useFixedClock } from "./testSupport";
 
 describe("localApiRequest", () => {
   beforeEach(() => sessionStorage.clear());
@@ -12,10 +13,8 @@ describe("localApiRequest", () => {
   });
 
   it("returns a clear recovery error when the local service never responds", async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", vi.fn((_path: string, init?: RequestInit) => new Promise((_, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
-    })));
+    useFixedClock();
+    vi.stubGlobal("fetch", createAbortingFetch());
 
     const result = expect(localApiRequest("/api/auth/bootstrap-status")).rejects.toThrow("did not respond");
     await vi.advanceTimersByTimeAsync(10_000);
