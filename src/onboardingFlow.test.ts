@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+
+import { afterEach, describe, expect, it } from "vitest";
+import { checkPolicy } from "./authorizationPolicy";
+import { initializeContextAuthority } from "./contextModel";
+import { LEGACY_PARTICIPANTS_KEY, listIdentityParticipants } from "./identityModel";
+import { listMemberships } from "./membershipModel";
+import { ensureOnboardingIdentity, type OnboardingProgress } from "./onboardingFlow";
+
+const progress: OnboardingProgress = { version: 1, completed: [false, false, false], currentStep: 0 };
+
+afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
+
+describe("onboarding identity authority", () => {
+  it("creates account-free participants and deny-by-default memberships exactly once across replay", () => {
+    initializeContextAuthority(localStorage);
+    const input = { ownerName: "Avery Owner", quickAdds: [{ displayName: "Drew Dependent", category: "dependent" as const }, { displayName: "Wren Worker", category: "worker" as const }], progress };
+    const first = ensureOnboardingIdentity(input, localStorage);
+    const replay = ensureOnboardingIdentity({ ...input, progress: first.progress }, localStorage);
+
+    expect(replay.owner.id).toBe(first.owner.id);
+    expect(listIdentityParticipants(localStorage)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: first.owner.id, accountId: null, type: "owner" }),
+      expect.objectContaining({ accountId: null, displayName: "Drew Dependent", type: "dependent" }),
+      expect.objectContaining({ accountId: null, displayName: "Wren Worker", type: "volunteer" }),
+    ]));
+    expect(listIdentityParticipants(localStorage)).toHaveLength(3);
+    expect(listMemberships(localStorage)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ participantId: first.owner.id, roles: ["owner"], status: "active" }),
+    ]));
+    expect(listMemberships(localStorage)).toHaveLength(3);
+    expect(checkPolicy({ subjectId: replay.progress.quickAddParticipantIds!["worker:wren worker"], action: "view", moduleId: "tasks" }, localStorage)).toMatchObject({ allowed: false, reason: "denied-by-default" });
+  });
+
+  it("reuses a migrated owner participant and creates only its missing membership", () => {
+    initializeContextAuthority(localStorage);
+    localStorage.setItem(LEGACY_PARTICIPANTS_KEY, JSON.stringify([{ id: "owner-legacy", accountId: null, displayName: "Avery Owner", color: "#345678", type: "owner", active: true, updatedAt: "2026-01-01T00:00:00.000Z", inactiveLabel: "Avery Owner" }]));
+
+    const first = ensureOnboardingIdentity({ ownerName: "Avery Owner", quickAdds: [], progress }, localStorage);
+    const replay = ensureOnboardingIdentity({ ownerName: "Avery Owner", quickAdds: [], progress: first.progress }, localStorage);
+
+    expect(first.owner.id).toBe("owner-legacy");
+    expect(replay.owner.id).toBe("owner-legacy");
+    expect(listIdentityParticipants(localStorage)).toHaveLength(1);
+    expect(listMemberships(localStorage)).toEqual([expect.objectContaining({ participantId: "owner-legacy", roles: ["owner"] })]);
+  });
+});
