@@ -5,7 +5,7 @@ import { checkPolicy } from "./authorizationPolicy";
 import { initializeContextAuthority } from "./contextModel";
 import { LEGACY_PARTICIPANTS_KEY, listIdentityParticipants } from "./identityModel";
 import { listMemberships } from "./membershipModel";
-import { ensureOnboardingIdentity, loadOnboardingProgress, ONBOARDING_PROGRESS_KEY, type OnboardingProgress } from "./onboardingFlow";
+import { ensureOnboardingIdentity, fullLocationAddress, loadLocationSetup, loadOnboardingProgress, LOCATION_KEY, ONBOARDING_PROGRESS_KEY, saveLocationSetup, type LocationSetup, type OnboardingProgress } from "./onboardingFlow";
 
 const progress: OnboardingProgress = { version: 1, completed: [false, false, false], currentStep: 0 };
 
@@ -18,6 +18,23 @@ describe("onboarding progress", () => {
   });
 });
 
+describe("onboarding location", () => {
+  const location = (value: Partial<LocationSetup>): LocationSetup => ({ street: "", city: "", state: "", postalCode: "", acreageChoice: "unknown", acreage: null, ...value });
+
+  it.each([
+    ["skip", location({}), ""],
+    ["ZIP only", location({ postalCode: "78624" }), ""],
+    ["partial address", location({ city: "Fredericksburg", state: "TX", postalCode: "78624" }), ""],
+    ["complete address without acreage", location({ street: "100 Cedar Lane", city: "Fredericksburg", state: "TX", postalCode: "78624" }), "100 Cedar Lane, Fredericksburg, TX 78624"],
+    ["complete address with acreage", location({ street: "100 Cedar Lane", city: "Fredericksburg", state: "TX", postalCode: "78624", acreageChoice: "known", acreage: 12 }), "100 Cedar Lane, Fredericksburg, TX 78624"],
+  ])("persists the %s path without creating map records", (_label, value, address) => {
+    saveLocationSetup(value, localStorage);
+    expect(loadLocationSetup(localStorage)).toEqual(value);
+    expect(fullLocationAddress(value)).toBe(address);
+    expect(localStorage.getItem(LOCATION_KEY)).not.toBeNull();
+    expect(localStorage.getItem("hearthland.land.features.v1")).toBeNull();
+  });
+});
 describe("onboarding identity authority", () => {
   it("creates account-free participants and deny-by-default memberships exactly once across replay", () => {
     initializeContextAuthority(localStorage);

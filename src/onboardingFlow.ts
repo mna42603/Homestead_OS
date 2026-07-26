@@ -60,7 +60,7 @@ export function ensureOnboardingIdentity(input: { ownerName: string; quickAdds: 
 
 export type AcreageChoice = "known" | "unknown" | "not-applicable";
 export type LocationSetup = { street: string; city: string; state: string; postalCode: string; acreageChoice: AcreageChoice; acreage: number | null };
-const LOCATION_KEY = "homestead.onboarding.location.v1";
+export const LOCATION_KEY = "homestead.onboarding.location.v1";
 const addressParts = (address: string, postalCode = "") => {
   const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
   const tail = parts.at(-1) ?? "";
@@ -72,7 +72,8 @@ export function fullLocationAddress(value: LocationSetup) {
 }
 export function loadLocationSetup(storage: Pick<Storage, "getItem"> = localStorage): LocationSetup {
   try {
-    const value = JSON.parse(storage.getItem(LOCATION_KEY) || "null") as Record<string, unknown> | null;
+    const authoritative = typeof localStorage !== "undefined" && storage === localStorage ? productionDataPlatform.readDocument<Record<string, unknown>>("settings", LOCATION_KEY) : null;
+    const value = (authoritative ?? JSON.parse(storage.getItem(LOCATION_KEY) || "null")) as Record<string, unknown> | null;
     if (value && typeof value === "object") {
       const legacy = addressParts(typeof value.address === "string" ? value.address : "", typeof value.postalCode === "string" ? value.postalCode : "");
       return {
@@ -87,7 +88,11 @@ export function loadLocationSetup(storage: Pick<Storage, "getItem"> = localStora
   } catch { /* An interrupted local write must not block setup. */ }
   return { street: "", city: "", state: "", postalCode: "", acreageChoice: "unknown", acreage: null };
 }
-export function saveLocationSetup(value: LocationSetup, storage: Pick<Storage, "setItem"> = localStorage) { storage.setItem(LOCATION_KEY, JSON.stringify(value)); return value; }
+export function saveLocationSetup(value: LocationSetup, storage: Pick<Storage, "setItem"> = localStorage) {
+  if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("settings", LOCATION_KEY, "onboarding-location", value)) return value;
+  storage.setItem(LOCATION_KEY, JSON.stringify(value));
+  return value;
+}
 
 import { updateModuleState } from "./settingsRegistry";
 export type OnboardingModule = "garden" | "livestock" | "property" | "weather";
@@ -95,6 +100,7 @@ const moduleIds: Record<OnboardingModule, string> = { garden: "module.garden", l
 export function applyOnboardingModules(selected: OnboardingModule[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { const wanted = new Set(selected); return (Object.keys(moduleIds) as OnboardingModule[]).map((key) => ({ key, state: updateModuleState(moduleIds[key], wanted.has(key), storage, null) })); }
 
 import { loadHomesteadProfile } from "./homesteadProfile";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 const LEGACY_MIGRATION_KEY = "homestead.onboarding.migration.v1";
 export function migrateLegacyOnboardingConfiguration(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   if (storage.getItem(LEGACY_MIGRATION_KEY) === "complete") return { migrated: false, conflicts: [] as string[] };
