@@ -28,7 +28,7 @@ export function SetupPage({ tab }: { tab: SetupTab }) {
   const explanations: Record<Exclude<SetupTab, "profile">, [string, string]> = {
     land: ["Land mapping is unavailable in preview", "The demo does not contact map, imagery, geocoding, or property-data providers."],
     weather: ["Live weather is unavailable in preview", "The demo does not contact weather, geocoding, or hardiness-zone providers."],
-    users: ["Accounts are supplied by tester access", "Phase 1 uses a LOCAL tester marker. Authentication and tester access are owned by #110."],
+    users: ["Accounts are supplied by tester access", "Phase 1 uses a LOCAL tester marker. Authentication and tester access are managed by the local account service."],
     backup: ["Backups are unavailable in preview", "The demo never reads production data or writes to local, removable, NAS, or cloud-sync folders."],
     network: ["Network connections are unavailable in preview", "The demo never connects to production APIs, sync, backups, remote access, or external services."],
   };
