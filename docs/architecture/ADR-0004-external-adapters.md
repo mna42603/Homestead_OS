@@ -23,3 +23,6 @@ The browser-local API client remains a same-origin/application-client transport,
 - Offline: providers report cached-read-only or unavailable behavior from metadata.
 - Production: a provider requires an explicit, versioned consent record.
 - Secrets are not stored by this registry; credential storage remains #92.
+## Request behavior
+
+Each registered provider declares a timeout, one safe-read retry, a per-provider rate limit, and a stale threshold. The adapter propagates caller cancellation, retries only `GET`/`HEAD` transport failures and temporary `429`/`5xx` responses, and records health without credentials. Provider queries expose the last attempt, last success, stale age, and configured offline behavior; malformed diagnostic state is replaced rather than trusted.
