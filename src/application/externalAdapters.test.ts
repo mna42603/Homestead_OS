@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { externalProviderState, hasProviderConsent, providerHealth, invokeExternalAdapter, providerMetadata, recordProviderConsent } from "./externalAdapters";
+import { externalProviderState, externalProviderSummary, hasProviderConsent, providerHealth, invokeExternalAdapter, providerMetadata, recordProviderConsent } from "./externalAdapters";
 const memory=()=>{const values=new Map<string,string>();return{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value)}};
 describe("external adapter registry",()=>{
  it("requires consent",async()=>{const store=memory();expect(hasProviderConsent("open_meteo",store)).toBe(false);recordProviderConsent("open_meteo",store);expect(hasProviderConsent("open_meteo",store)).toBe(true)});
@@ -11,5 +11,6 @@ describe("external adapter registry",()=>{
  it("reports stale age from the last provider success",async()=>{const store=memory();vi.useFakeTimers();vi.setSystemTime(new Date("2026-07-25T00:00:00.000Z"));const fetcher=vi.spyOn(globalThis,"fetch").mockResolvedValue(new Response("{}",{status:200}));recordProviderConsent("open_meteo",store);await invokeExternalAdapter({providerId:"open_meteo",url:"https://api.open-meteo.com/v1/forecast",storage:store});expect(providerHealth("open_meteo",store,Date.parse("2026-07-25T01:01:00.000Z"))).toMatchObject({stale:true,staleAgeMs:3_660_000});fetcher.mockRestore();vi.useRealTimers()});
  it("declares offline behavior",()=>expect(providerMetadata("open_meteo")).toMatchObject({offlineBehavior:"cached-read-only",credentialRequired:false}));
  it("exposes safe consent state without credentials",()=>{const store=memory();expect(externalProviderState("visual_crossing",store)).toMatchObject({status:"disabled",credentialRequired:true,consented:false});recordProviderConsent("visual_crossing",store);expect(externalProviderState("visual_crossing",store).status).toBe("ready")});
+ it("exposes consent, health, and offline behavior without credential values",()=>{const store=memory();recordProviderConsent("visual_crossing",store);expect(externalProviderSummary("visual_crossing",store)).toMatchObject({status:"ready",consented:true,offlineBehavior:"cached-read-only",health:{status:"unknown",staleAgeMs:null}});expect(JSON.stringify(externalProviderSummary("visual_crossing",store))).not.toContain("apiKey");});
  it("declares hardiness, Census, and imagery destinations",()=>{expect(providerMetadata("usda_hardiness").allowedOrigins).toContain("https://services1.arcgis.com");expect(providerMetadata("census_geocoder").dataClasses).toContain("full address");expect(providerMetadata("usgs_imagery").offlineBehavior).toBe("cached-read-only")});
 });

@@ -24,6 +24,7 @@ The browser-local API client remains a same-origin/application-client transport,
 - Production: a provider requires an explicit, versioned consent record.
 - Current Weather save, hardiness lookup, and aerial-map load actions capture that record immediately after their user-facing disclosure; #108 owns consolidated consent management and revocation UI.
 - Secrets are not stored by this registry; credential storage remains #92.
+- `externalProviderSummary` and `listExternalProviderSummaries` expose consent, request policy, health, stale age, and offline behavior without secret values.
 ## Request behavior
 
 Each registered provider declares a timeout, one safe-read retry, a per-provider rate limit, and a stale threshold. The adapter propagates caller cancellation, retries only `GET`/`HEAD` transport failures and temporary `429`/`5xx` responses, and records health without credentials. Provider queries expose the last attempt, last success, stale age, and configured offline behavior; malformed diagnostic state is replaced rather than trusted.
