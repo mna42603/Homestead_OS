@@ -2,10 +2,11 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { checkPolicy } from "./authorizationPolicy";
-import { initializeContextAuthority } from "./contextModel";
+import { activeFarmContextId, initializeContextAuthority } from "./contextModel";
 import { LEGACY_PARTICIPANTS_KEY, listIdentityParticipants } from "./identityModel";
 import { listMemberships } from "./membershipModel";
-import { ensureOnboardingIdentity, fullLocationAddress, loadLocationSetup, loadOnboardingProgress, LOCATION_KEY, ONBOARDING_PROGRESS_KEY, saveLocationSetup, type LocationSetup, type OnboardingProgress } from "./onboardingFlow";
+import { getModuleState, initializeSettingsAuthority } from "./settingsRegistry";
+import { ensureOnboardingIdentity, fullLocationAddress, loadLocationSetup, loadOnboardingProgress, migrateLegacyOnboardingConfiguration, LOCATION_KEY, ONBOARDING_PROGRESS_KEY, ONBOARDING_STEPS, saveLocationSetup, type LocationSetup, type OnboardingProgress } from "./onboardingFlow";
 
 const progress: OnboardingProgress = { version: 1, completed: [false, false, false], currentStep: 0 };
 
@@ -32,6 +33,23 @@ describe("onboarding location", () => {
     expect(loadLocationSetup(localStorage)).toEqual(value);
     expect(fullLocationAddress(value)).toBe(address);
     expect(localStorage.getItem(LOCATION_KEY)).not.toBeNull();
+    expect(localStorage.getItem("hearthland.land.features.v1")).toBeNull();
+  });
+});
+describe("three-step onboarding acceptance", () => {
+  it("keeps the owner-only path to exactly the named three steps", () => {
+    expect(ONBOARDING_STEPS).toEqual(["Farm, logo, and users", "Location and acreage", "Module selection"]);
+  });
+
+  it("migrates legacy profile location and modules once without creating detailed module records", () => {
+initializeContextAuthority(localStorage);
+    localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify({ version: 2, farmContextId: activeFarmContextId(localStorage), name: "Cedar Ridge", address: "100 Cedar Lane, Fredericksburg, TX 78624", postalCode: "78624", propertyAcres: 12, interests: ["garden", "property"], practices: { animals: [], garden: [], property: [] } }));
+    initializeSettingsAuthority(localStorage);
+    expect(migrateLegacyOnboardingConfiguration(localStorage).migrated).toBe(true);
+    expect(migrateLegacyOnboardingConfiguration(localStorage)).toEqual({ migrated: false, conflicts: [] });
+    expect(loadLocationSetup(localStorage)).toMatchObject({ street: "100 Cedar Lane", city: "Fredericksburg", state: "TX", postalCode: "78624", acreage: 12 });
+    expect(getModuleState("module.garden", localStorage).enabled).toBe(true);
+    expect(getModuleState("module.property", localStorage).enabled).toBe(true);
     expect(localStorage.getItem("hearthland.land.features.v1")).toBeNull();
   });
 });
