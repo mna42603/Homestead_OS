@@ -248,7 +248,7 @@ export function WeatherSettings() {
             <div>
               <h2>Weather service</h2>
               <p>
-                Bring your own provider. Hearthland does not proxy or receive
+                Bring your own provider. Homestead OS does not proxy or receive
                 these requests.
               </p>
             </div>

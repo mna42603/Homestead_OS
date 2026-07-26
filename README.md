@@ -1,4 +1,4 @@
-# Hearthland Homestead OS
+# Homestead OS
 
 Local-first homestead management foundation. The current increment includes a responsive React dashboard, interactive local task list, an Axum health API, and the first transactional SQLite migration.
 
@@ -38,7 +38,7 @@ cargo fmt --check
 cargo test --workspace
 ```
 
-No telemetry, remote font, or external integration is enabled.
+No telemetry or remote fonts are enabled. Weather and location providers are disabled by default and are contacted only after explicit user action/consent; provider requests may transmit the configured location or coordinates. The browser-local demo denies provider traffic.
 
 
 ## Future integrations
@@ -48,7 +48,7 @@ No telemetry, remote font, or external integration is enabled.
 
 ## Storage location
 
-No machine-specific filesystem path is compiled into Hearthland. On first-time
+No machine-specific filesystem path is compiled into Homestead OS. On first-time
 Windows installation, run:
 
     powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
