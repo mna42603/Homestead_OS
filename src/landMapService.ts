@@ -39,14 +39,12 @@ export async function geocodeCensusAddress(address:string):Promise<MapCenter>{
   return {latitude:latitude as number,longitude:longitude as number,accuracyMeters:null,label:match?.matchedAddress||address.trim()};
 }
 export async function cachedBaselineImage(url:string,force=false):Promise<string>{
-  if(!("caches" in window))return url;
-  const cache=await caches.open("hearthland-land-imagery-v1");
-  if(force)await cache.delete(url);
-  let response=await cache.match(url);
-  if(!response){const fetched=await invokeExternalAdapter({providerId:"usgs_imagery",url});if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");await cache.put(url,fetched.clone());response=fetched;}
+  const cache="caches" in window?await caches.open("hearthland-land-imagery-v1"):null;
+  if(force&&cache)await cache.delete(url);
+  let response=cache?await cache.match(url):undefined;
+  if(!response){const fetched=await invokeExternalAdapter({providerId:"usgs_imagery",url});if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");if(cache)await cache.put(url,fetched.clone());response=fetched;}
   return URL.createObjectURL(await response.blob());
-}
-export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
+}export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
 export function saveLandMapBaseline(value:LandMapBaseline):void{if(!productionDataPlatform.writeDocument("property",baselineKey,"land-map-baseline",value))localStorage.setItem(baselineKey,JSON.stringify(value));window.dispatchEvent(new Event("hearthland-land-change"))}
 export function mapWidthMilesForAcres(acres:number):number{
   const safeAcres=Math.min(10000,Math.max(1,Number.isFinite(acres)?acres:30));
