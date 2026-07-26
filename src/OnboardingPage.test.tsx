@@ -51,6 +51,7 @@ describe("onboarding Continue acceptance", () => {
     expect(listIdentityParticipants().filter((participant) => participant.displayName === "Avery Owner" && participant.type === "owner")).toHaveLength(1);
     expect(listIdentityParticipants().filter((participant) => participant.displayName === "Sam Household" && participant.type === "adult")).toHaveLength(1);
     expect(listMemberships()).toHaveLength(2);
+    expect(loadOnboardingProgress().currentStep).toBe(1);
     expect(listMemberships().filter((membership) => membership.roles.includes("owner"))).toHaveLength(1);
   });
   it("finishes the three steps with skipped location details and a selected module", async () => {
