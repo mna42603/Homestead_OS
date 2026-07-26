@@ -1,20 +1,24 @@
-# Issue 230: Module Settings validation
+# Issue #230 module Settings validation
 
-## Delivered behavior
+Status: implemented and validated on the cumulative branch.
 
-- Garden, Livestock, and Property & Equipment use one readiness header, a clear primary next action, and a compact readiness overview.
-- Each module exposes deep-linkable setup sections through the URL hash, such as `#livestock/settings/species` and `#property/settings/receipts`.
-- Sections use keyboard-accessible tabs and retain unsaved in-memory configuration while navigating between focused sections.
-- Livestock leads with the `Choose species` action. Garden leads with growing-method selection. Property sends asset and receipt work to the established Property workspace rather than adding a second record authority.
+## Shared structure
 
-## Validation completed
+Garden, Livestock, and Property & Equipment use module-scoped hash routes with a shared readiness header, grouped readiness rows, one focused tab panel, and one primary completion action only after a section is opened.
 
-- Focused regressions: `SettingsWorkflows`, `App`, and navigation eligibility: 17 tests passed.
-- Full frontend suite: 80 files / 370 tests passed.
-- TypeScript build check: passed.
-- Production, demo, and hosted-demo builds: passed.
-- Live local-app route matrix: 12 Settings section routes across 1440, 1024, 768, 390, and 320 pixel widths (60 checks) passed. Every route restored the selected tab and panel; no horizontal overflow or raw JSON/parse-error UI appeared.
-- Live keyboard check at 390 pixels: ArrowRight moved Livestock from `Species & breeds` to `Tracking & groups`, updated the selected tab and focus, and changed the hash to `#livestock/settings/tracking`.
-- Live console check: no warnings or errors.
+- Deep links include `#garden/settings/areas`, `#livestock/settings/species`, and `#property/settings/receipts`.
+- Livestock starts with `Choose species`; Garden starts with `Choose growing method`; Property starts with `Configure locations`.
+- Optional readiness can be marked Not needed or Do later, then restored without deleting settings, records, or history.
+- Property Assets and Receipts tabs link to the existing Property authority; no duplicate record store or form is created.
 
-The existing Vite bundle-size warning remains non-blocking and predates this focused settings change.
+## Validation
+
+- `src/SettingsWorkflows.test.tsx`: 5 focused readiness, action, persistence, tab, and deep-link tests — pass.
+- `src/App.test.ts`: 11 route and module Settings guard tests — pass.
+- Browser: desktop Livestock Settings rendered the Not started readiness panel and routed `Choose species` to `#livestock/settings/species`; at 390px the selected tab remained visible and `scrollWidth === clientWidth` (375px).
+- Full frontend suite: 81 files / 376 tests — pass.
+- `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git diff --check` — pass.
+
+## Handoff to #218
+
+The final audit must retain the shared readiness overview, deep-linkable tab behavior, safe disabled/unauthorized route state, and Property links to the authoritative asset and receipt workflows.
