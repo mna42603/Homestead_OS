@@ -1,7 +1,8 @@
 import type { WeatherConfig } from "./WeatherSettings";
 import { fetchOpenMeteo, weatherLocationCandidates, type Forecast } from "./weatherClient";
+import { externalFetch, grantProviderConsent } from "./externalAdapters";
 const cacheKey = "hearthland.weather.forecast.v1";
-const get = (url: string, init?: RequestInit) => fetch(url, init);
+const get = (url: string, init?: RequestInit) => externalFetch("weather", url, init);
 const q = (c: WeatherConfig) =>
   c.locationMode === "postal" ? c.postalCode.trim() : c.address.trim();
 export const parseWindSpeed = (v: string | number) =>
@@ -180,6 +181,7 @@ export async function fetchConfiguredWeather(
   c: WeatherConfig,
   force = false,
 ): Promise<Forecast> {
+  if (c.enabled) { grantProviderConsent("weather"); grantProviderConsent("geocoding"); }
   if (c.provider.startsWith("open_meteo")) return fetchOpenMeteo(c, force);
   let cached: Forecast | null = null;
   try {
@@ -203,7 +205,7 @@ export async function fetchConfiguredWeather(
         let data: ServiceForecast | null = null;
         let providerError = "Local weather service rejected every saved location candidate.";
         for (const location of weatherLocationCandidates(c)) {
-          const response = await fetch("http://127.0.0.1:4173/api/weather/forecast", {
+          const response = await externalFetch("local-api", "http://127.0.0.1:4173/api/weather/forecast", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ provider: c.provider, location, temperature_unit: c.temperatureUnit, force_refresh: force, latitude:c.latitude, longitude:c.longitude }),
