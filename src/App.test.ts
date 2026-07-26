@@ -113,7 +113,14 @@ describe('module Settings routes', () => {
     const tracking = [...host.querySelectorAll<HTMLButtonElement>('[role=tab]')].find((tab) => tab.textContent === 'Tracking & groups')!;
     await act(async () => tracking.click());
     expect(window.location.hash).toBe('#livestock/settings/tracking');
-  });});
+  });
+
+  it('hides notifications until the notification center is available', async () => {
+    window.location.hash = '#garden';
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.querySelector('[aria-label="Notifications"]')).toBeNull();
+  });
+});
 
 describe('module Settings route guards', () => {
   let host: HTMLDivElement;
