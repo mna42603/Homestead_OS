@@ -2,6 +2,13 @@ const tokenKey = "hearthland.auth.token.v1";
 const accountKey = "hearthland.auth.account.v1";
 const localApiTimeoutMs = 10_000;
 
+export class LocalApiError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message);
+    this.name = "LocalApiError";
+  }
+}
+
 export async function localApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = sessionStorage.getItem(tokenKey);
   const controller = new AbortController();
@@ -32,17 +39,17 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
         sessionStorage.removeItem(accountKey);
         window.dispatchEvent(new Event("hearthland-auth-change"));
       }
-      throw new Error(message);
+      throw new LocalApiError(message, response.status);
     }
     if (response.status === 204) return undefined as T;
     try {
       return (await response.json()) as T;
     } catch {
-      throw new Error("The local service returned an unexpected response. Confirm that it is running and reachable.");
+      throw new LocalApiError("The local service returned an unexpected response. Confirm that it is running and reachable.");
     }
   } catch (error) {
     if (controller.signal.aborted && !init.signal?.aborted) {
-      throw new Error("The local service did not respond. Confirm that it is running and reachable.");
+      throw new LocalApiError("The local service did not respond. Confirm that it is running and reachable.");
     }
     throw error;
   } finally {

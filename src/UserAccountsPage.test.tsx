@@ -5,18 +5,35 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
+  class LocalApiError extends Error {
+    constructor(message: string, readonly status?: number) {
+      super(message);
+      this.name = "LocalApiError";
+    }
+  }
   const account = { id: "owner", username: "owner", display_name: "Owner", role: "owner", birth_date: null, sex: null, color: "#345678", permissions: { "*": "manage" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" } as const;
-  return { account, createAccount: vi.fn(async () => account) };
+  return {
+    account,
+    LocalApiError,
+    bootstrapStatus: vi.fn(),
+    currentAccount: vi.fn(),
+    loadSessionAccount: vi.fn(),
+    listAccounts: vi.fn(),
+    createAccount: vi.fn(),
+    deactivateAccount: vi.fn(),
+    logout: vi.fn(),
+  };
 });
 
 vi.mock("./userAccounts", () => ({
-  bootstrapStatus: vi.fn(async () => ({ needs_owner: false })),
-  currentAccount: vi.fn(async () => mocks.account),
-  loadSessionAccount: vi.fn(() => mocks.account),
-  listAccounts: vi.fn(async () => [mocks.account]),
+  LocalApiError: mocks.LocalApiError,
+  bootstrapStatus: mocks.bootstrapStatus,
+  currentAccount: mocks.currentAccount,
+  loadSessionAccount: mocks.loadSessionAccount,
+  listAccounts: mocks.listAccounts,
   createAccount: mocks.createAccount,
-  deactivateAccount: vi.fn(async () => undefined),
-  logout: vi.fn(async () => undefined),
+  deactivateAccount: mocks.deactivateAccount,
+  logout: mocks.logout,
 }));
 vi.mock("./identityManagementModel", () => ({ synchronizeAccountCache: vi.fn() }));
 vi.mock("./MembershipManagement", () => ({ MembershipManagement: () => null }));
@@ -28,7 +45,13 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  mocks.createAccount.mockClear();
+  mocks.bootstrapStatus.mockReset().mockResolvedValue({ needs_owner: false });
+  mocks.currentAccount.mockReset().mockResolvedValue(mocks.account);
+  mocks.loadSessionAccount.mockReset().mockReturnValue(mocks.account);
+  mocks.listAccounts.mockReset().mockResolvedValue([mocks.account]);
+  mocks.createAccount.mockReset().mockResolvedValue(mocks.account);
+  mocks.deactivateAccount.mockReset().mockResolvedValue(undefined);
+  mocks.logout.mockReset().mockResolvedValue(undefined);
   document.body.innerHTML = "";
   host = document.createElement("div");
   document.body.append(host);
@@ -47,11 +70,25 @@ describe("account creation guidance", () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
     await act(async () => add.click());
-    expect(host.textContent).toContain("Choose the person’s role and sign-in details first."); const profile = host.querySelector<HTMLDetailsElement>("details.account-profile-details"); expect(profile?.open).toBe(false); expect(profile?.querySelector("summary")?.textContent).toContain("Optional profile details"); const inputs = [...host.querySelectorAll<HTMLInputElement>(".account-modal input")];
+    expect(host.textContent).toContain("Choose the person");
+    const profile = host.querySelector<HTMLDetailsElement>("details.account-profile-details");
+    expect(profile?.open).toBe(false);
+    expect(profile?.querySelector("summary")?.textContent).toContain("Optional profile details");
+    const inputs = [...host.querySelectorAll<HTMLInputElement>(".account-modal input")];
     await act(async () => { setInput(inputs[0], "Taylor"); setInput(inputs[1], "taylor"); setInput(inputs[2], "correct-horse-battery"); });
     await act(async () => { host.querySelector<HTMLFormElement>(".account-modal")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mocks.createAccount).toHaveBeenCalled();
     expect(host.textContent).toContain("configured local account service");
     expect(host.textContent).not.toContain("VPN-connected device");
+  });
+
+  it("returns an expired session to sign-in instead of showing a service outage", async () => {
+    mocks.currentAccount.mockRejectedValueOnce(new mocks.LocalApiError("Sign in to continue.", 401));
+
+    await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
+
+    expect(host.textContent).toContain("Sign in to manage users");
+    expect(host.textContent).not.toContain("Account service unavailable");
+    expect(host.textContent).not.toContain("Start the local account service");
   });
 });

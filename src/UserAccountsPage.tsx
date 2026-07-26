@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyRound, LockKeyhole, Plus, ShieldCheck, Trash2, UserRound, UsersRound } from 'lucide-react';
 import {
   bootstrapOwner, bootstrapStatus, createAccount, currentAccount, deactivateAccount, listAccounts, loadSessionAccount,
-  login, logout, type AccountRole, type CreateAccount, type PermissionLevel, type UserAccount,
+  login, logout, LocalApiError, type AccountRole, type CreateAccount, type PermissionLevel, type UserAccount,
 } from './userAccounts';
 import { synchronizeAccountCache } from './identityManagementModel';
 import { MembershipManagement } from './MembershipManagement';
@@ -17,6 +17,7 @@ const roles: Array<{ id: AccountRole; label: string; detail: string }> = [
 ];
 const modules = [['tasks', 'Tasks'], ['calendar', 'Calendar'], ['livestock', 'Livestock'], ['garden', 'Garden'], ['property', 'Property'], ['land', 'Land management'], ['weather', 'Weather']] as const;
 const blankAccount = (): CreateAccount => ({ username: '', display_name: '', password: '', role: 'child', birth_date: '', sex: '', color: '#6c8c67', permissions: { tasks: 'participate', calendar: 'participate' } });
+const isSessionError = (error: unknown) => error instanceof LocalApiError && error.status === 401;
 
 export function UserAccountsPage() {
   const [mode, setMode] = useState<'loading' | 'offline' | 'bootstrap' | 'login' | 'ready'>('loading');
@@ -41,6 +42,7 @@ export function UserAccountsPage() {
       if (!cached) { setMode('login'); return; }
       await loadUsers(await currentAccount());
     } catch (error) {
+      if (isSessionError(error)) { setAccount(null); setAccounts([]); setServiceAvailable(true); setMessage(''); setMode('login'); return; }
       setMessage(error instanceof Error ? error.message : 'The account service is not available.');
       const cached = loadSessionAccount();
       if (cached) { setAccount(cached); setAccounts([]); setServiceAvailable(false); setMode('ready'); }
@@ -65,7 +67,7 @@ export function UserAccountsPage() {
     setDraft(current => ({ ...current, role, permissions: defaults }));
   }
   function toggleModule(id: string) { setDraft(current => { const permissions = { ...(current.permissions ?? {}) }; if (permissions[id] && permissions[id] !== 'none') delete permissions[id]; else permissions[id] = current.role === 'parent' ? 'manage' : 'participate'; return { ...current, permissions }; }); }
-  async function retryService() { const cached = loadSessionAccount(); if (!cached) { setMode('login'); return; } setMessage(''); try { await loadUsers(await currentAccount()); } catch (error) { setServiceAvailable(false); setMessage(error instanceof Error ? error.message : 'The account service is not available.'); } }
+  async function retryService() { const cached = loadSessionAccount(); if (!cached) { setMode('login'); return; } setMessage(''); try { await loadUsers(await currentAccount()); } catch (error) { if (isSessionError(error)) { setAccount(null); setAccounts([]); setServiceAvailable(true); setMode('login'); return; } setServiceAvailable(false); setMessage(error instanceof Error ? error.message : 'The account service is not available.'); } }
   const activeCount = useMemo(() => accounts.filter(item => item.active).length, [accounts]);
 
   if (mode === 'loading') return <div className='account-state'><UsersRound/><h2>Loading household accounts...</h2></div>;
