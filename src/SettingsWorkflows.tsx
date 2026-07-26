@@ -50,14 +50,14 @@ function ChoiceList({ options, selected, onToggle }: { options: readonly (readon
 function derivedReadiness(scope: SettingsWorkflowScope, draft: SettingsWorkflowDraft) {
   if (scope === "livestock" && !(Array.isArray(draft.capabilities["capability.enabled-species"]?.value) && draft.capabilities["capability.enabled-species"].value.length)) return { status: "needs-attention" as const, label: "Not started", detail: "Choose at least one species before creating livestock records.", action: "Choose species", section: "species" };
   if (scope === "garden" && !(Array.isArray(draft.capabilities["capability.growing-environments"]?.value) && draft.capabilities["capability.growing-environments"].value.length)) return { status: "needs-attention" as const, label: "Not started", detail: "Choose a growing method before planning recommendations.", action: "Choose growing method", section: "areas" };
-  if (scope === "property" && draft.capabilities["capability.land-map"]?.enabled !== true) return { status: "needs-attention" as const, label: "Optional setup available", detail: "Add locations and map context when they will help your property workflow.", action: "Configure locations", section: "locations" };
-  return { status: "complete" as const, label: "Ready for core use", detail: "Optional setup remains available whenever you need it.", action: "Review configuration", section: "getting-started" };
+  if (scope === "property" && draft.capabilities["capability.land-map"]?.enabled !== true) return { status: "complete" as const, label: "Ready for manual planning or recording", detail: "Map context is optional. Add locations when they will help your property workflow.", action: "Configure locations", section: "locations" };
+  return { status: "complete" as const, label: "Ready for basic use", detail: "Optional setup remains available whenever you need it.", action: "Review configuration", section: "getting-started" };
 }
 
 function persistedReadiness(status: SetupReadinessStatus, fallback: ReturnType<typeof derivedReadiness>) {
   if (status === "not-needed") return { ...fallback, label: "Not needed", detail: "This section is resolved and will not be treated as a readiness deficit.", action: "Restore setup" };
   if (status === "deferred") return { ...fallback, label: "Setup deferred", detail: "This setup remains available without blocking other module workflows.", action: "Restore setup" };
-  if (status === "complete") return { ...fallback, label: "Ready for core use", detail: "Configuration is complete; you can review it any time.", action: "Review configuration" };
+  if (status === "complete") return fallback;
   return fallback;
 }
 

@@ -4,7 +4,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
-import { getSetupReadiness, initializeSettingsAuthority } from "./settingsRegistry";
+import { getSetupReadiness, initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
 import { SettingsWorkflows } from "./SettingsWorkflows";
 
 let host: HTMLDivElement;
@@ -63,7 +63,13 @@ describe("scoped Settings readiness", () => {
     expect(getSetupReadiness("module-settings:livestock:care")?.status).toBe("complete");
     expect(getSetupReadiness("module-settings:livestock:getting-started")).toBeNull();
   });
-  it("selects stable deep-linked tabs and reports tab changes", async () => {
+  it("keeps Property ready for basic use when optional map context is not needed", async () => {
+    updateSettingsConfiguration({ capabilities: { "capability.land-map": { enabled: false, value: false } } }, localStorage);
+    await act(async () => root.render(<SettingsWorkflows scope="property" />));
+    expect(host.textContent).toContain("Ready for manual planning or recording");
+    expect(host.textContent).not.toContain("Needs attention");
+    expect(host.textContent).toContain("Configure locations");
+  });  it("selects stable deep-linked tabs and reports tab changes", async () => {
     const onSectionChange = vi.fn();
     await act(async () => root.render(<SettingsWorkflows scope="property" section="receipts" onSectionChange={onSectionChange} />));
     expect(host.textContent).toContain("Receipt and expense review");
