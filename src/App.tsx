@@ -279,10 +279,12 @@ export function App() {
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : !onboardingComplete ? <div className="topbar-status">Finish setup to unlock your homestead.</div> : <>
             <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
           </>}
-          <div className="avatar">{avatar}</div>
+          <a className="avatar" href="#setup/users" aria-label={`Open profile and access settings for ${account?.display_name ?? homesteadName}`}>{avatar}</a>
         </header>
         <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
-          {blockedModule ? (
+          {!routeMetadata && !scopedSettings ? (
+            <section className="empty-state" role="status"><span className="eyebrow">Page unavailable</span><h1>That page is not available</h1><p>It may have moved, be unavailable for this installation, or require an enabled module.</p><a className="primary" href="#overview">Return to overview</a></section>
+          ) : blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : !onboardingComplete || isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />

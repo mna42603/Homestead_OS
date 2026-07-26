@@ -133,6 +133,14 @@ describe('onboarding module navigation', () => {
     }
   });
 });
+describe('shell truthfulness', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true; localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = ''; initializeContextAuthority(localStorage); saveOnboardingProgress({ version: 1, completed: [true, true, true], currentStep: 2 }, localStorage); host = document.createElement('div'); document.body.append(host); root = createRoot(host); });
+  afterEach(async () => { await act(async () => root.unmount()); document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear(); });
+  it('shows an honest recovery state instead of falling through unknown routes to the dashboard', async () => { window.location.hash = '#missing-route'; await act(async () => root.render(createElement(App))); expect(host.textContent).toContain('That page is not available'); expect(host.querySelector<HTMLAnchorElement>('a[href="#overview"]')).not.toBeNull(); });
+});
+
 describe('module Settings routes', () => {
   let host: HTMLDivElement;
   let root: Root;
