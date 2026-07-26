@@ -7,7 +7,7 @@
 
 All optional provider requests pass through `src/application/externalAdapters.ts`. The registry declares a provider's disclosure version, data classes, credential requirement, offline behavior, and permitted destinations. Invocation requires a matching persisted consent version, rejects an undeclared destination before `fetch`, and refuses all provider calls in demo mode.
 
-The browser-local API client remains a same-origin/application-client transport, not an external provider adapter.
+The browser-local API client remains a same-origin/application-client transport, not an external provider adapter. `npm run check:network-boundary` rejects any other production source `fetch` caller.
 
 ## Initial migration inventory
 
