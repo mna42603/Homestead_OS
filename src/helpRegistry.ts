@@ -1,0 +1,15 @@
+export type HelpEntry={id:string;type:"faq"|"guide";moduleId:string;target:string;summary:string;detail:string;terms:string[];version:string;locale:"en-US";owner:string;reviewedAt:string;offline:true;safety?:string};
+const entry=(id:string,moduleId:string,target:string,summary:string,detail:string,terms:string[],safety?:string):HelpEntry=>({id,type:"faq",moduleId,target,summary,detail,terms,version:"1.0.0",locale:"en-US",owner:"Homestead OS",reviewedAt:"2026-07-26",offline:true,safety});
+export const v1Help:readonly HelpEntry[]=[
+entry("help.setup","module.setup","setup/profile","Set up your homestead","Finish the three setup steps before operational modules unlock.",["setup","onboarding","profile"]),
+entry("help.users","module.setup","setup/users","Users and access","Only active owners or adult managers can make sensitive access changes.",["users","access","privacy"],"Do not share passwords or recovery material."),
+entry("help.tasks","module.tasks","tasks","Tasks and Calendar","Complete work, request verification when required, and reopen or rework through the task history.",["tasks","calendar","recurrence","verification","rework"]),
+entry("help.garden","module.garden","garden","Garden planning","Accept a recommendation only after reviewing assumptions, warnings, and selected dates.",["garden","plan","occupancy","warnings"]),
+entry("help.livestock","module.livestock","livestock","Livestock records","Maintain stable animal or group identity, care, health, production, and movement history.",["livestock","health","care","movement","production"]),
+entry("help.property","module.property","property","Property and maintenance","Link locations, assets, schedules, and retained maintenance history; archive rather than delete protected history.",["property","assets","maintenance","documents"]),
+entry("help.weather","module.weather","setup/weather","Weather and consent","Choose a provider only after reviewing its disclosure. Conditions may be stale, offline, or unavailable and are not life-safety guidance.",["weather","consent","stale","offline","provider"],"Do not rely on this app for emergency or life-safety alerts."),
+entry("help.recovery","module.setup","setup/backup","Backup and recovery","Create verified backups and use restore previews before applying recovery. Demo data is browser-local only.",["backup","restore","diagnostics","recovery","windows"]),
+entry("help.shell","module.shell","overview","Search and service health","Search and notifications show only authorized local records. Unavailable states do not change records.",["search","notifications","health","unavailable"]),
+];
+export function searchHelp(query:string){const q=query.trim().toLowerCase();return !q?v1Help:[...v1Help].filter(item=>[item.summary,item.detail,...item.terms].join(" ").toLowerCase().includes(q));}
+export function validateHelp(entries:readonly HelpEntry[]=v1Help){const ids=new Set<string>();return entries.flatMap(item=>{const errors:string[]=[];if(ids.has(item.id))errors.push(`duplicate:${item.id}`);ids.add(item.id);if(!item.target||!item.moduleId||!item.version||!item.locale)errors.push(`invalid:${item.id}`);return errors;});}
