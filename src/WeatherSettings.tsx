@@ -128,6 +128,7 @@ export function WeatherSettings() {
   const providerDisclosure = providerMetadata(config.provider);
   const providerState = externalProviderState(config.provider);
   const providerStatus = providerHealth(config.provider);
+  const lastConnection = providerStatus.lastSuccessAt ? new Date(providerStatus.lastSuccessAt).toLocaleString() : "Never";
   function update<K extends keyof WeatherConfig>(
     key: K,
     value: WeatherConfig[K],
@@ -297,7 +298,7 @@ export function WeatherSettings() {
                 {localProvider ? config.serviceUrl || "Not configured" : providers[config.provider].name}
               </span>
               <span>
-                <b>Last connection</b>Never
+                <b>Last connection</b>{lastConnection}
               </span>
             </div>
           </div>

@@ -22,6 +22,7 @@ The browser-local API client remains a same-origin/application-client transport,
 - Demo: no provider invocation.
 - Offline: providers report cached-read-only or unavailable behavior from metadata.
 - Production: a provider requires an explicit, versioned consent record.
+- Current Weather save, hardiness lookup, and aerial-map load actions capture that record immediately after their user-facing disclosure; #108 owns consolidated consent management and revocation UI.
 - Secrets are not stored by this registry; credential storage remains #92.
 ## Request behavior
 
