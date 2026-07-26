@@ -5,13 +5,28 @@ import { grantPolicy, checkPolicy } from './authorizationPolicy';
 import { createLocalParticipant, initializeIdentityAuthority, upsertAccountSnapshot } from './identityModel';
 import { createMembership } from './membershipModel';
 import { createRelationship } from './relationshipModel';
-import { changeManagedMembership, changeManagedParticipantStatus, identityManagementAudit, managedParticipantRoster, replaceModulePermission, updateManagedParticipant } from './identityManagementModel';
+import { changeManagedMembership, changeManagedParticipantStatus, identityManagementAudit, managedParticipantRoster, replaceModulePermission, synchronizeAccountCache, updateManagedParticipant } from './identityManagementModel';
 
 const owner = { id: 'owner-account', username: 'owner', display_name: 'Owner', role: 'owner', birth_date: null, sex: null, color: '#345678', permissions: { '*': 'manage' }, active: true, created_at: '2026-01-01T00:00:00.000Z', updated_at: '2026-01-01T00:00:00.000Z' } as const;
 
 describe('privacy-safe identity management', () => {
   beforeEach(() => { localStorage.clear(); sessionStorage.clear(); initializeContextAuthority(localStorage); sessionStorage.setItem('hearthland.auth.account.v1', JSON.stringify(owner)); initializeIdentityAuthority(localStorage); upsertAccountSnapshot(owner, localStorage); });
 
+  it('links an owner who signs in after local identity initialization', () => {
+    localStorage.clear();
+    sessionStorage.clear();
+    initializeContextAuthority(localStorage);
+    initializeIdentityAuthority(localStorage);
+    sessionStorage.setItem('hearthland.auth.account.v1', JSON.stringify(owner));
+
+    synchronizeAccountCache([owner], owner.id, localStorage);
+
+    expect(managedParticipantRoster(owner.id, localStorage)).toContainEqual(expect.objectContaining({
+      id: owner.id,
+      accountStatus: 'linked-cached',
+      displayName: 'Owner',
+    }));
+  });
   it('shows cached safe roster data without inventing fallback users', () => {
     const child = createLocalParticipant({ displayName: 'Child', type: 'dependent' }, localStorage);
     createMembership({ participantId: child.id, roles: ['member'], actorId: owner.id }, localStorage);

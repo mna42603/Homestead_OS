@@ -40,8 +40,8 @@ function audit(actorId: string, subjectId: string, action: ManagementAction, rea
 }
 
 export function synchronizeAccountCache(accounts: UserAccount[], actorId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
-  actorParticipant(actorId, storage);
   for (const account of accounts) upsertAccountSnapshot(account, storage);
+  actorParticipant(actorId, storage);
   audit(actorId, actorId, 'account-cache-refresh', `Refreshed ${accounts.length} account snapshot${accounts.length === 1 ? '' : 's'} from the account service.`, storage);
 }
 
