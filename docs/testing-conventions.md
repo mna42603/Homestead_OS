@@ -6,9 +6,12 @@ Use Vitest tests beside the code they validate: `name.test.ts` for domain and re
 
 Each regression should describe the observable contract: authorization, migration replay, protected history, recovery, or user-visible error behavior. Tests that change time must restore real timers; use `afterEach` for cleanup. Tests that touch browser storage must clear or inject isolated storage so they can run in any order.
 
+
+Rust API tests use `SqlitePoolOptions` with `sqlite::memory:` for repository and transaction contracts. Backup and restore tests use `tempfile::TempDir` with unique file-backed databases and directories. Never point tests at a developer database or a shared backup location; each test owns and drops its own fixture directory.
 Expected validation commands:
 
 - `npm.cmd test -- --run src/<focused>.test.ts`
 - `npm.cmd run typecheck`
 - `npm.cmd run test`
 - `npm.cmd run build`
+- `cargo test -p core-api`
