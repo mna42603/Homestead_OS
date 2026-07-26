@@ -1,3 +1,4 @@
+import { externalFetch } from "./externalAdapters";
 import { weatherLocationCandidates } from "./weatherClient";
 import { geocodeCensusAddress } from "./landMapService";
 
@@ -22,15 +23,11 @@ type GeocodedLocation = {
 const zoneLayer = "https://services1.arcgis.com/vdxp8SwMGji0hqly/ArcGIS/rest/services/Plant_Hardiness_Zones_/FeatureServer/0/query";
 
 async function fetchJson(url: string): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12_000);
   try {
-    const response = await fetch(url, { signal: controller.signal });
+    const response = await externalFetch("geocoding", url, {}, 12_000);
     if (!response.ok) throw new Error("Lookup service did not respond.");
     return await response.json();
-  } finally {
-    window.clearTimeout(timer);
-  }
+  } finally { }
 }
 
 export function postalCodeFromAddress(address: string) { return address.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? ""; }

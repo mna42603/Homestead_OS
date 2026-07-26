@@ -1,3 +1,4 @@
+import { externalFetch } from "./externalAdapters";
 const tokenKey = "hearthland.auth.token.v1";
 const accountKey = "hearthland.auth.account.v1";
 const localApiTimeoutMs = 10_000;
@@ -17,7 +18,7 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
   init.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
   try {
-    const response = await fetch(path, {
+    const response = await externalFetch("local-api", path, {
       ...init,
       signal: controller.signal,
       headers: {
