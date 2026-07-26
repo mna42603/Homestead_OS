@@ -1,4 +1,4 @@
-import { externalFetch } from "./externalAdapters";
+import { externalFetch, grantProviderConsent } from "./externalAdapters";
 import { weatherLocationCandidates } from "./weatherClient";
 import { geocodeCensusAddress } from "./landMapService";
 
@@ -53,6 +53,7 @@ async function geocodePlace(address: string, postalCode: string): Promise<{ loca
 }
 
 export async function lookupHardinessZone(address: string, postalCode: string): Promise<HardinessZoneResult> {
+  grantProviderConsent("geocoding");
   const addressPostalCode = postalCodeFromAddress(address), savedPostalCode = postalCode.trim();
   const conflict = Boolean(addressPostalCode && savedPostalCode && addressPostalCode.slice(0, 5) !== savedPostalCode.slice(0, 5));
   let location = await geocodeFullAddress(address), precision: HardinessZoneResult["precision"] = "address";
