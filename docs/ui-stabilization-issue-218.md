@@ -32,7 +32,7 @@ This matrix records reproducible agent-owned evidence from the final #218 audit.
 
 ## Final validation
 
-- `npm.cmd run test` - 80 files passed, 368 tests passed
+- `npm.cmd run test` - 81 files passed, 376 tests passed
 - `npm.cmd run typecheck` - passed
 - `npm.cmd run build` - passed
 - `npm.cmd run build:demo` - passed
@@ -55,4 +55,4 @@ This matrix records reproducible agent-owned evidence from the final #218 audit.
 
 - Revalidated the standardized Garden, Livestock, and Property & Equipment Settings sections introduced by #230: 12 deep-link section routes at five viewports (60 checks) restored the intended selected tab and panel with no body overflow or raw parse-error UI. Arrow-key navigation updated focus, selected tab, and the URL hash.
 - The final route sweep exposed Calendar's nested horizontal week-board scroller at non-wide viewports. It was corrected with a seven-column wide layout, two-column tablet layout, and one-column phone layout; the obsolete shared mobile overflow override was removed.
-- Current final checks: `npm.cmd run test` (80 files / 370 tests), `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git diff --check` all pass. The Vite >500 kB advisory remains non-fatal.
+- Current final checks: `npm.cmd run test` (81 files / 376 tests), `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git diff --check` all pass. The Vite >500 kB advisory remains non-fatal.
