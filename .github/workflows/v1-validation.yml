@@ -7,7 +7,7 @@ on:
 permissions: { contents: read }
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, homestead-os]
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
@@ -20,7 +20,7 @@ jobs:
       - run: pnpm build
       - run: pnpm build:demo
   api:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Windows, X64, homestead-os]
     steps:
       - uses: actions/checkout@v6
       - uses: dtolnay/rust-toolchain@stable
@@ -29,7 +29,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - run: cargo test --workspace
   windows-smoke:
-    runs-on: windows-latest
+    runs-on: [self-hosted, Windows, X64, homestead-os]
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v6
