@@ -32,6 +32,11 @@ export function configureExternalAdapterRuntime(mode: ExternalRuntimeMode, grant
 export function grantProviderConsent(provider: ProviderId) { consent.add(provider); }
 export function providerStatus(provider: ProviderId) { return { provider: providerDisclosures[provider], ...(health.get(provider) ?? { state: runtime === "offline" ? "offline" : "available", lastSuccessAt: null, error: null }), consented: !providerDisclosures[provider].requiresConsent || consent.has(provider), runtime }; }
 
+export function assertExternalAdapterAllowed(provider: ProviderId) {
+  const disclosure = providerDisclosures[provider];
+  assertExternalAdapterAllowed(provider);
+}
+
 export async function externalFetch(provider: ProviderId, input: RequestInfo | URL, init: RequestInit = {}, timeoutMs = 10_000) {
   const disclosure = providerDisclosures[provider];
   if (runtime === "demo" || runtime === "offline") throw new ExternalAdapterError("offline", `${disclosure.label} is unavailable in this runtime.`);

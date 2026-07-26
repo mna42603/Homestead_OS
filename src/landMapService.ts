@@ -1,3 +1,4 @@
+import { assertExternalAdapterAllowed, externalFetch } from "./externalAdapters";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 export type MapCenter = { latitude:number; longitude:number; accuracyMeters:number|null; label:string };
 export type MapBounds = { west:number; south:number; east:number; north:number };
@@ -23,6 +24,7 @@ export function usgsNaipImageUrl(bounds:MapBounds,width=1400,height=900):string{
 type CensusResponse = { result?: { addressMatches?: Array<{ matchedAddress?: string; coordinates?: { x?: number; y?: number } }> } };
 
 function censusJsonp(url: URL): Promise<CensusResponse> {
+  assertExternalAdapterAllowed("geocoding");
   return new Promise((resolve, reject) => {
     const callback = "__hearthlandCensus" + Date.now() + Math.random().toString(36).slice(2);
     const script = document.createElement("script");
@@ -65,7 +67,7 @@ export async function cachedBaselineImage(url:string,force=false):Promise<string
   const cache=await caches.open("hearthland-land-imagery-v1");
   if(force)await cache.delete(url);
   let response=await cache.match(url);
-  if(!response){const fetched=await fetch(url);if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");await cache.put(url,fetched.clone());response=fetched;}
+  if(!response){const fetched=await externalFetch("map-imagery", url);if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");await cache.put(url,fetched.clone());response=fetched;}
   return URL.createObjectURL(await response.blob());
 }
 export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
