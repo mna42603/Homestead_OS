@@ -126,6 +126,7 @@ describe("onboarding Continue acceptance", () => {
     localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify({ ...emptyHomesteadProfile(), name: "Cedar Ridge", logoDataUrl: "data:image/png;base64,logo" }));
     await act(async () => root.render(<OnboardingPage />));
     expect(host.textContent).toContain("Logo ready.");
+    expect(host.querySelector<HTMLImageElement>("img[alt=\"Logo preview\"]")?.getAttribute("src")).toBe("data:image/png;base64,logo");
     const remove = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Remove logo")!;
     await act(async () => remove.click());
     expect(host.textContent).toContain("A letter placeholder is used until you upload a logo.");
