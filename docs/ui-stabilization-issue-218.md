@@ -28,7 +28,7 @@ This matrix records reproducible agent-owned evidence from the final #218 audit.
 - Weather and Livestock stat cards could force horizontal overflow at narrow widths.
 - Garden climate and review controls changed layout too late for the sidebar-constrained desktop/tablet view.
 - Development `/api/*` requests could receive Vite HTML and surface `Unexpected token '<'` to Backup users.
-- Active UI copy contained double-encoded punctuation such as `Hereâ€™s`.
+- Active UI copy contained double-encoded punctuation such as `Here's`.
 
 ## Final validation
 
