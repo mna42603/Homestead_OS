@@ -1,4 +1,4 @@
-use crate::{auth, backup, AppState};
+use crate::{auth, backup, credentials::{CredentialVault, OsCredentialVault}, AppState};
 use aws_credential_types::Credentials;
 use aws_sdk_s3::{
     config::{BehaviorVersion, Region},
@@ -102,28 +102,6 @@ struct ConfirmRequest {
     confirmation: String,
 }
 
-trait CredentialVault: Send + Sync {
-    fn store(&self, key: &str, value: &str) -> Result<(), String>;
-    fn load(&self, key: &str) -> Result<String, String>;
-}
-struct OsCredentialVault;
-impl CredentialVault for OsCredentialVault {
-    fn store(&self, key: &str, value: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new("Homestead OS Remote Backup", key)
-            .map_err(|_| "credential-store-unavailable".to_owned())?;
-        entry
-            .set_password(value)
-            .map_err(|_| "credential-store-write-failed".to_owned())
-    }
-    fn load(&self, key: &str) -> Result<String, String> {
-        let entry = keyring::Entry::new("Homestead OS Remote Backup", key)
-            .map_err(|_| "credential-store-unavailable".to_owned())?;
-        entry
-            .get_password()
-            .map_err(|_| "credential-not-found".to_owned())
-    }
-}
-
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -175,7 +153,7 @@ async fn save_destination(
     })
     .map_err(auth::internal_error)?;
     let key = reference.clone();
-    tokio::task::spawn_blocking(move || OsCredentialVault.store(&key, &credentials))
+    tokio::task::spawn_blocking(move || OsCredentialVault::new("Homestead OS Remote Backup").store(&key, &credentials))
         .await
         .map_err(auth::internal_error)?
         .map_err(credential_error)?;
@@ -376,7 +354,7 @@ async fn credentials_for(
     .fetch_one(&state.database)
     .await
     .map_err(|_| "credential-reference-unavailable".to_owned())?;
-    let secret = tokio::task::spawn_blocking(move || OsCredentialVault.load(&reference))
+    let secret = tokio::task::spawn_blocking(move || OsCredentialVault::new("Homestead OS Remote Backup").load(&reference))
         .await
         .map_err(|_| "credential-store-unavailable".to_owned())??;
     serde_json::from_str(&secret).map_err(|_| "credential-invalid".to_owned())
