@@ -17,7 +17,7 @@ describe("asset workspace", () => {
   it("provides mobile-usable manager list, filters, create, detail, and lifecycle controls", async () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner)); createAsset(input("Blue tractor"));
     await act(async () => root.render(<AssetWorkspace />));
-    expect(host.textContent).toContain("Blue tractor"); const asset = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Blue tractor"))!; await act(async () => asset.click()); expect(host.textContent).toContain("Restricted ownership & acquisition"); expect(host.textContent).toContain("$50000.00");
+    expect(host.textContent).toContain("Blue tractor"); const asset = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Blue tractor"))!; await act(async () => asset.click()); expect(host.textContent).toContain("Restricted ownership & acquisition"); expect(host.textContent).toContain("$50000.00"); expect(host.querySelector(".asset-placeholders")?.textContent).toContain("Tasks 0"); expect(host.textContent).not.toContain("Available in #7");
     expect([...host.querySelectorAll("input,select,textarea")].every((control) => Boolean(control.closest("label")))).toBe(true);
     expect([...host.querySelectorAll("button")].every((button) => Boolean(button.textContent?.trim() || button.getAttribute("aria-label")))).toBe(true);
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add asset"))!; await act(async () => add.click());
