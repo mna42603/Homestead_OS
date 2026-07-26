@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App, countRemaining, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
-import { saveOnboardingProgress } from './onboardingFlow';
+import { applyOnboardingModules, saveOnboardingProgress } from './onboardingFlow';
 import { initializeContextAuthority } from './contextModel';
 import { getSetupReadiness, updateSettingsConfiguration, updateSetupReadiness } from './settingsRegistry';
 
@@ -102,6 +102,37 @@ describe('onboarding completion transition', () => {
   });
 });
 
+describe('onboarding module navigation', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '';
+    initializeContextAuthority(localStorage);
+    applyOnboardingModules(['garden'], localStorage);
+    saveOnboardingProgress({ version: 1, completed: [true, true, true], currentStep: 2 }, localStorage);
+    window.location.hash = '#overview';
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear();
+  });
+
+  it('shows only selected ready modules in desktop and mobile navigation after Finish setup', async () => {
+    await act(async () => { root.render(createElement(App)); });
+    for (const navigation of [host.querySelector('[aria-label="Main navigation"]'), host.querySelector('[aria-label="Mobile navigation"]')]) {
+      expect(navigation?.textContent).toContain('Garden');
+      expect(navigation?.textContent).not.toContain('Livestock');
+      expect(navigation?.textContent).not.toContain('Property');
+      expect(navigation?.textContent).not.toContain('Weather');
+      expect(navigation?.textContent).not.toContain('Farm business');
+      expect(navigation?.textContent).not.toContain('Homeschool');
+    }
+  });
+});
 describe('module Settings routes', () => {
   let host: HTMLDivElement;
   let root: Root;
