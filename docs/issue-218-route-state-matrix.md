@@ -50,3 +50,11 @@ Desktop and mobile browser walkthrough when an interactive browser is available:
 
 - Focused route/readiness: `npm test -- src/App.test.ts src/SettingsWorkflows.test.tsx src/OnboardingPage.test.tsx src/controlSystem.test.ts`.
 - Full frontend suite, TypeScript, production build, demo build, and `git diff --check` are rerun at final acceptance.
+
+## Current cumulative revalidation
+
+- `npm.cmd run test`: 84 files and 383 tests passed.
+- `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git -c safe.directory=C:/Users/mikes/Homestead_OS-issue32 diff --check` passed.
+- Browser route matrix: 13 direct routes at 320x800, 390x844, 768x1024, 1024x768, and 1440x900 (65 checks). Every requested hash resolved; no body/document horizontal overflow and no raw API parse-error UI was observed.
+- Browser console contained only Vite/React development diagnostics plus Chrome's external extension connection message. The connection-message text is absent from the application source and is not an application console error.
+- The local Rust API is healthy on `127.0.0.1:4173`; the supported `npm.cmd run api:start -- --Check` launcher recognizes it without requiring a manual Visual Studio developer shell.

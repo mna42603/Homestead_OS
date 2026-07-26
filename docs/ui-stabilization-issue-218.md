@@ -40,9 +40,16 @@ This matrix records reproducible agent-owned evidence from the final #218 audit.
 - `git diff --check` - passed
 - Chrome direct-route matrix - 60 checks passed; no hash mismatch, horizontal overflow, or raw JSON parser alert
 
+## Current cumulative revalidation
+
+- `npm.cmd run test` - 84 files passed, 383 tests passed
+- `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run build:demo`, `npm.cmd run build:demo:hosted`, and `git -c safe.directory=C:/Users/mikes/Homestead_OS-issue32 diff --check` - passed
+- Chrome direct-route matrix - 13 routes at five required viewports, 65 checks passed; no stale hash, horizontal overflow, or raw API parser alert
+- Browser console audit found Vite/React development diagnostics and one Chrome extension connection message. The message text is absent from the application source, so it is not recorded as an application defect.
+- The local Rust API now launches through the supported `npm.cmd run api:start` helper and was healthy during this audit.
+
 ## Limitations and deferred items
 
-- The local Rust API could not be launched for live Backup-service browser verification because this machine lacks the MSVC linker (`link.exe`). The isolated attempt was removed afterward. The Vite proxy configuration and malformed-response regression test pass; this is not recorded as a live API pass.
 - Production and demo builds retain the pre-existing Vite advisory for a JavaScript chunk above 500 kB after minification. It is non-fatal and deferred as performance follow-up.
 
 ## Reviewer walkthrough
