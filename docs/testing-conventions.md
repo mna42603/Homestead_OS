@@ -6,6 +6,10 @@ Use Vitest tests beside the code they validate: `name.test.ts` for domain and re
 
 Each regression should describe the observable contract: authorization, migration replay, protected history, recovery, or user-visible error behavior. Tests that change time must restore real timers; use `afterEach` for cleanup. Tests that touch browser storage must clear or inject isolated storage so they can run in any order.
 
+## Repository and service contract baseline
+
+New archive-capable repositories must use defineRepositoryLifecycleContract from src/repositoryTestContracts.ts when its interface fits, and migrations must use expectIdempotentMigration when they persist a stable authority. Add domain-specific tests for validation, immutable history, and protected deletion. Every new repository or service must cover: create/read/update; archive, restore, and protected delete; first-run and repeated migration of backward-compatible data; default-deny authorization with permission-aware lists/counts/actions; duplicate source or recurrence synchronization; and corrupt, orphaned, or incomplete persisted input without destructive replacement. Add a focused regression test for every practical defect fix.
+
 
 Rust API tests use `SqlitePoolOptions` with `sqlite::memory:` for repository and transaction contracts. Backup and restore tests use `tempfile::TempDir` with unique file-backed databases and directories. Never point tests at a developer database or a shared backup location; each test owns and drops its own fixture directory.
 Expected validation commands:
