@@ -1,40 +1,37 @@
 # Issue #217 onboarding acceptance handoff
 
-Status: implementation and automated acceptance complete on the cumulative branch.
+Status: acceptance evidence complete on the cumulative branch.
 
 ## Focused evidence
 
-- `src/OnboardingPage.test.tsx`: 8 tests covering owner-only continuation, field errors and Enter submission, canonical owner replay, optional household/dependent/worker quick-adds, no-location completion, a single Street/City/State/ZIP/acreage form, module catalog rules, module eligibility, and logo removal.
-- `src/App.test.ts`: direct normal-route recovery during incomplete onboarding; only setup-safe navigation is present and normal search is withheld.
-- `src/SettingsWorkflows.test.tsx`: scoped module Settings opens with a textual readiness overview, keeps configuration collapsed until its row is opened, and persists Not needed / Do later / Restore actions.
-- `src/settingsWorkflow.test.ts`: legacy Settings documents migrate losslessly when the readiness field is absent, then persist readiness through the existing Settings authority.
+- `src/OnboardingPage.test.tsx`: 8 tests for Step 1 field errors and Enter submission, canonical owner replay, household/dependent/worker quick-adds, skipped and complete location paths, a single Street/City/State/ZIP/acreage form, module catalog semantics, module eligibility, and logo placeholder recovery.
+- `src/onboardingFlow.test.ts`: 2 tests proving account-free canonical participants, stable owner/membership replay, legacy-owner reuse, and deny-by-default access for quick-added helpers.
+- `src/App.test.ts`: 11 tests covering incomplete-onboarding route recovery, setup-safe navigation, module Settings routes/deep links, and disabled/unauthorized Settings explanations with enable-later readiness preservation.
+- `src/SettingsWorkflows.test.tsx` and `src/settingsWorkflow.test.ts`: 9 tests covering readiness groups, keyboard/deep-linked tabs, deferred/not-needed restoration, scoped authority persistence, authorization, and legacy Settings migration.
+- `src/navigationEligibility.test.ts`: 5 tests covering module enablement, authorization, client navigation parity, canonical deep links, and unavailable modules.
 
-## Readiness model
+## Timing and browser walkthrough
 
-Scoped Garden, Livestock, and Property Settings now begin with a single Configuration row and capability-oriented status. The row can be completed, deferred, marked not needed, or restored. The state is saved in the existing authoritative Settings document; it does not delete records, block unrelated workflows, or create a second browser-local authority.
+Start: `#setup/profile`; valid farm and owner; location intentionally skipped; one selected ready module.
 
-## Timing walkthrough data
+End: `#overview` after exactly three screens: Farm/logo/users, Location/acreage, and Module selection. No detailed module configuration or review screen is inserted.
 
-Start: fresh local context at `#setup/profile` with no profile or onboarding progress.
+Agent browser evidence: desktop Enter activation advanced Step 1 to Step 2 exactly once; optional Step 2 advanced to Step 3; Finish setup reached `#overview`. At a 390px viewport, both onboarding and scoped Livestock Settings had `scrollWidth === clientWidth` (375px content width), with the Settings deep link preserving its selected `Species & breeds` tab. The browser console contained only Chrome-extension connection noise; no application-originated error was observed.
 
-Data: `Cedar Ridge`, owner `Avery Owner`; optional location left blank; Garden selected.
+## Readiness and location acceptance
 
-End: `#overview` after exactly the three onboarding screens.
-
-Automated interaction coverage confirms the three transitions and persistence. Connected-browser responsive timing could not be recorded because the active browser binding exposes no viewport control; this is documented as an evidence limitation rather than a fabricated 390px result. The three-screen path has no module-configuration or review screen and remains sized for the requested short first-run walkthrough.
+Garden, Livestock, and Property Settings routes begin with a textual readiness overview rather than a wall of forms or percentage meter. Each section supports Complete, Not needed, Do later, Needs attention, and Restore while persisting through the shared Settings authority. Location remains one optional traditional form; ZIP appears once, ZIP enables regional weather guidance, and complete address plus acreage enables fuller map context without inventing legal boundaries.
 
 ## Validation
 
-- Focused onboarding/Settings/navigation suite: 25 tests across 5 files — pass.
-- Full frontend suite: 79 files / 363 tests — pass.
-- `npm run typecheck` — pass.
-- `npm run build` — pass.
-- `npm run build:demo` — pass.
+- Focused acceptance matrix: 36 tests across 6 files — pass.
+- Full frontend suite: 81 files / 376 tests — pass.
+- `npm.cmd run typecheck` — pass.
+- `npm.cmd run build` — pass.
 - `git diff --check` — pass.
-- No lint script is configured.
 
-Production and demo builds emit the existing non-fatal Vite advisory for a JavaScript chunk larger than 500 kB after minification.
+The production build retains the existing non-fatal Vite advisory for a JavaScript chunk over 500 kB after minification.
 
 ## Handoff to #220
 
-The next story is #220, UI Control Standardization. Start it from this cumulative branch, inventory the actual shared controls first, and retain the scoped readiness overview as an adoption surface rather than adding a parallel design system.
+The next story is #220, UI Control Standardization. Preserve the shared control roles and the module readiness surfaces; inventory and normalize actual application controls without creating a parallel persistence or design authority.
