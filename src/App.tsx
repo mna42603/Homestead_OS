@@ -1,5 +1,6 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   CalendarDays,
   Check,
   ChevronRight,
@@ -46,6 +47,7 @@ import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import { globalSearchModuleLabel, globalSearchRecordLabel, searchGlobalRecords, type GlobalSearchFilter } from "./globalSearch";
+import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
 import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
@@ -107,6 +109,8 @@ export function App() {
   const [searchFilter, setSearchFilter] = useState<GlobalSearchFilter>("all");
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchRevision, setSearchRevision] = useState(0);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationRevision, setNotificationRevision] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
@@ -215,6 +219,9 @@ export function App() {
   const recentSearchIds = (() => { try { const value = JSON.parse(sessionStorage.getItem("hearthland.search.recent.v1") ?? "[]"); return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : []; } catch { return []; } })();
   const rawSearchState = searchGlobalRecords(searchQuery, account, searchFilter, recentSearchIds);
   const searchState = platformState === "blocked" ? { results: [], freshness: "unavailable" as const, reason: "unavailable" as const } : rawSearchState;
+  const notifications = deriveNotifications(account, platformState);
+  const unreadNotifications = unreadNotificationCount(notifications);
+  void notificationRevision;
   void searchRevision;
 
   function addChore(event: React.FormEvent) {
@@ -302,7 +309,7 @@ export function App() {
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : !onboardingComplete ? <div className="topbar-status">Finish setup to unlock your homestead.</div> : <>
             <div className="search"><Search aria-hidden="true" /><input ref={searchInputRef} aria-label="Search" aria-expanded={searchOpen} aria-controls="global-search-results" placeholder="Search your homestead" value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }} />{searchOpen && <section className="search-results" id="global-search-results" aria-label="Search results" role="region"><div className="search-filters" aria-label="Filter search results"><button className={searchFilter === "all" ? "active" : ""} onClick={() => setSearchFilter("all")}>All</button>{[...new Set(searchState.results.map((item) => item.moduleId))].map((moduleId) => <button className={searchFilter === moduleId ? "active" : ""} key={moduleId} onClick={() => setSearchFilter(moduleId)}>{globalSearchModuleLabel(moduleId)}</button>)}</div>{searchState.results.length ? <div className="search-result-list">{searchState.results.map((item) => <a href={"#" + item.route} key={item.recordType + ":" + item.id} onClick={() => { item.open?.(); const next = [item.id, ...recentSearchIds.filter((id) => id !== item.id)].slice(0, 8); sessionStorage.setItem("hearthland.search.recent.v1", JSON.stringify(next)); setSearchQuery(""); setSearchOpen(false); }}><span><b>{item.label}</b><small>{globalSearchModuleLabel(item.moduleId)} · {globalSearchRecordLabel(item.recordType)}{item.summary ? ` · ${item.summary}` : ""}</small></span></a>)}</div> : <p className="search-empty" role="status">{searchState.reason === "unauthorized" ? "No included records are available to this participant." : searchState.reason === "unavailable" ? "Search is unavailable until the local data migration is repaired; records were not changed." : searchQuery.trim() ? "No authorized included records match this search." : "Search tasks, records, places, and people. Recent items appear here after you open them."}</p>}<small className="search-freshness">Search reads current authorized local records; no separate index is retained.</small></section>}</div>
           </>}
-          <a className="avatar" href="#setup/users" aria-label={`Open profile and access settings for ${account?.display_name ?? homesteadName}`}>{avatar}</a>
+<div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section className="notification-panel" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>          <a className="avatar" href="#setup/users" aria-label={`Open profile and access settings for ${account?.display_name ?? homesteadName}`}>{avatar}</a>
         </header>
         <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {!routeMetadata && !scopedSettings ? (

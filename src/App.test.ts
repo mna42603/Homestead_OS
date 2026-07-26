@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -183,10 +183,10 @@ describe('module Settings routes', () => {
     expect(window.location.hash).toBe('#livestock/settings/tracking');
   });
 
-  it('hides notifications until the notification center is available', async () => {
+  it('shows the authorized notification center', async () => {
     window.location.hash = '#garden';
     await act(async () => { root.render(createElement(App)); });
-    expect(host.querySelector('[aria-label="Notifications"]')).toBeNull();
+    expect(host.querySelector('[aria-label="Notifications"]')).not.toBeNull();
   });
 });
 
