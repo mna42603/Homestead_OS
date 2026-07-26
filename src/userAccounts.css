@@ -10,3 +10,5 @@
 .role-options button{min-height:44px}
 .role-options b{font-size:12px}.role-options small,.module-permissions>p,.module-permissions label{font-size:11px;line-height:1.4}
 .module-permissions legend{font-size:12px}
+/* Account creation: required access details first, optional profile details on demand. */
+.account-form-intro{margin:0 0 14px;padding:12px;border:1px solid #d8e4d4;border-radius:10px;background:#f4f8f1;color:#52665c;font-size:12px;line-height:1.45}.account-form-grid label>small{display:block;margin-top:5px;color:#65766e;font-size:11px;font-weight:500;line-height:1.35}.account-profile-details{margin-top:14px;padding:0 12px 12px;border:1px solid #dce0da;border-radius:10px}.account-profile-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#315347;font-weight:800}.account-profile-details>p{margin:0 0 12px;color:#65766e;font-size:12px;line-height:1.4}.account-profile-details:not([open]){padding-bottom:0}.account-profile-details:not([open])>p,.account-profile-details:not([open])>.account-form-grid{display:none}
