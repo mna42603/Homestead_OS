@@ -7,6 +7,7 @@ import { App, countRemaining, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 import { saveOnboardingProgress } from './onboardingFlow';
 import { initializeContextAuthority } from './contextModel';
+import { getSetupReadiness, updateSettingsConfiguration, updateSetupReadiness } from './settingsRegistry';
 
 describe('countRemaining', () => {
   it('counts only unfinished chores', () => {
@@ -113,3 +114,44 @@ describe('module Settings routes', () => {
     await act(async () => tracking.click());
     expect(window.location.hash).toBe('#livestock/settings/tracking');
   });});
+
+describe('module Settings route guards', () => {
+  let host: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    localStorage.clear(); sessionStorage.clear(); document.body.innerHTML = '';
+    initializeContextAuthority(localStorage);
+    saveOnboardingProgress({ version: 1, completed: [true, true, true], currentStep: 2 }, localStorage);
+    host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+  });
+
+  afterEach(async () => {
+    await act(async () => root.unmount());
+    document.body.innerHTML = ''; localStorage.clear(); sessionStorage.clear();
+  });
+
+  it('keeps module readiness through disable/re-enable and exposes the route once enabled again', async () => {
+    updateSetupReadiness('module-settings:garden:getting-started', 'not-needed', localStorage);
+    updateSettingsConfiguration({ modules: { 'module.garden': false } }, localStorage);
+    window.location.hash = '#garden/settings';
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.textContent).toContain('Garden is not currently available');
+    expect(host.textContent).toContain('Historical records remain preserved');
+
+    await act(async () => { updateSettingsConfiguration({ modules: { 'module.garden': true } }, localStorage); });
+    expect(host.textContent).toContain('Garden settings');
+    expect(host.textContent).toContain('Not needed');
+    expect(getSetupReadiness('module-settings:garden:getting-started', localStorage)?.status).toBe('not-needed');
+  });
+
+  it('shows an explanatory state for an unauthorized module Settings deep link', async () => {
+    sessionStorage.setItem('hearthland.auth.account.v1', JSON.stringify({ id: 'restricted-worker', username: 'worker', display_name: 'Worker', role: 'employee', birth_date: null, sex: null, color: '#345678', permissions: {}, active: true, created_at: '2026-01-01', updated_at: '2026-01-01' }));
+    window.location.hash = '#livestock/settings';
+    await act(async () => { root.render(createElement(App)); });
+    expect(host.textContent).toContain('Livestock is not currently available');
+    expect(host.textContent).toContain('current participant permissions do not include this module');
+    expect(host.querySelector('[data-settings-scope="livestock"]')).toBeNull();
+  });
+});
