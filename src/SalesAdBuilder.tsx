@@ -1,5 +1,3 @@
-// @ts-nocheck
-
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, ClipboardCopy, Image, Mail, Palette, Printer, ShieldCheck } from "lucide-react";
 import {
