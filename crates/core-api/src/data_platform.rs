@@ -1286,6 +1286,30 @@ mod tests {
         assert_eq!(audit.0.as_deref(), Some("operation:create"));
         assert_eq!(audit.1.as_deref(), Some("operation:create"));
         assert_eq!(audit.2, "user");
+        let correction = TransactionRequest {
+            operation_id: "operation:correct".to_owned(),
+            correction_of_operation_id: Some("operation:create".to_owned()),
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
+            farm_context_id: Some(farm.clone()),
+            writes: vec![write("record:task-1", Some(1), "Corrected feed task")],
+        };
+        let (corrected, was_created) =
+            apply_transaction(&state, &actor, &farm, correction, "update")
+                .await
+                .expect("correction should append a new version");
+        assert!(was_created);
+        assert_eq!(corrected.records[0].record_version, 2);
+        let correction_audit: (String, Option<String>) = sqlx::query_as(
+            "SELECT source_kind, causation_id FROM data_record_history WHERE record_id = 'record:task-1' AND record_version = 2",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("correction attribution should be queryable");
+        assert_eq!(correction_audit.0, "correction");
+        assert_eq!(correction_audit.1.as_deref(), Some("operation:create"));
 
         let replay = TransactionRequest {
             operation_id: "operation:create".to_owned(),
@@ -1323,7 +1347,7 @@ mod tests {
         .fetch_one(&state.database)
         .await
         .expect("history should be queryable");
-        assert_eq!(history, 1);
+        assert_eq!(history, 2);
     }
 
     #[tokio::test]
