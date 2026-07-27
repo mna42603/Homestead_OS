@@ -80,7 +80,7 @@ Retention is preview-then-confirm. It considers only complete, retained archives
 
 Health reports use aggregate counts for SQLite quick-check and foreign keys, destination state, missed schedules, active/incomplete runs, missing and orphan attachment records/files, incomplete staging writes, and storage usage. Recursive scans do not follow symlinks. Repair is also preview-then-confirm and can only mark missing attachment metadata or remove known non-authoritative staging, cache, and log files. It cannot delete canonical records, record history, attachment evidence, complete backups, or unknown orphan files.
 
-The JSON support bundle contains application/platform versions, an opaque installation fingerprint, aggregate health, diagnostic-code counts, and backup-state counts. It intentionally excludes filesystem paths, account/person names, record payloads, credentials, passphrases, attachment contents, and log contents.
+The versioned JSON support-bundle preview contains application/platform versions, an opaque installation fingerprint, aggregate health, diagnostic-code counts, backup-state counts, and only the user-selected aggregate categories. A user may add a support case ID and reproduction note; notes containing credential or path indicators are redacted before preview. Download remains a local browser action after review: Homestead OS never uploads the bundle. It intentionally excludes filesystem paths, account/person names, record payloads, credentials, passphrases, attachment contents, and log contents.
 
 ## Standards-based remote backup
 

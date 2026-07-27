@@ -105,7 +105,8 @@ export type RepairPlan = {
 export type SupportBundle = {
   format: string; generatedAt: string; applicationVersion: string; platform: string;
   installationFingerprint: string; health: BackupHealth;
-  openDiagnosticCodes: Array<[string, number]>; recentBackupStates: Array<[string, number]>; privacy: string;
+  openDiagnosticCodes: Array<[string, number]>; recentBackupStates: Array<[string, number]>;
+  includedCategories: string[]; supportCaseId: string | null; reproductionSteps: string | null; privacy: string;
 };
 
 export const listBackupPolicies = () => localApiRequest<BackupPolicy[]>("/api/backup-policies");
@@ -126,8 +127,9 @@ export const applyBackupRepair = (plan: RepairPlan) =>
   localApiRequest("/api/backup-repair/" + encodeURIComponent(plan.operationId) + "/apply", {
     method: "POST", body: JSON.stringify({ confirmation: "REPAIR " + plan.operationId }),
   });
-export const createSupportBundle = () =>
-  localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST" });
+export type SupportBundleRequest = { categories: string[]; supportCaseId?: string; reproductionSteps?: string };
+export const createSupportBundle = (request: SupportBundleRequest = { categories: [] }) =>
+  localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST", body: JSON.stringify(request) });
 
 export type RemoteBackupDestination = {
   id: string; farmContextId: string; label: string; adapter: "s3-compatible";

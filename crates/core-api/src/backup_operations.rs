@@ -149,6 +149,13 @@ struct RepairResult {
     cache_log_files_removed: i64,
     reclaimed_bytes: u64,
 }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SupportBundleRequest {
+    categories: Vec<String>,
+    support_case_id: Option<String>,
+    reproduction_steps: Option<String>,
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct SupportBundle {
@@ -160,6 +167,9 @@ struct SupportBundle {
     health: HealthReport,
     open_diagnostic_codes: Vec<(String, i64)>,
     recent_backup_states: Vec<(String, i64)>,
+    included_categories: Vec<String>,
+    support_case_id: Option<String>,
+    reproduction_steps: Option<String>,
     privacy: &'static str,
 }
 
@@ -638,12 +648,56 @@ async fn apply_repair(
 async fn support_bundle(
     State(state): State<AppState>,
     headers: HeaderMap,
+    Json(request): Json<SupportBundleRequest>,
 ) -> ApiResult<Json<SupportBundle>> {
     let (_, farm) = backup::manager_and_farm(&state, &headers).await?;
-    Ok(Json(build_support_bundle(&state, &farm).await?))
+    Ok(Json(build_support_bundle(&state, &farm, request).await?))
 }
 
-async fn build_support_bundle(state: &AppState, farm: &str) -> ApiResult<SupportBundle> {
+fn safe_support_text(value: Option<String>, limit: usize) -> Option<String> {
+    let value = value?.trim().chars().take(limit).collect::<String>();
+    if value.is_empty() {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    if [
+        "password",
+        "passphrase",
+        "secret",
+        "token",
+        "api-key",
+        "apikey",
+        "bearer",
+    ]
+    .iter()
+    .any(|term| lower.contains(term))
+        || value.contains('\\')
+        || value.split_whitespace().any(|word| word.starts_with('/'))
+    {
+        return Some("[redacted: case note contained a credential or path]".into());
+    }
+    Some(value)
+}
+
+async fn build_support_bundle(
+    state: &AppState,
+    farm: &str,
+    request: SupportBundleRequest,
+) -> ApiResult<SupportBundle> {
+    const ALLOWED_CATEGORIES: [&str; 3] = ["system-health", "data-integrity", "backup-recovery"];
+    let mut included_categories = request
+        .categories
+        .into_iter()
+        .filter(|category| ALLOWED_CATEGORIES.contains(&category.as_str()))
+        .collect::<Vec<_>>();
+    included_categories.sort();
+    included_categories.dedup();
+    if included_categories.is_empty() {
+        included_categories = ALLOWED_CATEGORIES
+            .iter()
+            .map(|value| (*value).to_owned())
+            .collect();
+    }
     let installation: String =
         sqlx::query_scalar("SELECT installation_id FROM active_contexts WHERE farm_context_id=?")
             .bind(farm)
@@ -653,7 +707,7 @@ async fn build_support_bundle(state: &AppState, farm: &str) -> ApiResult<Support
     let codes:Vec<(String,i64)>=sqlx::query_as("SELECT code,COUNT(*) FROM data_diagnostics WHERE farm_context_id=? AND resolved_at IS NULL GROUP BY code ORDER BY code").bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let states:Vec<(String,i64)>=sqlx::query_as("SELECT status,COUNT(*) FROM backup_runs WHERE farm_context_id=? GROUP BY status ORDER BY status").bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let fingerprint = hex::encode(Sha256::digest(installation.as_bytes()));
-    Ok(SupportBundle{format:"homestead-support-bundle.v1",generated_at:Utc::now().to_rfc3339(),application_version:env!("CARGO_PKG_VERSION"),platform:std::env::consts::OS,installation_fingerprint:fingerprint[..16].into(),health:build_health(state,farm).await?,open_diagnostic_codes:codes,recent_backup_states:states,privacy:"aggregate counts and opaque fingerprint only; no paths, names, payloads, credentials, or log contents"})
+    Ok(SupportBundle{format:"homestead-support-bundle.v2",generated_at:Utc::now().to_rfc3339(),application_version:env!("CARGO_PKG_VERSION"),platform:std::env::consts::OS,installation_fingerprint:fingerprint[..16].into(),health:build_health(state,farm).await?,open_diagnostic_codes:codes,recent_backup_states:states,included_categories,support_case_id:safe_support_text(request.support_case_id,80),reproduction_steps:safe_support_text(request.reproduction_steps,2000),privacy:"aggregate counts and opaque fingerprint only; no paths, names, payloads, credentials, or log contents. User-entered case notes are redacted before preview."})
 }
 
 async fn insert_maintenance<T: Serialize>(
@@ -1002,9 +1056,25 @@ mod tests {
                 .unwrap()
                 .contains(root.path().to_string_lossy().as_ref())
         );
-        let support = serde_json::to_string(&build_support_bundle(&state, &farm).await.unwrap())
-            .expect("support bundle should serialize");
+        let support = serde_json::to_string(
+            &build_support_bundle(
+                &state,
+                &farm,
+                SupportBundleRequest {
+                    categories: vec!["system-health".into(), "not-a-category".into()],
+                    support_case_id: Some("CASE-42 password secret-value-marker".into()),
+                    reproduction_steps: Some(
+                        "Open C:\\private-path-marker then use Bearer secret-value-marker".into(),
+                    ),
+                },
+            )
+            .await
+            .unwrap(),
+        )
+        .expect("support bundle should serialize");
         assert!(support.contains("drill-warning"));
+        assert!(support.contains("system-health"));
+        assert!(!support.contains("not-a-category"));
         for secret in [
             "Restore Owner",
             "private-path-marker",
