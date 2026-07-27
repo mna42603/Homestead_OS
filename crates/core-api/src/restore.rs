@@ -836,9 +836,9 @@ async fn copy_full_tables(
     source: &str,
 ) -> ApiResult<()> {
     let statements = [
-        "INSERT INTO data_record_history SELECT history_id, record_id, ?, owner, record_type, record_version, payload_json, status, changed_by_user_id, changed_at, change_kind FROM restore_source.data_record_history WHERE farm_context_id=?",
-        "INSERT INTO data_operations SELECT operation_id, ?, actor_user_id, fingerprint, result_json, created_at FROM restore_source.data_operations WHERE farm_context_id=?",
-        "INSERT INTO change_journal SELECT position, ?, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id, changed_at FROM restore_source.change_journal WHERE farm_context_id=?",
+        "INSERT INTO data_record_history SELECT history_id, record_id, ?, owner, record_type, record_version, payload_json, status, changed_by_user_id, changed_at, change_kind, operation_id, correlation_id, causation_id, source_kind FROM restore_source.data_record_history WHERE farm_context_id=?",
+        "INSERT INTO data_operations SELECT operation_id, ?, actor_user_id, fingerprint, result_json, created_at, correlation_id, causation_id, source_kind, client_id FROM restore_source.data_operations WHERE farm_context_id=?",
+        "INSERT INTO change_journal SELECT position, ?, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id, changed_at, correlation_id, causation_id, source_kind, client_id FROM restore_source.change_journal WHERE farm_context_id=?",
         "INSERT INTO journal_checkpoints SELECT consumer_id, ?, position, updated_at FROM restore_source.journal_checkpoints WHERE farm_context_id=?",
         "INSERT INTO browser_migration_runs SELECT id, ?, source_kind, source_version, state, started_by_user_id, started_at, completed_at, error_code, error_message FROM restore_source.browser_migration_runs WHERE farm_context_id=?",
         "INSERT INTO browser_migration_items SELECT run_id, ?, storage_key, content_hash, authoritative_owner, record_count, imported_count, state, error_message FROM restore_source.browser_migration_items WHERE farm_context_id=?",
@@ -1116,6 +1116,16 @@ mod tests {
         .execute(database)
         .await
         .expect("record should insert");
+        sqlx::query(
+            "INSERT INTO data_record_history (record_id, farm_context_id, owner, record_type, record_version, payload_json, status, changed_by_user_id, change_kind, operation_id, correlation_id, source_kind) VALUES ('record:restore', ?, 'tasks', 'task', 2, ?, 'active', ?, 'create', 'seed:restore', 'seed:restore', 'fixture')",
+        )
+        .bind(&farm)
+        .bind(payload)
+        .bind(user)
+        .execute(database)
+        .await
+        .expect("seed history should insert");
+
         farm
     }
 
