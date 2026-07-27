@@ -16,7 +16,7 @@ The payload is an event contract, not a record dump. Consumers re-read authorize
 
 ## Commit and ordering
 
-- Journal entries append in the same database transaction as the authoritative mutation.
+- Journal entries and immutable history append in the same database transaction as the authoritative mutation. The application service writes those records explicitly so operation, correlation, causation, source, and client metadata remain attributable.
 - Positions are strictly increasing within a farm partition and never reused.
 - Multiple entries from one operation are contiguous in commit order but consumers group by operation ID rather than assuming a fixed count.
 - Database commit order is journal order. Domain `occurredAt` may be earlier for offline/import facts and does not reorder the stream.
