@@ -193,6 +193,7 @@ struct TransactionRequest {
     correlation_id: Option<String>,
     causation_id: Option<String>,
     source_kind: Option<String>,
+    correction_of_operation_id: Option<String>,
     client_id: Option<String>,
     farm_context_id: Option<String>,
     writes: Vec<WriteRecord>,
@@ -653,24 +654,61 @@ async fn apply_transaction(
         .as_deref()
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(&request.operation_id);
+    let correction_of_operation_id = request
+        .correction_of_operation_id
+        .as_deref()
+        .filter(|value| !value.trim().is_empty());
     let causation_id = request
         .causation_id
         .as_deref()
-        .filter(|value| !value.trim().is_empty());
+        .filter(|value| !value.trim().is_empty())
+        .or(correction_of_operation_id);
     let client_id = request
         .client_id
         .as_deref()
         .filter(|value| !value.trim().is_empty());
-    let source_kind = match action_hint {
-        "migration" => "migration",
-        "repair" => "repair",
-        _ => request.source_kind.as_deref().unwrap_or("user"),
+    let source_kind = match (correction_of_operation_id, action_hint) {
+        (Some(_), "update") => "correction",
+        (Some(_), _) => {
+            return Err(auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "Corrections must use an update operation.",
+            ));
+        }
+        (None, "migration") => "migration",
+        (None, "repair") => "repair",
+        (None, _) => request.source_kind.as_deref().unwrap_or("user"),
     };
-    if !matches!(source_kind, "user" | "service" | "migration" | "repair") {
+    if !matches!(
+        source_kind,
+        "user" | "service" | "migration" | "repair" | "correction"
+    ) {
         return Err(auth::api_error(
             StatusCode::BAD_REQUEST,
             "The mutation source kind is invalid.",
         ));
+    }
+    if let Some(corrected_operation_id) = correction_of_operation_id {
+        if corrected_operation_id == request.operation_id {
+            return Err(auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "A correction must reference a prior operation.",
+            ));
+        }
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_operations WHERE operation_id = ? AND farm_context_id = ?",
+        )
+        .bind(corrected_operation_id)
+        .bind(farm)
+        .fetch_one(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+        if exists == 0 {
+            return Err(auth::api_error(
+                StatusCode::NOT_FOUND,
+                "The corrected operation was not found.",
+            ));
+        }
     }
     let request_bytes = serde_json::to_vec(&request).map_err(auth::internal_error)?;
     let fingerprint = hex::encode(Sha256::digest(&request_bytes));
@@ -893,6 +931,7 @@ async fn apply_browser_migration(
         }
         let transaction_request = TransactionRequest {
             operation_id,
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
@@ -1228,6 +1267,7 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:create".to_owned(),
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
@@ -1252,6 +1292,7 @@ mod tests {
 
         let replay = TransactionRequest {
             operation_id: "operation:create".to_owned(),
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
@@ -1267,6 +1308,7 @@ mod tests {
 
         let stale = TransactionRequest {
             operation_id: "operation:stale".to_owned(),
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
@@ -1302,6 +1344,7 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:linked".to_owned(),
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
@@ -1332,6 +1375,7 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:repair-fixture".to_owned(),
+            correction_of_operation_id: None,
             correlation_id: None,
             causation_id: None,
             source_kind: None,
