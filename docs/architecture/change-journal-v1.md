@@ -27,6 +27,7 @@ The payload is an event contract, not a record dump. Consumers re-read authorize
 
 Consumers read `position > checkpoint` in ascending pages and persist a named per-partition checkpoint only after their own effects are durable. Delivery is at least once. Consumers deduplicate by event ID and make effects idempotent; the journal does not promise exactly-once external delivery.
 
+- A correction appends a new version, declares `source_kind=correction`, and uses causation to point to the prior operation; it never rewrites the original fact.
 Consumers may lag or rebuild independently:
 
 | Consumer | Uses journal for | Own durable state |
