@@ -531,10 +531,7 @@ fn contains_secret_field(value: &Value) -> bool {
     match value {
         Value::Object(object) => object.iter().any(|(key, nested)| {
             matches!(
-                key.to_ascii_lowercase()
-                    .replace('-', "")
-                    .replace('_', "")
-                    .as_str(),
+                key.to_ascii_lowercase().replace(['-', '_'], "").as_str(),
                 "password"
                     | "passwordhash"
                     | "passphrase"
