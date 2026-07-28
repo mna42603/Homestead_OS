@@ -278,6 +278,7 @@ async fn elevate_session(
         .execute(&state.database)
         .await
         .map_err(internal_error)?;
+    security_events::record(&state, "auth.elevation", "info", Some(&user.id), "success").await;
     Ok(Json(ElevationResponse {
         elevated_until: elevated_until.to_rfc3339(),
     }))

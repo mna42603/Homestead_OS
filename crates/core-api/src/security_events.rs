@@ -28,3 +28,17 @@ pub(crate) async fn record(state: &AppState, event_type: &str, severity: &str, a
     let _ = sqlx::query("INSERT INTO security_events(id,event_type,severity,actor_user_id,outcome) VALUES(lower(hex(randomblob(16))),?,?,?,?)")
         .bind(event_type).bind(severity).bind(actor_user_id).bind(outcome).execute(&state.database).await;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn event_rows_store_only_safe_taxonomy_fields() {
+        let database = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.expect("database should open");
+        sqlx::query("CREATE TABLE security_events (id TEXT PRIMARY KEY,event_type TEXT,severity TEXT,actor_user_id TEXT,session_id TEXT,source TEXT DEFAULT 'local-api',correlation_id TEXT,outcome TEXT,safe_metadata_json TEXT DEFAULT '{}',occurred_at TEXT DEFAULT CURRENT_TIMESTAMP)").execute(&database).await.expect("event table should create");
+        let state = AppState { database: database.clone(), client: reqwest::Client::new(), data_directory: String::new() };
+        record(&state, "auth.login.failed", "warning", None, "denied").await;
+        let row: (String, String, Option<String>) = sqlx::query_as("SELECT event_type,outcome,actor_user_id FROM security_events").fetch_one(&database).await.expect("event should persist");
+        assert_eq!(row.0, "auth.login.failed"); assert_eq!(row.1, "denied"); assert_eq!(row.2, None);
+    }
+}
