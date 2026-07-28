@@ -82,8 +82,8 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
     <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
       <AlertTriangle aria-hidden="true" />
       <div className="demo-banner-copy">
-        <strong>Demo / Preview — unstable browser-local data</strong>
-        <span>Not production. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · {access?.alias ?? "Local tester"}</span>
+        <strong>Demo / Not Production</strong>
+        <span>Browser-local preview data only. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · {access?.alias ?? "Local tester"}</span>
       </div>
       <div className="demo-banner-actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>Details</button>
