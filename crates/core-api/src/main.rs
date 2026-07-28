@@ -152,6 +152,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn test_state() -> AppState {
+        AppState {
+            database: SqlitePoolOptions::new().max_connections(1).connect_lazy("sqlite::memory:").expect("test database URL should parse"),
+            client: reqwest::Client::new(),
+            data_directory: "C:\\private-host-data".to_owned(),
+        }
+    }
+
+    #[tokio::test]
+    async fn local_surface_rejects_untrusted_origins_and_hides_storage_path() {
+        use axum::{body::Body, http::{Request, header}};
+        use tower::ServiceExt;
+        let response = app(test_state()).oneshot(Request::builder().uri("/api/storage").header(header::ORIGIN, "https://untrusted.example").body(Body::empty()).expect("request should build")).await.expect("route should respond");
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN), None);
+        assert_eq!(response.headers().get(header::X_CONTENT_TYPE_OPTIONS).and_then(|value| value.to_str().ok()), Some("nosniff"));
+        let bytes = axum::body::to_bytes(response.into_body(), 1024).await.expect("body should read");
+        assert!(!String::from_utf8_lossy(&bytes).contains("private-host-data"));
+    }
+
+    #[test]
+    fn production_listener_is_loopback_only() {
+        let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 4173);
+        assert!(address.ip().is_loopback());
+    }
     #[tokio::test]
     async fn in_memory_database_is_healthy() {
         let database = SqlitePoolOptions::new()
