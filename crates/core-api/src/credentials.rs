@@ -1,6 +1,7 @@
 pub(crate) trait CredentialVault: Send + Sync {
     fn store(&self, key: &str, value: &str) -> Result<(), String>;
     fn load(&self, key: &str) -> Result<String, String>;
+    #[allow(dead_code)] // Retained for the forthcoming remote-destination removal flow.
     fn delete(&self, key: &str) -> Result<(), String>;
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
   Bell,
   CalendarDays,
@@ -177,7 +178,7 @@ export function App() {
     event.preventDefault();
     const title = newChore.trim();
     if (!title) return;
-    const task=createTask({ id: crypto.randomUUID(), occurrenceId:crypto.randomUUID(), title, detail: "General / New task", dueDate:new Date().toISOString().slice(0,10), time: "Today", done: false, tone: "sage", source:"manual" });
+    const task=createTask({ id: crypto.randomUUID(), occurrenceId:crypto.randomUUID(), title, detail: "General / New task", dueDate:dateOnlyFromLocalDate(), time: "Today", done: false, tone: "sage", source:"manual" });
     ensureTaskSchedule(task);
     setChores(loadChores(initialChores));
     setNewChore("");

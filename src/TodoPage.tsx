@@ -1,4 +1,5 @@
 ﻿import {useEffect,useMemo,useState} from "react";
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {Archive,Check,CirclePlus,Edit3,MapPinned,RotateCcw,Tractor,Trash2,X} from "lucide-react";
 import {categories,category} from "./categories";
 import {ParticipantSelector} from "./ParticipantSelector";
@@ -14,7 +15,7 @@ import {listLocations,openLocationOnMap,sessionLocationViewer} from "./landModel
 import {taskLinkWarnings,taskWorkLabel} from "./taskAssetLocation";
 import {FieldWorkPanel} from "./FieldWorkPanel";
 
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>dateOnlyFromLocalDate();
 const blank=()=>({title:"",description:"",categoryId:"general",priority:"normal" as TaskPriority,dueDate:today(),dueTime:"",startTime:"",estimatedMinutes:"",assigneeIds:[] as string[],visibility:"household" as TaskVisibility,reminderMinutes:"",recurrence:"none" as RecurrenceRule,intervalDays:"",recurrenceEndDate:"",recurrenceCount:"",verificationRequired:false,primaryAssetId:"",relatedAssetIds:[] as string[],explicitLocationId:"",workInstructions:"",safetyNotes:"",accessNotes:"",managerNotes:"",requiredEquipment:"",requiredParts:"",checklist:""});
 export function TodoPage(){
  const [operationSurface]=useState<OperationSurface>(()=>(sessionStorage.getItem("hearthland.operation-surface") as OperationSurface|null)??"tasks"),[tasks,setTasks]=useState<Task[]>([]),[participants,setParticipants]=useState<Participant[]>([]),[available,setAvailable]=useState(true),[mode,setMode]=useState<"create"|"edit"|null>(null),[selected,setSelected]=useState<Task|null>(null),[draft,setDraft]=useState(blank),[editScope,setEditScope]=useState<"one"|"future">("one"),[view,setView]=useState<"active"|"completed"|"archived">("active"),[categoryId,setCategoryId]=useState(""),[assigneeId,setAssigneeId]=useState(""),[assetId,setAssetId]=useState(""),[locationId,setLocationId]=useState(""),[maintenanceOnly,setMaintenanceOnly]=useState(false),[error,setError]=useState(""),[rejectReason,setRejectReason]=useState("");
