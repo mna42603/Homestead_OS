@@ -686,6 +686,14 @@ mod tests {
                 .cloned()
                 .ok_or_else(|| "missing".into())
         }
+        fn delete(&self, key: &str) -> Result<(), String> {
+            self.0
+                .lock()
+                .unwrap()
+                .remove(key)
+                .map(|_| ())
+                .ok_or_else(|| "missing".into())
+        }
     }
     fn request() -> SaveRemoteRequest {
         SaveRemoteRequest {
