@@ -296,6 +296,7 @@ async fn apply_restore(
     Json(request): Json<ApplyRequest>,
 ) -> ApiResult<Json<RecoveryReport>> {
     let (actor, farm) = backup::manager_and_farm(&state, &headers).await?;
+    auth::require_elevation(&state, &headers).await?;
     let row = restore_row(&state.database, &id).await?;
     if row.status != "previewed" || request.confirmation != row.source_backup_id {
         return Err(auth::api_error(

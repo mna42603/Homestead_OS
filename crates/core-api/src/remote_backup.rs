@@ -1,4 +1,8 @@
-use crate::{auth, backup, credentials::{CredentialVault, OsCredentialVault}, AppState};
+use crate::{
+    auth, backup,
+    credentials::{CredentialVault, OsCredentialVault},
+    AppState,
+};
 use aws_credential_types::Credentials;
 use aws_sdk_s3::{
     config::{BehaviorVersion, Region},
@@ -153,10 +157,12 @@ async fn save_destination(
     })
     .map_err(auth::internal_error)?;
     let key = reference.clone();
-    tokio::task::spawn_blocking(move || OsCredentialVault::new("Homestead OS Remote Backup").store(&key, &credentials))
-        .await
-        .map_err(auth::internal_error)?
-        .map_err(credential_error)?;
+    tokio::task::spawn_blocking(move || {
+        OsCredentialVault::new("Homestead OS Remote Backup").store(&key, &credentials)
+    })
+    .await
+    .map_err(auth::internal_error)?
+    .map_err(credential_error)?;
     sqlx::query("INSERT INTO remote_backup_destinations(id,farm_context_id,label,adapter,endpoint,region,bucket,prefix,credential_reference,created_by_user_id)VALUES(?,? ,?,'s3-compatible',?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label,endpoint=excluded.endpoint,region=excluded.region,bucket=excluded.bucket,prefix=excluded.prefix,credential_reference=excluded.credential_reference,status='unknown',last_error_code=NULL,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE remote_backup_destinations.farm_context_id=excluded.farm_context_id")
   .bind(&id).bind(&farm).bind(r.label.trim()).bind(r.endpoint.trim_end_matches('/')).bind(r.region.trim()).bind(r.bucket.trim()).bind(normalize_prefix(&r.prefix)).bind(&reference).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
     Ok((
@@ -354,9 +360,11 @@ async fn credentials_for(
     .fetch_one(&state.database)
     .await
     .map_err(|_| "credential-reference-unavailable".to_owned())?;
-    let secret = tokio::task::spawn_blocking(move || OsCredentialVault::new("Homestead OS Remote Backup").load(&reference))
-        .await
-        .map_err(|_| "credential-store-unavailable".to_owned())??;
+    let secret = tokio::task::spawn_blocking(move || {
+        OsCredentialVault::new("Homestead OS Remote Backup").load(&reference)
+    })
+    .await
+    .map_err(|_| "credential-store-unavailable".to_owned())??;
     serde_json::from_str(&secret).map_err(|_| "credential-invalid".to_owned())
 }
 fn client(destination: &RemoteDestination, c: &StoredCredentials) -> Client {
@@ -685,6 +693,10 @@ mod tests {
                 .get(key)
                 .cloned()
                 .ok_or_else(|| "missing".into())
+        }
+        fn delete(&self, key: &str) -> Result<(), String> {
+            self.0.lock().unwrap().remove(key);
+            Ok(())
         }
     }
     fn request() -> SaveRemoteRequest {

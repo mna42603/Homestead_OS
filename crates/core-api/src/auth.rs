@@ -114,13 +114,51 @@ struct BootstrapStatus {
     needs_owner: bool,
 }
 
+#[derive(Deserialize)]
+struct PasswordRotationRequest {
+    current_password: String,
+    new_password: String,
+}
+
+#[derive(Deserialize)]
+struct RecoveryRequest {
+    new_password: String,
+}
+
+#[derive(Deserialize)]
+struct ElevationRequest {
+    password: String,
+}
+
+#[derive(Serialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+struct SessionView {
+    session_id: String,
+    created_at: String,
+    last_seen_at: String,
+    expires_at: String,
+    current: bool,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ElevationResponse {
+    elevated_until: String,
+}
+
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/auth/bootstrap-status", get(bootstrap_status))
         .route("/api/auth/bootstrap", post(bootstrap_owner))
         .route("/api/auth/login", post(login))
         .route("/api/auth/logout", post(logout))
+        .route("/api/auth/logout-all", post(logout_all))
         .route("/api/auth/me", get(me))
+        .route("/api/auth/elevate", post(elevate_session))
+        .route("/api/auth/password", post(rotate_password))
+        .route("/api/auth/sessions", get(list_sessions))
+        .route("/api/auth/sessions/{id}", delete(revoke_session))
+        .route("/api/auth/users/{id}/recover", post(recover_owner_account))
         .route("/api/users", get(list_users).post(create_user))
         .route("/api/users/{id}", delete(deactivate_user))
 }
@@ -160,22 +198,45 @@ async fn login(
     State(state): State<AppState>,
     Json(request): Json<LoginRequest>,
 ) -> ApiResult<Json<SessionResponse>> {
+    let username_hash = hash_username(request.username.trim());
+    let locked: Option<(String,)> = sqlx::query_as("SELECT locked_until FROM auth_login_attempts WHERE username_hash = ? AND locked_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
+        .bind(&username_hash).fetch_optional(&state.database).await.map_err(internal_error)?;
+    if locked.is_some() {
+        return Err(api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Sign-in is temporarily unavailable. Try again later.",
+        ));
+    }
     let row = sqlx::query_as::<_, (String, String)>(
         "SELECT id, password_hash FROM users WHERE username = ? AND active = 1",
     )
     .bind(request.username.trim())
     .fetch_optional(&state.database)
     .await
-    .map_err(internal_error)?
-    .ok_or_else(|| {
-        api_error(
+    .map_err(internal_error)?;
+    let valid = row
+        .as_ref()
+        .map(|(_, hash)| verify_password(&request.password, hash).is_ok())
+        .unwrap_or(false);
+    if !valid {
+        record_failed_login(&state, &username_hash).await?;
+        return Err(api_error(
             StatusCode::UNAUTHORIZED,
             "Username or password is incorrect.",
+        ));
+    }
+    sqlx::query("DELETE FROM auth_login_attempts WHERE username_hash = ?")
+        .bind(username_hash)
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(Json(
+        create_session(
+            &state,
+            find_user(&state, &row.expect("validated row").0).await?,
         )
-    })?;
-    verify_password(&request.password, &row.1)?;
-    let user = find_user(&state, &row.0).await?;
-    Ok(Json(create_session(&state, user).await?))
+        .await?,
+    ))
 }
 
 async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
@@ -188,6 +249,112 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn logout_all(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<StatusCode> {
+    let user = authenticated_user(&state, &headers).await?;
+    sqlx::query("DELETE FROM user_sessions WHERE user_id = ?")
+        .bind(user.id)
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn elevate_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<ElevationRequest>,
+) -> ApiResult<Json<ElevationResponse>> {
+    let user = authenticated_user(&state, &headers).await?;
+    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
+        .bind(&user.id)
+        .fetch_one(&state.database)
+        .await
+        .map_err(internal_error)?;
+    verify_password(&request.password, &password_hash)?;
+    let elevated_until = chrono::Utc::now() + chrono::Duration::minutes(10);
+    sqlx::query("UPDATE user_sessions SET elevated_until = ? WHERE token_hash = ?")
+        .bind(elevated_until.to_rfc3339())
+        .bind(hash_token(bearer_token(&headers)?))
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(Json(ElevationResponse {
+        elevated_until: elevated_until.to_rfc3339(),
+    }))
+}
+
+async fn rotate_password(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<PasswordRotationRequest>,
+) -> ApiResult<StatusCode> {
+    validate_password(&request.new_password)?;
+    let user = authenticated_user(&state, &headers).await?;
+    let password_hash: String = sqlx::query_scalar("SELECT password_hash FROM users WHERE id = ?")
+        .bind(&user.id)
+        .fetch_one(&state.database)
+        .await
+        .map_err(internal_error)?;
+    verify_password(&request.current_password, &password_hash)?;
+    let token_hash = hash_token(bearer_token(&headers)?);
+    sqlx::query("UPDATE users SET password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&user.id).execute(&state.database).await.map_err(internal_error)?;
+    sqlx::query("DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?")
+        .bind(&user.id)
+        .bind(token_hash)
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn list_sessions(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> ApiResult<Json<Vec<SessionView>>> {
+    let user = authenticated_user(&state, &headers).await?;
+    let current = hash_token(bearer_token(&headers)?);
+    let sessions = sqlx::query_as::<_, SessionView>("SELECT session_id, created_at, last_seen_at, expires_at, token_hash = ? AS current FROM user_sessions WHERE user_id = ? ORDER BY last_seen_at DESC").bind(current).bind(user.id).fetch_all(&state.database).await.map_err(internal_error)?;
+    Ok(Json(sessions))
+}
+
+async fn revoke_session(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    let user = authenticated_user(&state, &headers).await?;
+    sqlx::query("DELETE FROM user_sessions WHERE session_id = ? AND user_id = ?")
+        .bind(id)
+        .bind(user.id)
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn recover_owner_account(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(request): Json<RecoveryRequest>,
+) -> ApiResult<StatusCode> {
+    validate_password(&request.new_password)?;
+    let actor = require_elevation(&state, &headers).await?;
+    let target = find_user(&state, &id).await?;
+    if actor.role != "owner" || actor.id == id || target.role != "owner" {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "A different elevated owner must perform owner account recovery.",
+        ));
+    }
+    sqlx::query("UPDATE users SET password_hash = ?, active = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&id).execute(&state.database).await.map_err(internal_error)?;
+    sqlx::query("DELETE FROM user_sessions WHERE user_id = ?")
+        .bind(id)
+        .execute(&state.database)
+        .await
+        .map_err(internal_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
 async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<UserView>> {
     Ok(Json(authenticated_user(&state, &headers).await?.into()))
 }
@@ -211,7 +378,7 @@ async fn create_user(
     headers: HeaderMap,
     Json(request): Json<CreateUserRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    let actor = authenticated_user(&state, &headers).await?;
+    let actor = require_elevation(&state, &headers).await?;
     require_admin(&actor)?;
     if actor.role != "owner" && matches!(request.role.as_str(), "owner" | "parent") {
         return Err(api_error(
@@ -228,7 +395,7 @@ async fn deactivate_user(
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ApiResult<StatusCode> {
-    let actor = authenticated_user(&state, &headers).await?;
+    let actor = require_elevation(&state, &headers).await?;
     require_admin(&actor)?;
     if actor.id == id {
         return Err(api_error(
@@ -304,6 +471,21 @@ async fn find_user(state: &AppState, id: &str) -> ApiResult<UserRecord> {
     .ok_or_else(|| api_error(StatusCode::NOT_FOUND, "User account was not found."))
 }
 
+pub(crate) async fn require_elevation(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> ApiResult<UserRecord> {
+    let user = authenticated_user(state, headers).await?;
+    let elevated: Option<i64> = sqlx::query_scalar("SELECT 1 FROM user_sessions WHERE token_hash = ? AND elevated_until > strftime('%Y-%m-%dT%H:%M:%fZ', 'now')").bind(hash_token(bearer_token(headers)?)).fetch_optional(&state.database).await.map_err(internal_error)?;
+    if elevated.is_none() {
+        return Err(api_error(
+            StatusCode::FORBIDDEN,
+            "Re-enter your password to continue with this sensitive action.",
+        ));
+    }
+    Ok(user)
+}
+
 pub(crate) async fn authenticated_user(
     state: &AppState,
     headers: &HeaderMap,
@@ -325,9 +507,10 @@ async fn create_session(state: &AppState, user: UserRecord) -> ApiResult<Session
     let token = hex::encode(random::<[u8; 32]>());
     let token_hash = hash_token(&token);
     sqlx::query(
-        "INSERT INTO user_sessions (token_hash, user_id, expires_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days'))",
+        "INSERT INTO user_sessions (token_hash, session_id, user_id, expires_at, last_seen_at) VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
     )
     .bind(token_hash)
+    .bind(Uuid::new_v4().to_string())
     .bind(&user.id)
     .execute(&state.database)
     .await
@@ -347,6 +530,15 @@ fn bearer_token(headers: &HeaderMap) -> ApiResult<&str> {
         .ok_or_else(|| api_error(StatusCode::UNAUTHORIZED, "Sign in to continue."))
 }
 
+async fn record_failed_login(state: &AppState, username_hash: &str) -> ApiResult<()> {
+    sqlx::query("INSERT INTO auth_login_attempts (username_hash, failed_attempts, locked_until) VALUES (?, 1, NULL) ON CONFLICT(username_hash) DO UPDATE SET failed_attempts = auth_login_attempts.failed_attempts + 1, locked_until = CASE WHEN auth_login_attempts.failed_attempts + 1 >= 5 THEN strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+15 minutes') ELSE NULL END, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')")
+        .bind(username_hash).execute(&state.database).await.map_err(internal_error)?;
+    Ok(())
+}
+
+fn hash_username(username: &str) -> String {
+    hex::encode(Sha256::digest(username.trim().to_lowercase().as_bytes()))
+}
 fn hash_token(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
@@ -377,6 +569,16 @@ fn verify_password(password: &str, encoded: &str) -> ApiResult<()> {
         })
 }
 
+fn validate_password(password: &str) -> ApiResult<()> {
+    if password.len() < 10 {
+        return Err(api_error(
+            StatusCode::BAD_REQUEST,
+            "Password must be at least 10 characters.",
+        ));
+    }
+    Ok(())
+}
+
 fn validate_user(request: &CreateUserRequest) -> ApiResult<()> {
     let username = request.username.trim();
     if username.len() < 3
@@ -396,12 +598,8 @@ fn validate_user(request: &CreateUserRequest) -> ApiResult<()> {
             "Display name must be 2–80 characters.",
         ));
     }
-    if request.password.len() < 10 {
-        return Err(api_error(
-            StatusCode::BAD_REQUEST,
-            "Password must be at least 10 characters.",
-        ));
-    }
+    validate_password(&request.password)?;
+
     if !matches!(
         request.role.as_str(),
         "owner" | "parent" | "child" | "employee" | "volunteer"
