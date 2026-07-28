@@ -39,7 +39,6 @@ struct HealthResponse {
 
 #[derive(Serialize)]
 struct StorageResponse {
-    data_directory: String,
     configured_by: &'static str,
     restart_required_to_change: bool,
 }
@@ -57,8 +56,8 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
                 version: env!("CARGO_PKG_VERSION"),
             }),
         ),
-        Err(error) => {
-            tracing::error!(%error, "database health check failed");
+        Err(_) => {
+            tracing::error!("database health check failed");
             (
                 StatusCode::SERVICE_UNAVAILABLE,
                 Json(HealthResponse {
@@ -97,9 +96,8 @@ fn app(state: AppState) -> Router {
         .layer(TraceLayer::new_for_http())
 }
 
-async fn storage_location(State(state): State<AppState>) -> Json<StorageResponse> {
+async fn storage_location() -> Json<StorageResponse> {
     Json(StorageResponse {
-        data_directory: state.data_directory,
         configured_by: if env::var_os("HOMESTEAD_DATA_DIR").is_some() {
             "HOMESTEAD_DATA_DIR"
         } else {
@@ -130,7 +128,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .and_then(|value| value.parse().ok())
         .unwrap_or(4173);
     let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
-    tracing::info!(%address, data_directory = %data_directory, "local API listening");
+    tracing::info!(%address, "local API listening");
     let listener = tokio::net::TcpListener::bind(address).await?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
