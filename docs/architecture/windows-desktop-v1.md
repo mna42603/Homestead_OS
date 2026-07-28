@@ -99,3 +99,26 @@ launcher reports their safe summaries after restart or resume rather than
 attempting a second authority. A port conflict, firewall/antivirus block, or
 pre-health child exit is a failed startup: the launcher removes no data and
 surfaces the health failure for repair/retry.
+## Package engineering and repair
+
+`scripts/build-windows-installer.ps1` produces a versioned, x64 package folder
+and ZIP below `artifacts/`. The package has a deterministic name, a SHA-256
+manifest for every payload file, an outer checksum, the release `core-api.exe`,
+bundled UI, and the managed lifecycle scripts. It refuses to overwrite an
+existing versioned artifact. Build tooling is used only by the release builder;
+the end-user package contains no Node or Rust requirement.
+
+`install.ps1` validates Windows 10 22H2+/Windows 11 x64 and every package
+checksum before changing the selected per-user install root. It stages binaries,
+stops only the verified managed child, swaps the immutable payload, starts and
+health-checks the loopback service, and restores the prior binary payload if an
+upgrade startup fails. The user data root remains separate and is retained for
+repair, upgrade, uninstall, and reinstall. `uninstall.ps1` removes binaries by
+default; data removal requires both `-RemoveData` and the explicit confirmation
+`DELETE HOMESTEAD DATA`.
+
+An offline WebView2 runtime executable can be included by the package builder
+with `-WebView2OfflineInstaller`; production signing/timestamping is deliberately
+an external credential hook for #84. Package integrity is therefore proven by
+SHA-256 in V1 engineering tests, but artifacts are not claimed production-signed
+until the owner-provided signing identity is available.
