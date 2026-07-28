@@ -49,9 +49,14 @@ function loadConfig(storage: Pick<Storage, "getItem" | "setItem"> = localStorage
   try {
     const authoritative = storage === localStorage ? productionDataPlatform.readDocument<WeatherConfig>("settings", storageKey) : null;
     const value = authoritative ? JSON.stringify(authoritative) : storage.getItem(storageKey);
-    return value
-      ? { ...defaults, ...(JSON.parse(value) as Partial<WeatherConfig>) }
-      : defaults;
+    if (!value) return defaults;
+    const parsed = { ...defaults, ...(JSON.parse(value) as Partial<WeatherConfig>) };
+    if (parsed.apiKey) {
+      const redacted = { ...parsed, apiKey: "" };
+      storage.setItem(storageKey, JSON.stringify(redacted));
+      return redacted;
+    }
+    return parsed;
   } catch {
     return defaults;
   }
