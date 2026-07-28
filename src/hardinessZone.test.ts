@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("./landMapService", () => ({ geocodeCensusAddress: vi.fn() }));
 import { lookupHardinessZone, postalCodeFromAddress } from "./hardinessZone";
 import { geocodeCensusAddress } from "./landMapService";
+import { recordProviderConsent } from "./application/externalAdapters";
 
 afterEach(() => vi.restoreAllMocks());
+beforeEach(() => { localStorage.clear(); recordProviderConsent("open_meteo"); recordProviderConsent("usda_hardiness"); });
 
 describe("hardiness-zone location accuracy", () => {
   it("extracts the ZIP embedded in a full address", () => {

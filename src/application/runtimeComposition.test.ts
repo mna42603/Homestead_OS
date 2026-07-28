@@ -1,0 +1,3 @@
+import { describe, expect, it } from "vitest";
+import { composeRuntime } from "./runtimeComposition";
+describe("runtime composition",()=>{it("denies external adapters in demo, offline, and test runtimes",()=>{for(const runtime of ["browser-demo","offline-client","test"] as const)expect(composeRuntime(runtime).network.allowExternalAdapters).toBe(false)});it("permits only declared production runtime composition",()=>expect(composeRuntime("desktop",{isDemo:false}).network).toMatchObject({allowExternalAdapters:true,allowSameOriginApi:true}))});

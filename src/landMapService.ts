@@ -1,4 +1,5 @@
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { invokeExternalAdapter } from "./application/externalAdapters";
 export type MapCenter = { latitude:number; longitude:number; accuracyMeters:number|null; label:string };
 export type MapBounds = { west:number; south:number; east:number; north:number };
 export type MapView = { scale:number; offsetX:number; offsetY:number };
@@ -22,53 +23,28 @@ export function usgsNaipImageUrl(bounds:MapBounds,width=1400,height=900):string{
 }
 type CensusResponse = { result?: { addressMatches?: Array<{ matchedAddress?: string; coordinates?: { x?: number; y?: number } }> } };
 
-function censusJsonp(url: URL): Promise<CensusResponse> {
-  return new Promise((resolve, reject) => {
-    const callback = "__hearthlandCensus" + Date.now() + Math.random().toString(36).slice(2);
-    const script = document.createElement("script");
-    const callbacks = window as unknown as Record<string, (data: CensusResponse) => void>;
-    const cleanup = () => {
-      window.clearTimeout(timer);
-      script.remove();
-      delete callbacks[callback];
-    };
-    const timer = window.setTimeout(() => {
-      cleanup();
-      reject(new Error("The address lookup timed out. Try phone GPS instead."));
-    }, 12000);
-    callbacks[callback] = (data) => {
-      cleanup();
-      resolve(data);
-    };
-    script.onerror = () => {
-      cleanup();
-      reject(new Error("The address service could not be reached. Try phone GPS instead."));
-    };
-    url.searchParams.set("format", "jsonp");
-    url.searchParams.set("callback", callback);
-    script.src = url.toString();
-    document.head.appendChild(script);
-  });
+async function censusJson(url: URL): Promise<CensusResponse> {
+  url.searchParams.set("format", "json");
+  const response = await invokeExternalAdapter({ providerId:"census_geocoder", url:url.toString() });
+  if (!response.ok) throw new Error("The address service could not be reached. Try phone GPS instead.");
+  return await response.json() as CensusResponse;
 }
-
 export async function geocodeCensusAddress(address:string):Promise<MapCenter>{
   const url=new URL("https://geocoding.geo.census.gov/geocoder/locations/onelineaddress");
   url.searchParams.set("address",address.trim());
   url.searchParams.set("benchmark","Public_AR_Current");
-  const data=await censusJsonp(url);
+  const data=await censusJson(url);
   const match=data.result?.addressMatches?.[0], latitude=match?.coordinates?.y, longitude=match?.coordinates?.x;
   if(!Number.isFinite(latitude)||!Number.isFinite(longitude))throw new Error("No precise address match was found. Include street, city, state, and ZIP, or use phone GPS.");
   return {latitude:latitude as number,longitude:longitude as number,accuracyMeters:null,label:match?.matchedAddress||address.trim()};
 }
 export async function cachedBaselineImage(url:string,force=false):Promise<string>{
-  if(!("caches" in window))return url;
-  const cache=await caches.open("hearthland-land-imagery-v1");
-  if(force)await cache.delete(url);
-  let response=await cache.match(url);
-  if(!response){const fetched=await fetch(url);if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");await cache.put(url,fetched.clone());response=fetched;}
+  const cache="caches" in window?await caches.open("hearthland-land-imagery-v1"):null;
+  if(force&&cache)await cache.delete(url);
+  let response=cache?await cache.match(url):undefined;
+  if(!response){const fetched=await invokeExternalAdapter({providerId:"usgs_imagery",url});if(!fetched.ok)throw new Error("USGS aerial imagery did not respond.");if(cache)await cache.put(url,fetched.clone());response=fetched;}
   return URL.createObjectURL(await response.blob());
-}
-export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
+}export function readLandMapBaseline():LandMapBaseline|null{try{return productionDataPlatform.readDocument<LandMapBaseline>("property",baselineKey)??JSON.parse(localStorage.getItem(baselineKey)??"null") as LandMapBaseline|null}catch{return null}}
 export function saveLandMapBaseline(value:LandMapBaseline):void{if(!productionDataPlatform.writeDocument("property",baselineKey,"land-map-baseline",value))localStorage.setItem(baselineKey,JSON.stringify(value));window.dispatchEvent(new Event("hearthland-land-change"))}
 export function mapWidthMilesForAcres(acres:number):number{
   const safeAcres=Math.min(10000,Math.max(1,Number.isFinite(acres)?acres:30));
