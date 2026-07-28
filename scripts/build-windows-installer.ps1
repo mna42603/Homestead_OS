@@ -30,7 +30,7 @@ if ($WebView2OfflineInstaller) {
 $files = Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.Name -notin 'package-manifest.json' } | ForEach-Object {
   [PSCustomObject]@{ path = $_.FullName.Substring($package.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 }
-@{ format = 'homestead-windows-package.v1'; version = $Version; architecture = 'x64'; builtAt = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $package 'package-manifest.json') -Encoding utf8
+@{ format = 'homestead-windows-package.v1'; version = $Version; architecture = 'x64'; schemaVersion = (Get-ChildItem -LiteralPath (Join-Path $root 'migrations') -Filter '*.sql' -File | Measure-Object).Count; builtAt = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $package 'package-manifest.json') -Encoding utf8
 Get-FileHash -LiteralPath (Join-Path $package 'package-manifest.json') -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  package-manifest.json" } | Set-Content -LiteralPath (Join-Path $package 'SHA256SUMS.txt') -Encoding ascii
 Compress-Archive -LiteralPath $package -DestinationPath $zip -CompressionLevel Optimal
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($zip))" } | Set-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') -Encoding ascii
