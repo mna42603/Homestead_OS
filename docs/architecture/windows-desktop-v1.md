@@ -69,3 +69,33 @@ current Windows host. It contains the release Rust service, static UI, bundled
 migrations, and an explicit launch script. It is **not** a distributable
 installer or a substitute for the signed WebView2 launcher; it proves the
 single-service/data-layout contract that later package stories build on.
+
+## Windows platform-service lifecycle
+
+The packaged launcher (or the equivalent V1 operational scripts) owns one
+`core-api.exe` for the signed-in Windows user. `start-windows-local-service.ps1`
+starts it only after creating the selected per-user data root, injects that root
+through `HOMESTEAD_DATA_DIR`, waits for the loopback health response, and writes
+a PID marker only after the service is healthy. A second start rejects the
+recorded, matching executable; a marker that points at any other live process is
+left untouched and fails closed. `stop-windows-local-service.ps1` verifies the
+recorded executable path before stopping the managed process, so stale or
+modified state cannot terminate an unrelated process.
+
+The service creates only application-owned child directories below its data root:
+`documents`, `cache`, `logs`, `tmp`, `exports`, and `backups`. It never places
+mutable data next to the installed binary, and the root is selected per Windows
+user by default. Spaces, Unicode, redirected/OneDrive roots, long profile paths,
+and removable paths are treated as opaque OS paths; the application does not
+shell-concatenate them. A UNC/NAS location is permitted only as a backup
+destination, never as the live SQLite or document authority.
+
+`GET /api/runtime` exposes privacy-safe platform, architecture, listener,
+data-root source, available-space, and schema/update state for local diagnostics.
+It intentionally never returns a filesystem path, credential, log content, or
+record payload. The existing backup/data diagnostics own migration, integrity,
+read-only, low-disk, lock, and interrupted-operation recovery evidence; a
+launcher reports their safe summaries after restart or resume rather than
+attempting a second authority. A port conflict, firewall/antivirus block, or
+pre-health child exit is a failed startup: the launcher removes no data and
+surfaces the health failure for repair/retry.

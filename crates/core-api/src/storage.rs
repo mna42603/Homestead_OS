@@ -6,14 +6,24 @@ pub(crate) struct StorageConfig {
     pub(crate) database_options: SqliteConnectOptions,
 }
 
+const RUNTIME_DIRECTORIES: &[&str] = &["documents", "cache", "logs", "tmp", "exports", "backups"];
+
 pub(crate) fn resolve() -> Result<StorageConfig, Box<dyn std::error::Error>> {
     let data_directory = configured_data_directory()?;
     fs::create_dir_all(&data_directory)?;
+    ensure_runtime_directories(&data_directory)?;
     let database_options = match env::var("DATABASE_URL") {
         Ok(url) if !url.trim().is_empty() => SqliteConnectOptions::from_str(url.trim())?.create_if_missing(true),
         _ => SqliteConnectOptions::new().filename(data_directory.join("homestead.db")).create_if_missing(true),
     };
     Ok(StorageConfig { data_directory, database_options })
+}
+
+pub(crate) fn ensure_runtime_directories(data_directory: &Path) -> Result<(), io::Error> {
+    for directory in RUNTIME_DIRECTORIES {
+        fs::create_dir_all(data_directory.join(directory))?;
+    }
+    Ok(())
 }
 
 fn configured_data_directory() -> Result<PathBuf, io::Error> {
@@ -54,5 +64,13 @@ mod tests {
     #[test]
     fn display_path_preserves_a_real_path() {
         assert!(display_path(&PathBuf::from("hearthland-data")).contains("hearthland-data"));
+    }
+    #[test]
+    fn runtime_directories_are_materialized_under_the_data_root() {
+        let root = tempfile::tempdir().expect("temporary data root");
+        ensure_runtime_directories(root.path()).expect("runtime directories");
+        for directory in RUNTIME_DIRECTORIES {
+            assert!(root.path().join(directory).is_dir(), "{directory} is missing");
+        }
     }
 }
