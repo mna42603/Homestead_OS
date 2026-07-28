@@ -20,6 +20,7 @@ mod credentials;
 mod data_platform;
 mod remote_backup;
 mod restore;
+mod security_events;
 mod storage;
 mod weather;
 
@@ -91,6 +92,7 @@ fn app(state: AppState) -> Router {
         .merge(backup_operations::routes())
         .merge(restore::routes())
         .merge(remote_backup::routes())
+        .merge(security_events::routes())
         .merge(data_platform::routes())
         .with_state(state)
         .layer(cors)

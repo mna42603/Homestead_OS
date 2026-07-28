@@ -1,4 +1,4 @@
-use crate::AppState;
+use crate::{security_events, AppState};
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
@@ -515,6 +515,7 @@ async fn create_session(state: &AppState, user: UserRecord) -> ApiResult<Session
     .execute(&state.database)
     .await
     .map_err(internal_error)?;
+    security_events::record(state, "auth.session.created", "info", Some(&user.id), "success").await;
     Ok(SessionResponse {
         token,
         user: user.into(),
