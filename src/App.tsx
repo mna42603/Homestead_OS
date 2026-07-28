@@ -65,6 +65,7 @@ function setupTabForRoute(route: string): SetupTab {
   if (route === "setup/users") return "users";
   if (route === "setup/backup") return "backup";
   if (route === "setup/network") return "network";
+  if (route === "setup/updates") return "updates";
   return "profile";
 }
 

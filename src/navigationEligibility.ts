@@ -21,7 +21,7 @@ type RouteDefinition = Omit<NavigationEligibility, "allowed" | "reason"> & {
 const everyClient: readonly NavigationClient[] = ["desktop", "responsive", "mobile", "native"];
 const routes: Record<string, RouteDefinition> = {
   "module.shell": { moduleId: "module.shell", route: "overview", label: "Overview", capabilityId: "capability.overview", section: "homestead", supportedClients: everyClient },
-  "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/land", "setup/weather", "setup/users", "setup/network", "landmap", "weather-settings"], supportedClients: everyClient },
+  "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/land", "setup/weather", "setup/users", "setup/network", "setup/updates", "landmap", "weather-settings"], supportedClients: everyClient },
   "module.tasks": { moduleId: "module.tasks", route: "tasks", label: "Tasks", capabilityId: "capability.task-lifecycle", section: "homestead", supportedClients: everyClient },
   "module.calendar": { moduleId: "module.calendar", route: "calendar", label: "Calendar", capabilityId: "capability.calendar-events", section: "homestead", supportedClients: everyClient },
   "module.livestock": { moduleId: "module.livestock", route: "livestock", label: "Livestock", capabilityId: "capability.livestock-records", section: "modules", aliases: ["animal-profile", "sales-ad", "poultry", "poultry-dashboard", "flocks"], supportedClients: everyClient },

@@ -6,11 +6,12 @@ import { OnboardingPage } from "./OnboardingPage";
 import { UserAccountsPage } from "./UserAccountsPage";
 import { WeatherSettings } from "./WeatherSettings";
 import { ExternalServicesPanel } from "./ExternalServicesPanel";
+import { UpdateCenter } from "./UpdateCenter";
 import "./setupPage.css";
 import { appRuntime } from "./demo/appMode";
 import { DemoUnavailable } from "./demo/DemoExperience";
 
-export type SetupTab = "profile" | "land" | "weather" | "external" | "users" | "backup" | "network";
+export type SetupTab = "profile" | "land" | "weather" | "external" | "users" | "backup" | "network" | "updates";
 
 const tabs: Array<{ id: SetupTab; label: string; icon: typeof Settings }> = [
   { id: "profile", label: "Homestead profile", icon: Settings },
@@ -20,6 +21,7 @@ const tabs: Array<{ id: SetupTab; label: string; icon: typeof Settings }> = [
   { id: "users", label: "Users & access", icon: UsersRound },
   { id: "backup", label: "Backups", icon: DatabaseBackup },
   { id: "network", label: "Network & data", icon: Network },
+  { id: "updates", label: "Updates & support", icon: Database },
 ];
 
 function NetworkSetup() {
@@ -34,9 +36,10 @@ export function SetupPage({ tab }: { tab: SetupTab }) {
     users: ["Accounts are supplied by tester access", "Phase 1 uses a LOCAL tester marker. Authentication and tester access are owned by #110."],
     backup: ["Backups are unavailable in preview", "The demo never reads production data or writes to local, removable, NAS, or cloud-sync folders."],
     network: ["Network connections are unavailable in preview", "The demo never connects to production APIs, sync, backups, remote access, or external services."],
+    updates: ["Updates are unavailable in preview", "The demo does not check production releases, licenses, commerce, or update channels."],
   };
-  const content = appRuntime.isDemo && tab !== "profile"
+  const content = appRuntime.isDemo && tab !== "profile" && tab !== "updates"
     ? <DemoUnavailable title={explanations[tab][0]}>{explanations[tab][1]}</DemoUnavailable>
-    : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="external"?<ExternalServicesPanel/>:tab==="users"?<UserAccountsPage/>:tab==="backup"?<BackupSettings/>:tab==="network"?<NetworkSetup/>:<OnboardingPage/>;
+    : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="external"?<ExternalServicesPanel/>:tab==="users"?<UserAccountsPage/>:tab==="backup"?<BackupSettings/>:tab==="network"?<NetworkSetup/>:tab==="updates"?<UpdateCenter/>:<OnboardingPage/>;
   return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{tabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
 }

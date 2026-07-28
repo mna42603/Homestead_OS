@@ -218,6 +218,19 @@ export const demoRoutes: DemoRoute[] = [
     exportRecordTypes: [],
     conversionStatus: "not-applicable",
   },
+  {
+    route: "setup/updates",
+    pageId: "page.setup.updates",
+    moduleId: "module.setup",
+    capabilityId: "capability.updates",
+    state: "simulated",
+    pageTitle: "Updates and support",
+    actions: ["view-synthetic-update-status"],
+    unavailableIntegrations: ["production-release-channel", "licensing", "commerce"],
+    feedbackTargets: [...commonTargets("page.setup.updates"), "update-center.root"],
+    exportRecordTypes: [],
+    conversionStatus: "not-applicable",
+  },
 ];
 
 export const demoCapabilityRegistry = Object.freeze({
