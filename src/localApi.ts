@@ -2,6 +2,7 @@ const tokenKey = "hearthland.auth.token.v1";
 const accountKey = "hearthland.auth.account.v1";
 
 export async function localApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!path.startsWith("/api/")) throw new Error("The local API request path is invalid.");
   const token = sessionStorage.getItem(tokenKey);
   const response = await fetch(path, {
     ...init,

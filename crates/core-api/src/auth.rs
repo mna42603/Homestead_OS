@@ -708,4 +708,34 @@ mod tests {
         );
         assert!(!permissions.contains_key("users"));
     }
+
+    #[tokio::test]
+    async fn failed_sign_ins_are_bounded_without_storing_a_username() {
+        let database = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should open");
+        sqlx::query("CREATE TABLE auth_login_attempts (username_hash TEXT PRIMARY KEY NOT NULL, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))").execute(&database).await.expect("attempt table should create");
+        let state = AppState {
+            database: database.clone(),
+            client: reqwest::Client::new(),
+            data_directory: String::new(),
+        };
+        let key = hash_username("Owner");
+        for _ in 0..5 {
+            record_failed_login(&state, &key)
+                .await
+                .expect("attempt should record");
+        }
+        let locked: Option<String> = sqlx::query_scalar(
+            "SELECT locked_until FROM auth_login_attempts WHERE username_hash=?",
+        )
+        .bind(key)
+        .fetch_one(&database)
+        .await
+        .expect("attempt should exist");
+        assert!(locked.is_some());
+        assert_ne!(hash_username("Owner"), "Owner");
+    }
 }
