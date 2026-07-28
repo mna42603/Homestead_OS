@@ -18,8 +18,8 @@ mod backup_operations;
 mod context;
 mod credentials;
 mod data_platform;
-mod restore;
 mod remote_backup;
+mod restore;
 mod storage;
 mod weather;
 
