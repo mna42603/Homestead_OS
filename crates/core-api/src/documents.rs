@@ -89,6 +89,14 @@ struct LegacyAttachment {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct RepairResult {
+    missing_marked: i64,
+    corrupt_marked: i64,
+    orphan_marked: i64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Usage {
     documents: i64,
     bytes: i64,
@@ -100,11 +108,16 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/documents", get(list_documents).post(create_document))
         .route("/api/documents/usage", get(usage))
+        .route("/api/documents/repair", post(repair_documents))
         .route(
             "/api/documents/{id}",
             get(download_document).delete(archive_document),
         )
         .route("/api/documents/{id}/links", post(link_document))
+        .route(
+            "/api/documents/{id}/links/{link_id}",
+            axum::routing::delete(archive_link),
+        )
         .route("/api/documents/{id}/versions", post(replace_document))
 }
 async fn actor_and_farm(
@@ -320,6 +333,28 @@ async fn link_document(
     Ok(Json(document_view(&state.database, &document_id).await?))
 }
 
+async fn archive_link(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((document_id, link_id)): Path<(String, String)>,
+) -> auth::ApiResult<StatusCode> {
+    let (actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    if !can_manage_document(&state, &actor, &document_id, &farm).await? {
+        return Err(auth::api_error(
+            StatusCode::FORBIDDEN,
+            "The account cannot unlink this document.",
+        ));
+    }
+    let changed = sqlx::query("UPDATE document_links SET status='archived', archived_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND document_id=? AND farm_context_id=? AND status='active'")
+        .bind(link_id).bind(document_id).bind(farm).execute(&state.database).await.map_err(auth::internal_error)?;
+    if changed.rows_affected() == 0 {
+        return Err(auth::api_error(
+            StatusCode::NOT_FOUND,
+            "The active document link was not found.",
+        ));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
 async fn replace_document(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -472,6 +507,17 @@ async fn download_document(
             .map_err(auth::internal_error)?;
     let bytes = fs::read(PathBuf::from(&state.data_directory).join(&relative))
         .map_err(|_| auth::api_error(StatusCode::NOT_FOUND, "The document original is missing."))?;
+    if hex::encode(Sha256::digest(&bytes)) != item.content_hash {
+        sqlx::query("UPDATE document_blobs SET status='quarantined' WHERE content_hash=?")
+            .bind(&item.content_hash)
+            .execute(&state.database)
+            .await
+            .map_err(auth::internal_error)?;
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "The document original failed its integrity check.",
+        ));
+    }
     Response::builder()
         .status(StatusCode::OK)
         .header(header::CONTENT_TYPE, item.media_type)
@@ -605,6 +651,44 @@ pub(crate) async fn migrate_legacy_attachments(state: &AppState) -> Result<(), s
         transaction.commit().await?;
     }
     Ok(())
+}
+async fn repair_documents(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> auth::ApiResult<Json<RepairResult>> {
+    let (actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    if !matches!(actor.role.as_str(), "owner" | "parent") {
+        return Err(auth::api_error(
+            StatusCode::FORBIDDEN,
+            "Only a manager can repair document storage.",
+        ));
+    }
+    let blobs: Vec<(String, String)> =
+        sqlx::query_as("SELECT content_hash,relative_path FROM document_blobs")
+            .fetch_all(&state.database)
+            .await
+            .map_err(auth::internal_error)?;
+    let mut missing_marked = 0;
+    let mut corrupt_marked = 0;
+    for (hash, relative) in blobs {
+        match fs::read(PathBuf::from(&state.data_directory).join(relative)) {
+            Err(_) => {
+                missing_marked += sqlx::query("UPDATE document_blobs SET status='missing' WHERE content_hash=? AND status!='missing'").bind(&hash).execute(&state.database).await.map_err(auth::internal_error)?.rows_affected() as i64;
+            }
+            Ok(bytes) if hex::encode(Sha256::digest(&bytes)) != hash => {
+                corrupt_marked += sqlx::query("UPDATE document_blobs SET status='quarantined' WHERE content_hash=? AND status!='quarantined'").bind(&hash).execute(&state.database).await.map_err(auth::internal_error)?.rows_affected() as i64;
+            }
+            Ok(_) => {}
+        }
+    }
+    let affected = sqlx::query("UPDATE documents SET status='missing' WHERE farm_context_id=? AND status='active' AND EXISTS(SELECT 1 FROM document_versions v JOIN document_blobs b ON b.content_hash=v.content_hash WHERE v.document_id=documents.id AND v.version=documents.current_version AND b.status IN ('missing','quarantined'))").bind(&farm).execute(&state.database).await.map_err(auth::internal_error)?;
+    let orphan_marked = sqlx::query("UPDATE document_blobs SET status='quarantined' WHERE status='active' AND NOT EXISTS(SELECT 1 FROM document_versions v WHERE v.content_hash=document_blobs.content_hash)").execute(&state.database).await.map_err(auth::internal_error)?.rows_affected() as i64;
+    let _ = affected;
+    Ok(Json(RepairResult {
+        missing_marked,
+        corrupt_marked,
+        orphan_marked,
+    }))
 }
 #[cfg(test)]
 mod tests {
