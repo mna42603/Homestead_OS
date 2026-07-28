@@ -114,7 +114,6 @@ export async function fetchOpenMeteo(
     return { ...cached, stale: false };
   try {
     let place: GeocodeResponse["results"] extends Array<infer P> | undefined ? P | undefined : never;
-    if(Number.isFinite(config.latitude)&&Number.isFinite(config.longitude)) place={name:config.address.trim()||config.postalCode.trim()||"Saved homestead",latitude:config.latitude!,longitude:config.longitude!};
     for (const locationQuery of weatherLocationCandidates(config)) {
       const geoUrl = new URL("https://geocoding-api.open-meteo.com/v1/search");
       geoUrl.searchParams.set("name", locationQuery);

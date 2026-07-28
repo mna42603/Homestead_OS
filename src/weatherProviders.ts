@@ -207,7 +207,7 @@ export async function fetchConfiguredWeather(
           const response = await invokeExternalAdapter({ providerId: c.provider, url: "http://127.0.0.1:4173/api/weather/forecast", init: {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ provider: c.provider, location, temperature_unit: c.temperatureUnit, force_refresh: force, latitude:c.latitude, longitude:c.longitude }),
+            body: JSON.stringify({ provider: c.provider, location, temperature_unit: c.temperatureUnit, force_refresh: force }),
           }});
           if (response.ok) { data = await response.json() as ServiceForecast; break; }
           try { providerError = ((await response.json()) as {error?:string}).error ?? providerError; } catch { /* Try the next candidate. */ }

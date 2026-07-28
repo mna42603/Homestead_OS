@@ -4,6 +4,8 @@ import { readWeatherConfig, weatherDescription, type Forecast } from "./weatherC
 import { fetchConfiguredWeather } from "./weatherProviders";
 import { recordWeatherObservation } from "./weatherHistory";
 
+const ageLabel = (f: Forecast) => { const minutes=Math.max(0,Math.round((Date.now()-Date.parse(f.fetchedAt))/60000)); return minutes<60 ? `${minutes} min old` : `${Math.round(minutes/60)} hr old`; };
+
 export function WeatherCard() {
   const [forecast, setForecast] = useState<Forecast | null>(null);
   const [loading, setLoading] = useState(false);
@@ -103,7 +105,7 @@ export function WeatherCard() {
           <b>{forecast.stale ? "Offline forecast" : "Forecast updated"}</b>
           <small>
             {forecast.stale
-              ? forecast.staleReason || "Showing the last saved result"
+              ? `${forecast.staleReason || "Showing the last saved result"} (${ageLabel(forecast)})`
               : new Date(forecast.fetchedAt).toLocaleTimeString([], {
                   hour: "numeric",
                   minute: "2-digit",
