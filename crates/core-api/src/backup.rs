@@ -856,6 +856,31 @@ async fn create_encrypted_archive(
             bytes,
         });
     }
+    let documents: Vec<(String,)> = sqlx::query_as(
+        "SELECT DISTINCT b.relative_path FROM document_blobs b JOIN document_versions v ON v.content_hash=b.content_hash JOIN documents d ON d.id=v.document_id WHERE d.farm_context_id=? AND d.status='active' ORDER BY b.relative_path",
+    )
+    .bind(farm)
+    .fetch_all(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    for (relative_path,) in documents {
+        let relative = safe_relative_path(&relative_path).map_err(bad_request)?;
+        let source = PathBuf::from(&state.data_directory).join(&relative);
+        let bytes = fs::read(&source).map_err(|_| {
+            auth::api_error(
+                StatusCode::CONFLICT,
+                "An active document original is missing; run diagnostics before backup.",
+            )
+        })?;
+        files.push(BackupFile {
+            path: format!(
+                "attachments/{}",
+                relative.to_string_lossy().replace(char::from(92), "/")
+            ),
+            role: "document-original".to_owned(),
+            bytes,
+        });
+    }
     let input = ManifestInput {
         backup_id: backup_id.to_owned(),
         kind: BackupKind::Full,

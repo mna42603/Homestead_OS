@@ -18,6 +18,7 @@ mod backup_operations;
 mod context;
 mod credentials;
 mod data_platform;
+mod documents;
 mod remote_backup;
 mod restore;
 mod security_events;
@@ -94,6 +95,7 @@ fn app(state: AppState) -> Router {
         .merge(remote_backup::routes())
         .merge(security_events::routes())
         .merge(data_platform::routes())
+        .merge(documents::routes())
         .with_state(state)
         .layer(cors)
         .layer(DefaultBodyLimit::max(1_048_576))
