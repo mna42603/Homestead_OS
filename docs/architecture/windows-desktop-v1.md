@@ -138,3 +138,13 @@ A failed download/check/stage removes only its disposable stage and leaves the
 existing installation/data usable. The local backup and restore contracts remain
 the recovery path for maintenance and migration faults; no mobile/offline sync
 state is introduced by this host integration.
+## Repeatable Windows acceptance gate
+
+`scripts/test-windows-package-lifecycle.ps1` is the package-level acceptance
+harness. It builds a versioned x64 fixture, installs it into a per-user path,
+checks loopback health, performs same-version repair, verifies a retained-data
+marker through normal uninstall, reinstalls against that retained data, and uses
+a non-ASCII data path. All artifacts are temporary and removed after the test.
+The harness is evidence for the supported local package path; physical clean-VM,
+Defender, WebView2 distribution, elevated/per-machine, and production-signing
+rehearsals remain explicitly owned by their later release/environment gates.

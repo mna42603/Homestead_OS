@@ -27,6 +27,7 @@ if ($WebView2OfflineInstaller) {
   New-Item -ItemType Directory -Path (Join-Path $package 'runtime') -Force | Out-Null
   Copy-Item -LiteralPath $runtime -Destination (Join-Path $package 'runtime\MicrosoftEdgeWebView2RuntimeInstallerX64.exe')
 }
+& (Join-Path $PSScriptRoot 'scan-windows-release.ps1') -PackageDirectory $package
 $files = Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.Name -notin 'package-manifest.json' } | ForEach-Object {
   [PSCustomObject]@{ path = $_.FullName.Substring($package.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 }
