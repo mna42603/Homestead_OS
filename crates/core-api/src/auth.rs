@@ -516,7 +516,14 @@ async fn create_session(state: &AppState, user: UserRecord) -> ApiResult<Session
     .execute(&state.database)
     .await
     .map_err(internal_error)?;
-    security_events::record(state, "auth.session.created", "info", Some(&user.id), "success").await;
+    security_events::record(
+        state,
+        "auth.session.created",
+        "info",
+        Some(&user.id),
+        "success",
+    )
+    .await;
     Ok(SessionResponse {
         token,
         user: user.into(),

@@ -1,8 +1,7 @@
 use crate::{
     auth,
     credentials::{CredentialVault, OsCredentialVault},
-    security_events,
-    AppState,
+    security_events, AppState,
 };
 use axum::{
     extract::State,
@@ -61,7 +60,14 @@ async fn save_credential(
         )
     })?;
     sqlx::query("INSERT INTO weather_credential_references(provider,credential_reference,updated_by_user_id) VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET credential_reference=excluded.credential_reference,updated_by_user_id=excluded.updated_by_user_id,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(&request.provider).bind(reference).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
-    security_events::record(&state, "credential.weather.rotated", "high", Some(&actor.id), "success").await;
+    security_events::record(
+        &state,
+        "credential.weather.rotated",
+        "high",
+        Some(&actor.id),
+        "success",
+    )
+    .await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -91,7 +97,14 @@ async fn delete_credential(
         .execute(&state.database)
         .await
         .map_err(auth::internal_error)?;
-    security_events::record(&state, "credential.weather.revoked", "high", Some(&actor.id), "success").await;
+    security_events::record(
+        &state,
+        "credential.weather.revoked",
+        "high",
+        Some(&actor.id),
+        "success",
+    )
+    .await;
     Ok(StatusCode::NO_CONTENT)
 }
 #[derive(Deserialize)]

@@ -116,15 +116,36 @@ fn app(state: AppState) -> Router {
         .with_state(state)
         .layer(cors)
         .layer(DefaultBodyLimit::max(1_048_576))
-        .layer(SetResponseHeaderLayer::overriding(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))
-        .layer(SetResponseHeaderLayer::overriding(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer")))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_CONTENT_TYPE_OPTIONS,
+            HeaderValue::from_static("nosniff"),
+        ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        ))
         .layer(TraceLayer::new_for_http())
 }
 
 async fn runtime_status(State(state): State<AppState>) -> Json<RuntimeResponse> {
-    let schema_version = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations").fetch_one(&state.database).await.unwrap_or(0);
+    let schema_version = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+        .fetch_one(&state.database)
+        .await
+        .unwrap_or(0);
     let available_data_bytes = fs4::available_space(&state.data_directory).ok();
-    Json(RuntimeResponse { operating_system: std::env::consts::OS, architecture: std::env::consts::ARCH, listener: "127.0.0.1 only", data_directory_source: if env::var_os("HOMESTEAD_DATA_DIR").is_some() { "HOMESTEAD_DATA_DIR" } else { "platform default" }, available_data_bytes, schema_version, update_handoff: "not-running" })
+    Json(RuntimeResponse {
+        operating_system: std::env::consts::OS,
+        architecture: std::env::consts::ARCH,
+        listener: "127.0.0.1 only",
+        data_directory_source: if env::var_os("HOMESTEAD_DATA_DIR").is_some() {
+            "HOMESTEAD_DATA_DIR"
+        } else {
+            "platform default"
+        },
+        available_data_bytes,
+        schema_version,
+        update_handoff: "not-running",
+    })
 }
 
 async fn storage_location() -> Json<StorageResponse> {
@@ -187,7 +208,10 @@ mod tests {
     use super::*;
     fn test_state() -> AppState {
         AppState {
-            database: SqlitePoolOptions::new().max_connections(1).connect_lazy("sqlite::memory:").expect("test database URL should parse"),
+            database: SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_lazy("sqlite::memory:")
+                .expect("test database URL should parse"),
             client: reqwest::Client::new(),
             data_directory: "C:\\private-host-data".to_owned(),
         }
@@ -195,13 +219,36 @@ mod tests {
 
     #[tokio::test]
     async fn local_surface_rejects_untrusted_origins_and_hides_storage_path() {
-        use axum::{body::Body, http::{Request, header}};
+        use axum::{
+            body::Body,
+            http::{header, Request},
+        };
         use tower::ServiceExt;
-        let response = app(test_state()).oneshot(Request::builder().uri("/api/storage").header(header::ORIGIN, "https://untrusted.example").body(Body::empty()).expect("request should build")).await.expect("route should respond");
+        let response = app(test_state())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/storage")
+                    .header(header::ORIGIN, "https://untrusted.example")
+                    .body(Body::empty())
+                    .expect("request should build"),
+            )
+            .await
+            .expect("route should respond");
         assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN), None);
-        assert_eq!(response.headers().get(header::X_CONTENT_TYPE_OPTIONS).and_then(|value| value.to_str().ok()), Some("nosniff"));
-        let bytes = axum::body::to_bytes(response.into_body(), 1024).await.expect("body should read");
+        assert_eq!(
+            response.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN),
+            None
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::X_CONTENT_TYPE_OPTIONS)
+                .and_then(|value| value.to_str().ok()),
+            Some("nosniff")
+        );
+        let bytes = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .expect("body should read");
         assert!(!String::from_utf8_lossy(&bytes).contains("private-host-data"));
     }
 
@@ -209,9 +256,19 @@ mod tests {
     async fn runtime_surface_reports_safe_platform_state_without_data_path() {
         use axum::{body::Body, http::Request};
         use tower::ServiceExt;
-        let response = app(test_state()).oneshot(Request::builder().uri("/api/runtime").body(Body::empty()).unwrap()).await.unwrap();
+        let response = app(test_state())
+            .oneshot(
+                Request::builder()
+                    .uri("/api/runtime")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
-        let bytes = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
+        let bytes = axum::body::to_bytes(response.into_body(), 4096)
+            .await
+            .unwrap();
         let body = String::from_utf8_lossy(&bytes);
         assert!(body.contains("127.0.0.1 only"));
         assert!(!body.contains("private-host-data"));
