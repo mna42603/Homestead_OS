@@ -19,6 +19,8 @@ mod context;
 mod credentials;
 mod data_platform;
 mod documents;
+#[allow(dead_code)]
+mod entitlement;
 mod remote_backup;
 mod restore;
 mod security_events;

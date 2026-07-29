@@ -122,3 +122,29 @@ with `-WebView2OfflineInstaller`; production signing/timestamping is deliberatel
 an external credential hook for #84. Package integrity is therefore proven by
 SHA-256 in V1 engineering tests, but artifacts are not claimed production-signed
 until the owner-provided signing identity is available.
+## Backup, maintenance, and update handoff
+
+The Windows host reuses the service-owned backup, restore, health, credential,
+and durable-job authorities. `stage-windows-update.ps1` is deliberately not an
+updater: it checks the package manifest and hashes, requires a healthy loopback
+runtime, blocks a package whose schema predates the live schema, checks free
+space, and writes a disposable pending handoff below `tmp/updates`. It never
+stops the current service, mutates SQLite, activates a payload, stores a secret,
+or accepts unsigned production content. Unsigned fixtures require an explicit
+`-AllowUnsignedTestPackage`; signed activation, pre-migration backup,
+quiescence/checkpoint, and channel policy are consumed later by #84/#85.
+
+A failed download/check/stage removes only its disposable stage and leaves the
+existing installation/data usable. The local backup and restore contracts remain
+the recovery path for maintenance and migration faults; no mobile/offline sync
+state is introduced by this host integration.
+## Repeatable Windows acceptance gate
+
+`scripts/test-windows-package-lifecycle.ps1` is the package-level acceptance
+harness. It builds a versioned x64 fixture, installs it into a per-user path,
+checks loopback health, performs same-version repair, verifies a retained-data
+marker through normal uninstall, reinstalls against that retained data, and uses
+a non-ASCII data path. All artifacts are temporary and removed after the test.
+The harness is evidence for the supported local package path; physical clean-VM,
+Defender, WebView2 distribution, elevated/per-machine, and production-signing
+rehearsals remain explicitly owned by their later release/environment gates.
