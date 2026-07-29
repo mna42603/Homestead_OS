@@ -75,6 +75,18 @@ struct DocumentView {
     created_at: String,
 }
 
+#[derive(FromRow)]
+struct LegacyAttachment {
+    id: String,
+    farm_context_id: String,
+    owner: String,
+    record_id: String,
+    file_name: String,
+    media_type: String,
+    byte_length: i64,
+    content_hash: String,
+    relative_path: String,
+}
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Usage {
@@ -198,8 +210,9 @@ async fn create_document(
         ));
     }
     let record: Option<(String, String)> = sqlx::query_as(
-        "SELECT farm_context_id, owner FROM data_records WHERE id=? AND status='active'",
+        "SELECT farm_context_id, owner FROM data_records WHERE (id=? OR source_record_id=?) AND status='active'",
     )
+    .bind(&request.record_id)
     .bind(&request.record_id)
     .fetch_optional(&state.database)
     .await
@@ -278,8 +291,9 @@ async fn link_document(
         ));
     }
     let record: Option<(String, String)> = sqlx::query_as(
-        "SELECT farm_context_id, owner FROM data_records WHERE id=? AND status='active'",
+        "SELECT farm_context_id, owner FROM data_records WHERE (id=? OR source_record_id=?) AND status='active'",
     )
+    .bind(&request.record_id)
     .bind(&request.record_id)
     .fetch_optional(&state.database)
     .await
@@ -513,6 +527,85 @@ async fn usage(State(state): State<AppState>, headers: HeaderMap) -> auth::ApiRe
     }))
 }
 
+pub(crate) async fn migrate_legacy_attachments(state: &AppState) -> Result<(), sqlx::Error> {
+    let legacy: Vec<LegacyAttachment> = sqlx::query_as(
+        "SELECT id,farm_context_id,owner,record_id,file_name,media_type,byte_length,content_hash,relative_path FROM attachment_metadata WHERE status='active' ORDER BY id",
+    )
+    .fetch_all(&state.database)
+    .await?;
+    for LegacyAttachment {
+        id: legacy_id,
+        farm_context_id: farm,
+        owner,
+        record_id,
+        file_name,
+        media_type,
+        byte_length,
+        content_hash: expected_hash,
+        relative_path,
+    } in legacy
+    {
+        let document_id = format!("document:legacy:{legacy_id}");
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE id=?)")
+            .bind(&document_id)
+            .fetch_one(&state.database)
+            .await?;
+        if exists {
+            continue;
+        }
+        let safe_relative = !relative_path.starts_with('/')
+            && !relative_path.contains(':')
+            && !relative_path
+                .split(['/', '\\'])
+                .any(|part| part == ".." || part.is_empty());
+        let path = PathBuf::from(&state.data_directory).join(&relative_path);
+        let bytes = fs::read(&path).ok();
+        let valid = safe_relative
+            && safe_name(&file_name)
+            && byte_length >= 0
+            && bytes.as_ref().is_some_and(|value| {
+                value.len() == byte_length as usize
+                    && value.len() <= MAX_DOCUMENT_BYTES
+                    && valid_media(&media_type, value)
+                    && hex::encode(Sha256::digest(value)) == expected_hash.to_ascii_lowercase()
+            });
+        let record_exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM data_records WHERE (id=? OR source_record_id=?) AND farm_context_id=? AND owner=? AND status='active')")
+            .bind(&record_id).bind(&record_id).bind(&farm).bind(&owner).fetch_one(&state.database).await?;
+        if !valid || !record_exists {
+            sqlx::query("INSERT INTO data_diagnostics(id,farm_context_id,severity,code,entity_type,entity_id,detail_json) SELECT ?,?,'warning','legacy-document-review-required','attachment',?,? WHERE NOT EXISTS(SELECT 1 FROM data_diagnostics WHERE code='legacy-document-review-required' AND entity_id=? AND resolved_at IS NULL)")
+                .bind(format!("diagnostic:legacy-document:{legacy_id}")).bind(&farm).bind(&legacy_id).bind(serde_json::json!({"validFile":valid,"recordExists":record_exists}).to_string()).bind(&legacy_id).execute(&state.database).await?;
+            continue;
+        }
+        let bytes = bytes.expect("validated bytes");
+        let hash = hex::encode(Sha256::digest(&bytes));
+        let target = blob_path(&state.data_directory, &hash);
+        if !target.is_file() {
+            let parent = target.parent().expect("content-addressed path has parent");
+            fs::create_dir_all(parent).map_err(sqlx::Error::Io)?;
+            let temporary = parent.join(format!(".{hash}.partial"));
+            fs::write(&temporary, &bytes).map_err(sqlx::Error::Io)?;
+            fs::rename(&temporary, &target).map_err(sqlx::Error::Io)?;
+        }
+        let relative = target
+            .strip_prefix(&state.data_directory)
+            .expect("document target under data directory")
+            .to_string_lossy()
+            .replace('\\', "/");
+        let mut transaction = state.database.begin().await?;
+        sqlx::query("INSERT OR IGNORE INTO document_blobs(content_hash,relative_path,media_type,byte_length) VALUES(?,?,?,?)").bind(&hash).bind(&relative).bind(&media_type).bind(byte_length).execute(&mut *transaction).await?;
+        sqlx::query("INSERT INTO documents(id,farm_context_id,privacy_class,category,safe_caption,created_by_user_id) VALUES(?,?, 'household','legacy-attachment',?,NULL)").bind(&document_id).bind(&farm).bind(&file_name).execute(&mut *transaction).await?;
+        sqlx::query("INSERT INTO document_versions(document_id,version,content_hash,file_name,media_type,byte_length,created_by_user_id) VALUES(?,1,?,?,?,?,NULL)").bind(&document_id).bind(&hash).bind(&file_name).bind(&media_type).bind(byte_length).execute(&mut *transaction).await?;
+        sqlx::query("INSERT INTO document_links(id,document_id,farm_context_id,owner,record_id,link_snapshot_json,created_by_user_id) VALUES(?,?,?,?,?,?,NULL)").bind(format!("document-link:legacy:{legacy_id}")).bind(&document_id).bind(&farm).bind(&owner).bind(&record_id).bind(serde_json::json!({"legacyAttachmentId":legacy_id,"fileName":file_name,"version":1}).to_string()).execute(&mut *transaction).await?;
+        sqlx::query(
+            "UPDATE attachment_metadata SET status='archived' WHERE id=? AND status='active'",
+        )
+        .bind(&legacy_id)
+        .execute(&mut *transaction)
+        .await?;
+        transaction.commit().await?;
+    }
+    Ok(())
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,6 +636,46 @@ mod tests {
             farm,
             directory,
         )
+    }
+    #[tokio::test]
+    async fn migrates_verified_legacy_attachments_once_and_flags_missing_ones() {
+        let (state, _actor, farm, _directory) = fixture().await;
+        let legacy = FsPath::new(&state.data_directory).join("attachments/tasks/note.txt");
+        fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+        let bytes = b"legacy note";
+        fs::write(&legacy, bytes).unwrap();
+        let hash = hex::encode(Sha256::digest(bytes));
+        let missing_hash = "0".repeat(64);
+        for (id, path, content_hash) in [
+            (
+                "attachment:good",
+                "attachments/tasks/note.txt",
+                hash.as_str(),
+            ),
+            (
+                "attachment:missing",
+                "attachments/tasks/missing.txt",
+                missing_hash.as_str(),
+            ),
+        ] {
+            sqlx::query("INSERT INTO attachment_metadata(id,farm_context_id,owner,record_id,file_name,media_type,byte_length,content_hash,relative_path) VALUES(?,?,?,?,?,'text/plain',?,?,?)")
+                .bind(id).bind(&farm).bind("tasks").bind("record:task").bind("note.txt").bind(bytes.len() as i64).bind(content_hash).bind(path).execute(&state.database).await.unwrap();
+        }
+        migrate_legacy_attachments(&state).await.unwrap();
+        migrate_legacy_attachments(&state).await.unwrap();
+        let imported: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM documents WHERE id='document:legacy:attachment:good'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .unwrap();
+        let archived: String =
+            sqlx::query_scalar("SELECT status FROM attachment_metadata WHERE id='attachment:good'")
+                .fetch_one(&state.database)
+                .await
+                .unwrap();
+        let review: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM data_diagnostics WHERE entity_id='attachment:missing' AND code='legacy-document-review-required'").fetch_one(&state.database).await.unwrap();
+        assert_eq!((imported, archived.as_str(), review), (1, "archived", 1));
     }
     #[tokio::test]
     async fn stores_deduplicated_signature_checked_originals_outside_browser_storage() {
