@@ -1,0 +1,6 @@
+param([Parameter(Mandatory=$true)][string]$PackageDirectory,[Parameter(Mandatory=$true)][string]$CertificateThumbprint,[string]$Channel='stable')
+$ErrorActionPreference='Stop'
+$package=[IO.Path]::GetFullPath($PackageDirectory);$manifestPath=Join-Path $package 'package-manifest.json';$packageManifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json;$cert=Get-Item -LiteralPath "Cert:\CurrentUser\My\$CertificateThumbprint" -ErrorAction Stop
+$payload=@{format='homestead-release-manifest.v1';channel=$Channel;product='homestead-os';platform='windows';architecture='x64';version=$packageManifest.version;schemaVersion=$packageManifest.schemaVersion;withdrawn=$false;publishedAt=(Get-Date).ToUniversalTime().ToString('o');packageManifestSha256=(Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash}|ConvertTo-Json -Compress
+$script="`$releaseManifestJson = @'`r`n$payload`r`n'@`r`n"
+$out=Join-Path $package 'release-manifest.ps1';[IO.File]::WriteAllText($out,$script,[Text.UTF8Encoding]::new($false));Set-AuthenticodeSignature -FilePath $out -Certificate $cert | Out-Null;Write-Host "Signed update manifest created: $out"
