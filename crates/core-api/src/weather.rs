@@ -1,6 +1,7 @@
 use crate::{
     auth,
     credentials::{CredentialVault, OsCredentialVault},
+    security_events,
     AppState,
 };
 use axum::{
@@ -59,7 +60,8 @@ async fn save_credential(
             "The operating-system credential store could not save this weather credential.",
         )
     })?;
-    sqlx::query("INSERT INTO weather_credential_references(provider,credential_reference,updated_by_user_id) VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET credential_reference=excluded.credential_reference,updated_by_user_id=excluded.updated_by_user_id,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(&request.provider).bind(reference).bind(actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
+    sqlx::query("INSERT INTO weather_credential_references(provider,credential_reference,updated_by_user_id) VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET credential_reference=excluded.credential_reference,updated_by_user_id=excluded.updated_by_user_id,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(&request.provider).bind(reference).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
+    security_events::record(&state, "credential.weather.rotated", "high", Some(&actor.id), "success").await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -68,7 +70,7 @@ async fn delete_credential(
     headers: HeaderMap,
     axum::extract::Path(provider): axum::extract::Path<String>,
 ) -> auth::ApiResult<StatusCode> {
-    auth::require_elevation(&state, &headers).await?;
+    let actor = auth::require_elevation(&state, &headers).await?;
     let reference: Option<String> = sqlx::query_scalar(
         "SELECT credential_reference FROM weather_credential_references WHERE provider=?",
     )
@@ -89,6 +91,7 @@ async fn delete_credential(
         .execute(&state.database)
         .await
         .map_err(auth::internal_error)?;
+    security_events::record(&state, "credential.weather.revoked", "high", Some(&actor.id), "success").await;
     Ok(StatusCode::NO_CONTENT)
 }
 #[derive(Deserialize)]
