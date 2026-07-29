@@ -63,6 +63,20 @@ describe("SQLite data platform migration", () => {
     });
   });
 
+  it("migrates onboarding settings while excluding caches and migration markers", async () => {
+    localStorage.setItem("homestead.onboarding.location.v1", JSON.stringify({ city: "Madison", state: "WI" }));
+    localStorage.setItem("homestead.onboarding.progress.v1", JSON.stringify({ version: 1, completed: [true, false, false], currentStep: 1 }));
+    localStorage.setItem("hearthland.weather.forecast.v1", JSON.stringify({ provider: "open_meteo", fetchedAt: "2026-01-01T00:00:00Z" }));
+    localStorage.setItem("homestead.onboarding.migration.v1", "complete");
+
+    const plan = await planBrowserMigration(localStorage, "farm:home");
+
+    expect(plan.state).toBe("ready");
+    expect(Object.fromEntries(plan.items.map(item => [item.storageKey, item.authoritativeOwner]))).toEqual({
+      "homestead.onboarding.location.v1": "settings",
+      "homestead.onboarding.progress.v1": "settings",
+    });
+  });
   it("blocks primitive array entries before any import request", async () => {
     localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1" }, "broken"]));
     const plan = await planBrowserMigration(localStorage, "farm:home");

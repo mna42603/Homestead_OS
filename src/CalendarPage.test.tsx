@@ -1,0 +1,40 @@
+// @vitest-environment jsdom
+
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { CalendarPage } from "./CalendarPage";
+import { initializeContextAuthority } from "./contextModel";
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  sessionStorage.clear();
+  document.body.innerHTML = "";
+  initializeContextAuthority(localStorage);
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(async () => root.unmount());
+
+describe("Calendar event form", () => {
+  it("keeps event essentials visible and places optional planning controls in a collapsed disclosure", async () => {
+    await act(async () => root.render(<CalendarPage />));
+    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add event"));
+    await act(async () => addEvent?.click());
+
+    expect(host.textContent).toContain("Add the event, where it happens, and when it starts.");
+    expect(host.querySelector<HTMLInputElement>('input[required][aria-describedby="event-title-guidance"]')).toBeTruthy();
+    const advanced = host.querySelector<HTMLDetailsElement>("details.event-form-advanced");
+    expect(advanced?.open).toBe(false);
+    expect(advanced?.querySelector("summary")?.textContent).toContain("More planning options");
+    expect(advanced?.textContent).toContain("Visibility");
+    expect(advanced?.textContent).toContain("Reminder");
+    expect(advanced?.textContent).toContain("Repeats");
+  });
+});

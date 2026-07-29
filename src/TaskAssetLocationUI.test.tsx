@@ -24,7 +24,7 @@ describe("Task linked work UI", () => {
     const taskButton = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Inspect tractor"))!; await act(async () => taskButton.click());
     expect(host.textContent).toContain("Field context"); expect(host.textContent).toContain("Check fluids"); expect(host.textContent).toContain("Lower loader"); expect(host.textContent).toContain("Open asset"); expect(host.textContent).toContain("Open map");
     const edit = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim() === "Edit")!; await act(async () => edit.click());
-    expect(host.textContent).toContain("Primary asset"); expect(host.textContent).toContain("Related assets"); expect(host.textContent).toContain("Location override"); expect(host.textContent).toContain("Required equipment");
+    expect(host.textContent).toContain("Start with the work and when it needs attention."); expect(host.textContent).toContain("Required"); const advanced = host.querySelector<HTMLDetailsElement>("details.task-form-advanced"); expect(advanced?.open).toBe(false); expect(advanced?.querySelector("summary")?.textContent).toContain("More planning options"); expect(host.textContent).toContain("Primary asset"); expect(host.textContent).toContain("Related assets"); expect(host.textContent).toContain("Location override"); expect(host.textContent).toContain("Required equipment");
     expect([...host.querySelectorAll(".task-form .form-grid input,.task-form .form-grid select,.task-form .form-grid textarea")].every((control) => Boolean(control.closest("label") || control.getAttribute("aria-label")))).toBe(true);
   });
 });

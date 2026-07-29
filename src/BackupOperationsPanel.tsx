@@ -4,8 +4,9 @@ import {
   applyBackupRepair, applyRetention, createSupportBundle, evaluateBackupPolicies,
   getBackupHealth, listBackupPolicies, previewBackupRepair, previewRetention,
   saveBackupPolicy, type BackupDestination, type BackupHealth, type BackupPolicy,
-  type PolicyEvaluation, type RepairPlan, type RetentionPlan,
+  type PolicyEvaluation, type RepairPlan, type RetentionPlan, type SupportBundle,
 } from "./backupClient";
+import { controlClass } from "./controlSystem";
 import "./backupOperations.css";
 
 const size = (bytes: number) => (bytes / 1024 / 1024).toFixed(1) + " MiB";
@@ -23,6 +24,10 @@ export function BackupOperationsPanel({ destinations }: { destinations: BackupDe
   const [tieredRetention, setTieredRetention] = useState(true);
   const [retention, setRetention] = useState<RetentionPlan | null>(null);
   const [repair, setRepair] = useState<RepairPlan | null>(null);
+  const [supportPreview, setSupportPreview] = useState<SupportBundle | null>(null);
+  const [supportCaseId, setSupportCaseId] = useState("");
+  const [reproductionSteps, setReproductionSteps] = useState("");
+  const [supportCategories, setSupportCategories] = useState(["system-health", "data-integrity", "backup-recovery"]);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [working, setWorking] = useState(false);
@@ -78,16 +83,23 @@ export function BackupOperationsPanel({ destinations }: { destinations: BackupDe
     catch (value) { setError(value instanceof Error ? value.message : String(value)); }
     finally { setWorking(false); }
   }
-  async function downloadSupport() {
+  async function previewSupport() {
     setWorking(true); setError("");
     try {
-      const bundle = await createSupportBundle();
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" }));
-      link.download = "homestead-support-bundle.json"; link.click(); URL.revokeObjectURL(link.href);
-      setMessage("Redacted support bundle created without paths, names, payloads, credentials, or log contents.");
+      const bundle = await createSupportBundle({ categories: supportCategories, supportCaseId, reproductionSteps });
+      setSupportPreview(bundle); setMessage("Review the redacted preview before downloading it.");
     } catch (value) { setError(value instanceof Error ? value.message : String(value)); }
     finally { setWorking(false); }
+  }
+  function downloadSupport() {
+    if (!supportPreview) return;
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(supportPreview, null, 2)], { type: "application/json" }));
+    link.download = "homestead-support-bundle.json"; link.click(); URL.revokeObjectURL(link.href);
+    setMessage("Redacted support bundle downloaded. It is not sent anywhere by Homestead OS.");
+  }
+  function toggleSupportCategory(category: string) {
+    setSupportCategories(current => current.includes(category) ? current.filter(item => item !== category) : [...current, category]);
   }
 
   return <section className="backup-panel operations-panel">
@@ -103,18 +115,20 @@ export function BackupOperationsPanel({ destinations }: { destinations: BackupDe
         {cadence === "weekly" && <label>Weekday<select value={weekday} onChange={event => setWeekday(Number(event.target.value))}>{["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].map((day, index) => <option value={index + 1} key={day}>{day}</option>)}</select></label>}
         <label>Keep latest<input type="number" min={1} max={100} value={keepLast} onChange={event => setKeepLast(Number(event.target.value))} /></label>
         <label><input type="checkbox" checked={tieredRetention} onChange={event => setTieredRetention(event.target.checked)} /> Keep weekly/monthly tiers</label>
-        <button className="primary" disabled={working || !destinationId}><CalendarClock/>Save policy</button>
+        <button className={controlClass("primary")} disabled={working || !destinationId}><CalendarClock/>Save policy</button>
       </form>
       <div className="health-summary">
         <h3><Activity/>Storage health</h3>
         {health ? <><strong className={health.status}>{health.status}</strong><p>Database: {health.databaseIntegrity} · links: {health.foreignKeyViolations}</p><p>Missing attachments: {health.missingAttachments} · orphan files: {health.orphanAttachmentFiles} · incomplete writes: {health.incompleteWrites}</p><p>Data directory: {size(health.storage.totalBytes ?? 0)} · backups: {size(health.storage.backupsBytes ?? 0)}</p></> : <p>Health not loaded.</p>}
-        <button disabled={working} onClick={() => void evaluate()}><CalendarClock/>Evaluate schedules</button>
-        <button disabled={working} onClick={() => void planRepair()}><Wrench/>Preview safe repair</button>
-        <button disabled={working} onClick={() => void downloadSupport()}><FileDown/>Redacted support bundle</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void evaluate()}><CalendarClock/>Evaluate schedules</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void planRepair()}><Wrench/>Preview safe repair</button>
+        <button className={controlClass("secondary")} disabled={working} onClick={() => void previewSupport()}><FileDown/>Preview support bundle</button>
       </div>
     </div>
-    <div className="policy-list">{policies.map(policy => { const evaluation = evaluations.find(item => item.policyId === policy.id); return <article key={policy.id}><div><b>{policy.label} · {policy.cadence}</b><small>{evaluation?.missed ? "Missed backup" : evaluation?.due ? "Backup due" : "Current"} · keep {policy.keepLast}{policy.tieredRetention ? " + tiers" : ""}</small><small>{evaluation?.executionCapability ?? "Evaluate to check host execution capability"}</small></div><button disabled={working} onClick={() => void planRetention(policy.id)}><Trash2/>Preview retention</button></article>; })}</div>
-    {retention && <div className="maintenance-preview"><h3>Retention preview</h3><p>Keep {retention.keep.length}; prune {retention.prune.length}; reclaim about {size(retention.reclaimBytes)}.</p><button className="danger" disabled={working || !retention.prune.length} onClick={() => void prune()}><Trash2/>Apply reviewed pruning</button><button onClick={() => setRetention(null)}>Cancel</button></div>}
-    {repair && <div className="maintenance-preview"><h3>Repair preview</h3><p>{repair.actions.length} actions; reclaim about {size(repair.reclaimBytes)}. Only missing metadata state, incomplete writes, cache, and logs can change.</p>{repair.actions.slice(0, 8).map((action, index) => <small key={index}>{action.kind} · {size(action.bytes)}</small>)}<button className="primary" disabled={working || !repair.actions.length} onClick={() => void executeRepair()}><ShieldCheck/>Apply safe repair</button><button onClick={() => setRepair(null)}>Cancel</button></div>}
+    <div className="policy-list">{policies.map(policy => { const evaluation = evaluations.find(item => item.policyId === policy.id); return <article key={policy.id}><div><b>{policy.label} · {policy.cadence}</b><small>{evaluation?.missed ? "Missed backup" : evaluation?.due ? "Backup due" : "Current"} · keep {policy.keepLast}{policy.tieredRetention ? " + tiers" : ""}</small><small>{evaluation?.executionCapability ?? "Evaluate to check host execution capability"}</small></div><button className={controlClass("secondary")} disabled={working} onClick={() => void planRetention(policy.id)}><Trash2/>Preview retention</button></article>; })}</div>
+    {retention && <div className="maintenance-preview"><h3>Retention preview</h3><p>Keep {retention.keep.length}; prune {retention.prune.length}; reclaim about {size(retention.reclaimBytes)}.</p><button className={controlClass("destructive")} disabled={working || !retention.prune.length} onClick={() => void prune()}><Trash2/>Apply reviewed pruning</button><button className={controlClass("secondary")} onClick={() => setRetention(null)}>Cancel</button></div>}
+    {repair && <div className="maintenance-preview"><h3>Repair preview</h3><p>{repair.actions.length} actions; reclaim about {size(repair.reclaimBytes)}. Only missing metadata state, incomplete writes, cache, and logs can change.</p>{repair.actions.slice(0, 8).map((action, index) => <small key={index}>{action.kind} · {size(action.bytes)}</small>)}<button className={controlClass("primary")} disabled={working || !repair.actions.length} onClick={() => void executeRepair()}><ShieldCheck/>Apply safe repair</button><button className={controlClass("secondary")} onClick={() => setRepair(null)}>Cancel</button></div>}
+    <div className="support-bundle-form"><h3>Support bundle details</h3><p>Select aggregate diagnostics only. Homestead OS never uploads this bundle; inspect the preview before downloading it.</p><div className="support-categories">{[["system-health", "System health"], ["data-integrity", "Data integrity"], ["backup-recovery", "Backup and recovery"]].map(([value, label]) => <label key={value}><input type="checkbox" checked={supportCategories.includes(value)} onChange={() => toggleSupportCategory(value)} />{label}</label>)}</div><label>Support case ID (optional)<input value={supportCaseId} onChange={event => setSupportCaseId(event.target.value)} maxLength={80} /></label><label>Reproduction steps (optional)<textarea value={reproductionSteps} onChange={event => setReproductionSteps(event.target.value)} maxLength={2000} placeholder="Describe visible steps and results. Do not include names, passwords, paths, or private record content." /></label></div>
+    {supportPreview && <div className="maintenance-preview support-preview"><h3>Redacted support-bundle preview</h3><p>{supportPreview.format} / app {supportPreview.applicationVersion} / {supportPreview.platform}</p><p>Included: {supportPreview.includedCategories.join(", ") || "the default aggregate categories"}.</p>{supportPreview.supportCaseId && <small>Case ID: {supportPreview.supportCaseId}</small>}{supportPreview.reproductionSteps && <small>Steps: {supportPreview.reproductionSteps}</small>}<small>{supportPreview.privacy}</small><button className={controlClass("primary")} onClick={downloadSupport}><FileDown/>Download reviewed bundle</button><button className={controlClass("secondary")} onClick={() => setSupportPreview(null)}>Discard preview</button></div>}
   </section>;
 }

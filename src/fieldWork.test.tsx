@@ -34,6 +34,7 @@ describe("mobile field work", () => {
     const cached = task("cached", { primaryAssetId: "asset:offline", derivedCurrentLocationId: "location:offline", assignmentAssetSnapshot: { id: "asset:offline", name: "Cached tractor", assetTypeId: "tractor", assetTag: "", conditionRating: "good", lifecycleStatus: "active", currentLocationId: "location:offline" }, assignmentLocationSnapshot: { id: "location:offline", name: "Cached north field", type: "field", subtype: "", active: true }, assignmentCapturedAt: "2026-07-20T12:00:00Z" });
     const workerMarkup = renderToStaticMarkup(<FieldWorkPanel task={cached} actor={worker} participants={participants} viewer={worker} manager={false} surface="tasks" onResult={() => undefined} />);
     expect(workerMarkup).toContain("Cached tractor"); expect(workerMarkup).toContain("Cached north field"); expect(workerMarkup).toContain("Inspect"); expect(workerMarkup).toContain("Actual minutes"); expect(workerMarkup).not.toContain("Private purchase discussion");
+    expect(workerMarkup).toContain("control control-primary control-touch"); expect(workerMarkup).toContain("control control-secondary control-standard");
     const managerMarkup = renderToStaticMarkup(<FieldWorkPanel task={cached} actor={owner} participants={participants} viewer={owner} manager surface="tasks" onResult={() => undefined} />);
     expect(managerMarkup).toContain("Manager-only note"); expect(managerMarkup).toContain("Private purchase discussion");
   });

@@ -17,11 +17,11 @@ describe("asset workspace", () => {
   it("provides mobile-usable manager list, filters, create, detail, and lifecycle controls", async () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner)); createAsset(input("Blue tractor"));
     await act(async () => root.render(<AssetWorkspace />));
-    expect(host.textContent).toContain("Blue tractor"); const asset = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Blue tractor"))!; await act(async () => asset.click()); expect(host.textContent).toContain("Restricted ownership & acquisition"); expect(host.textContent).toContain("$50000.00");
+    expect(host.textContent).toContain("Blue tractor"); const asset = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Blue tractor"))!; await act(async () => asset.click()); expect(host.textContent).toContain("Restricted ownership & acquisition"); expect(host.textContent).toContain("$50000.00"); expect(host.querySelector(".asset-placeholders")?.textContent).toContain("Tasks 0"); expect(host.textContent).not.toContain("Available in #7");
     expect([...host.querySelectorAll("input,select,textarea")].every((control) => Boolean(control.closest("label")))).toBe(true);
     expect([...host.querySelectorAll("button")].every((button) => Boolean(button.textContent?.trim() || button.getAttribute("aria-label")))).toBe(true);
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add asset"))!; await act(async () => add.click());
-    expect(host.textContent).toContain("Add farm asset"); expect(host.querySelector(".asset-editor")).toBeTruthy();
+    expect(host.textContent).toContain("Start with the asset, its current condition, and where it belongs."); expect(host.querySelector<HTMLInputElement>(".asset-editor input[name=name][required][aria-describedby=asset-name-guidance]")).toBeTruthy(); const advanced = host.querySelector<HTMLDetailsElement>("details.asset-editor-advanced"); expect(advanced?.open).toBe(false); expect(advanced?.querySelector("summary")?.textContent).toContain("Technical identifiers and relationships"); expect(host.querySelector("select[name=conditionRating]")?.closest("details")).toBeNull(); expect(host.querySelector("select[name=currentLocationId]")?.closest("details")).toBeNull(); expect(host.querySelector(".asset-editor")).toBeTruthy();
   });
 
   it("does not expose inventory or manager/financial controls to an unassigned workforce user", async () => {

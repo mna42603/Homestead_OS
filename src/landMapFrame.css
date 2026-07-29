@@ -24,6 +24,7 @@
 }
 
 .landmap-toolbar select {
-  font-size: 11px;
+  min-height: 44px;
+  font-size: 13px;
   line-height: 1.2;
 }

@@ -1,6 +1,6 @@
 
-import { localApiRequest } from "./localApi";
-export { localApiRequest } from "./localApi";
+import { LocalApiError, localApiRequest } from "./localApi";
+export { LocalApiError, localApiRequest } from "./localApi";
 
 export type AccountRole = "owner" | "parent" | "child" | "employee" | "volunteer";
 export type PermissionLevel = "none" | "view" | "participate" | "manage";

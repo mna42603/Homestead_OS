@@ -11,3 +11,6 @@
 .restore-reports article>div{display:grid;gap:3px}
 .restore-reports small{font-size:8px;color:#77847d;overflow-wrap:anywhere}
 @media(max-width:760px){.restore-fields{grid-template-columns:1fr}}
+
+/* Restore workflow readability alignment. */
+.restore-preview{font-size:12px;line-height:1.45}.restore-warning{font-size:12px;line-height:1.4}.restore-preview>button{min-height:44px;font-size:12px}.restore-reports small{font-size:11px;line-height:1.35}

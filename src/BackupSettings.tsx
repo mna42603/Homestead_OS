@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Ban, CheckCircle2, DatabaseBackup, FolderCheck, HardDrive, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { activeBackup, cancelBackup, createFullBackup, listBackupDestinations, listBackups, platformPathGuidance, saveBackupDestination, testBackupDestination, type BackupDestination, type BackupDestinationKind, type BackupRun } from "./backupClient";
+import { controlClass } from "./controlSystem";
 import "./backupSettings.css";
 import { RestorePanel } from "./RestorePanel";
 import { BackupOperationsPanel } from "./BackupOperationsPanel";
@@ -97,7 +98,7 @@ export function BackupSettings() {
         </select></label>
         <label>Absolute folder path<input value={path} onChange={event => setPath(event.target.value)} placeholder={/Mac/.test(navigator.userAgent) ? "/Volumes/Farm Backups" : "D:\\Farm Backups"} required /></label>
         <small>{platformPathGuidance()}</small>
-        <button className="primary" disabled={saving}>{saving ? <LoaderCircle className="spin"/> : <HardDrive/>}Save and test</button>
+        <button className={controlClass("primary")} disabled={saving}>{saving ? <LoaderCircle className="spin"/> : <HardDrive/>}Save and test</button>
       </form>
       <section className="backup-panel">
         <div className="backup-heading"><DatabaseBackup/><div><h2>Manual full backup</h2><p>Database, history, and active attachments.</p></div></div>
@@ -107,8 +108,8 @@ export function BackupSettings() {
         </select></label>
         <label>Recovery passphrase<input type="password" autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} minLength={12} /></label>
         <small>The passphrase is never saved. Losing it makes the backup unrecoverable.</small>
-        {running ? <div className="backup-progress"><div><b>{running.status}</b><span>{running.progressPercent}%</span></div><progress value={running.progressPercent} max={100}/><button onClick={() => void cancel()}><Ban/>Cancel safely</button></div>
-          : <button className="primary" onClick={() => void create()} disabled={!destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
+        {running ? <div className="backup-progress"><div><b>{running.status}</b><span>{running.progressPercent}%</span></div><progress value={running.progressPercent} max={100}/><button className={controlClass("secondary")} onClick={() => void cancel()}><Ban/>Cancel safely</button></div>
+          : <button className={controlClass("primary")} onClick={() => void create()} disabled={!destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
       </section>
     </section>
     <section className="backup-panel destination-list">
@@ -116,7 +117,7 @@ export function BackupSettings() {
       {destinations.length ? destinations.map(item => <article key={item.id}>
         <span className={"destination-state " + item.status}>{item.status === "available" ? <CheckCircle2/> : <HardDrive/>}</span>
         <div><b>{item.label}</b><small>{kindLabels[item.kind]} · {item.path}</small><small>{bytes(item.availableBytes)}{item.lastError ? " · " + item.lastError : ""}</small></div>
-        <button onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
+        <button className={controlClass("secondary")} onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
       </article>) : <p>No backup destinations configured.</p>}
     </section>
     <RestorePanel destinations={destinations} />

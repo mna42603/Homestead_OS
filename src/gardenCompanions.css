@@ -1,1 +1,4 @@
 .companion-content{flex:1}.companion-options{display:grid;gap:.4rem;margin-top:.55rem}.companion-options article{display:flex;align-items:center;gap:.6rem;border-top:1px solid #dfe4dc;padding-top:.45rem}.companion-options article>div{display:grid}.companion-options small,.companion-options span{color:#657168;font-size:.76rem}.companion-options button{white-space:nowrap;margin-left:auto}@media(max-width:850px){.companion-options article{align-items:flex-start;flex-wrap:wrap}.companion-options button{margin-left:0}}
+
+/* Companion panel readability alignment. */
+.companion-options small,.companion-options span{font-size:11px;line-height:1.35}.companion-options button{min-height:44px}

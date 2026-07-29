@@ -2,6 +2,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { measurement, type DimensionMap } from "./agricultureMeasurements";
+import { expectIdempotentMigration } from "./repositoryTestContracts";
 import { agricultureRegistry } from "./agricultureConfig";
 import {
   GROWING_AREA_STORAGE_KEY,
@@ -29,10 +30,11 @@ const draft = (name = "Kitchen bed"): GrowingAreaDraft => ({ homesteadId: "home-
 describe("growing-area repository and migration", () => {
   it("migrates legacy arrays idempotently with stable IDs and explicit units", () => {
     localStorage.setItem(LEGACY_GROWING_AREA_STORAGE_KEY, JSON.stringify([{ id: "legacy-area", homesteadId: "home-1", name: "Legacy bed", typeId: "wood-raised-bed", status: "active", dimensions: { length: 12, width: 4, depth: 12 }, quantity: 1, attributes: { "sun-exposure": "full-sun" }, userOverrides: {}, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }]));
-    const first = loadGardenRepository(), serialized = localStorage.getItem(GROWING_AREA_STORAGE_KEY);
-    const second = loadGardenRepository();
+    const { first, second } = expectIdempotentMigration({
+      run: loadGardenRepository,
+      snapshot: () => localStorage.getItem(GROWING_AREA_STORAGE_KEY),
+    });
     expect(second).toEqual(first);
-    expect(localStorage.getItem(GROWING_AREA_STORAGE_KEY)).toBe(serialized);
     expect(localStorage.getItem(LEGACY_GROWING_AREA_STORAGE_KEY)).toBeNull();
     expect(first.areas[0]).toMatchObject({ id: "legacy-area", configurationSchemaVersion: agricultureRegistry.schemaVersion });
     expect(first.areas[0].dimensions.depth).toMatchObject({ value: 12, unit: "in" });

@@ -46,12 +46,16 @@ export function navigationEligibility(account: UserAccount | null, storage: Pick
 }
 
 export function navigationEligibilityForRoute(route: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop") {
-  const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
+  const moduleRoute = route.replace(/\/settings(?:\/[^/]+)?$/, "");
+  const definition = Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route));
   return definition ? navigationEligibility(account, storage, client).find((item) => item.moduleId === definition.moduleId) ?? null : null;
 }
 
 export function canonicalNavigationRoute(route: string) {
-  const definition = Object.values(routes).find((item) => item.route === route || item.aliases?.includes(route));
+  // Setup sub-tabs are real routes, not aliases for the profile tab.
+  if (route.startsWith("setup/") || /^(garden|livestock|property)\/settings(?:\/[^/]+)?$/.test(route)) return route;
+  const moduleRoute = route.replace(/\/settings(?:\/[^/]+)?$/, "");
+  const definition = Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route));
   return definition?.aliases?.includes(route) ? definition.route : route;
 }
 

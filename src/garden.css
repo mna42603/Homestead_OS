@@ -3,3 +3,17 @@
 
 .garden-layout > * { min-width: 0; }
 @media (max-width: 900px) { .garden-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Garden readability alignment: retain the existing layout while matching the shared control scale. */
+.garden-page .climate-strip b{font-size:13px}
+.garden-page .climate-strip small,.garden-page .garden-panel-head p{font-size:12px;line-height:1.4}
+.garden-page .climate-strip label,.garden-page .garden-form-grid>label,.garden-page .garden-form-grid fieldset{font-size:12px}
+.garden-page .climate-strip>label input,.garden-page .climate-strip>label select,.garden-page .garden-form-grid input,.garden-page .garden-form-grid select,.garden-page .garden-form-grid textarea{min-height:44px;font-size:13px}
+.garden-page .area-list b,.garden-page .crop-result b{font-size:13px}
+.garden-page .area-list small,.garden-page .crop-result small,.garden-page .crop-result p,.garden-page .crop-result em{font-size:11px;line-height:1.4}
+.garden-page .area-status,.garden-page .crop-result>span{font-size:10px}
+.garden-page .garden-empty h3{font-size:16px}
+.garden-page .garden-empty p{font-size:12px;line-height:1.45}
+.garden-page .category-choices button,.garden-page .type-choices button{min-height:44px;font-size:12px;padding:9px 12px}
+.garden-page .garden-form-grid label>small,.garden-page .measurement-input span,.garden-page .calculation-card small,.garden-page .advanced-fields>p{font-size:11px;line-height:1.4}
+.garden-page .setup-step>b,.garden-page .calculation-card b{font-size:12px}
+@media(max-width:600px){.garden-page .climate-strip>label{grid-template-rows:auto 44px}.garden-page .climate-strip>label .field-heading{height:auto;min-height:32px}}

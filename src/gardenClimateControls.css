@@ -31,7 +31,7 @@
   font-weight: 400;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   .climate-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -42,3 +42,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Climate control readability alignment. */
+.climate-strip>label{grid-template-rows:32px 44px}.climate-strip>label input,.climate-strip label select{height:44px;font-size:14px}.climate-strip label select option{font-size:13px}

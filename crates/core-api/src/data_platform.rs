@@ -112,6 +112,10 @@ struct JournalQuery {
 struct JournalEntry {
     position: i64,
     operation_id: String,
+    correlation_id: Option<String>,
+    causation_id: Option<String>,
+    source_kind: String,
+    client_id: Option<String>,
     owner: String,
     record_type: String,
     record_id: String,
@@ -186,6 +190,11 @@ struct WriteRecord {
 #[serde(rename_all = "camelCase")]
 struct TransactionRequest {
     operation_id: String,
+    correlation_id: Option<String>,
+    causation_id: Option<String>,
+    source_kind: Option<String>,
+    correction_of_operation_id: Option<String>,
+    client_id: Option<String>,
     farm_context_id: Option<String>,
     writes: Vec<WriteRecord>,
 }
@@ -335,7 +344,7 @@ async fn read_journal(
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
     let owner = query.owner;
     let items = sqlx::query_as::<_, JournalEntry>(
-        "SELECT position, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id, changed_at
+        "SELECT position, operation_id, correlation_id, causation_id, source_kind, client_id, owner, record_type, record_id, record_version, action, changed_by_user_id, changed_at
          FROM change_journal WHERE farm_context_id = ? AND position > ? AND (? IS NULL OR owner = ?) ORDER BY position LIMIT ?",
     )
     .bind(&farm).bind(after).bind(owner.clone()).bind(owner).bind(limit)
@@ -484,6 +493,12 @@ fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()>
             "Record payload must be a JSON object.",
         ));
     }
+    if contains_secret_field(&value.payload) {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "Record payloads cannot contain credentials or secrets; store them through the credential boundary instead.",
+        ));
+    }
     if level(user, &value.owner) < 2 {
         return Err(auth::api_error(
             StatusCode::FORBIDDEN,
@@ -510,6 +525,25 @@ async fn contract() -> Json<DataContract> {
         journal: "monotonic-farm-position",
         migration: "content-hash-idempotent",
     })
+}
+
+fn contains_secret_field(value: &Value) -> bool {
+    match value {
+        Value::Object(object) => object.iter().any(|(key, nested)| {
+            matches!(
+                key.to_ascii_lowercase().replace(['-', '_'], "").as_str(),
+                "password"
+                    | "passwordhash"
+                    | "passphrase"
+                    | "secret"
+                    | "token"
+                    | "apikey"
+                    | "authorization"
+            ) || contains_secret_field(nested)
+        }),
+        Value::Array(values) => values.iter().any(contains_secret_field),
+        _ => false,
+    }
 }
 
 async fn list_records(
@@ -612,6 +646,67 @@ async fn apply_transaction(
     for write in &request.writes {
         validate_write(actor, write)?;
     }
+    let correlation_id = request
+        .correlation_id
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(&request.operation_id);
+    let correction_of_operation_id = request
+        .correction_of_operation_id
+        .as_deref()
+        .filter(|value| !value.trim().is_empty());
+    let causation_id = request
+        .causation_id
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .or(correction_of_operation_id);
+    let client_id = request
+        .client_id
+        .as_deref()
+        .filter(|value| !value.trim().is_empty());
+    let source_kind = match (correction_of_operation_id, action_hint) {
+        (Some(_), "update") => "correction",
+        (Some(_), _) => {
+            return Err(auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "Corrections must use an update operation.",
+            ));
+        }
+        (None, "migration") => "migration",
+        (None, "repair") => "repair",
+        (None, _) => request.source_kind.as_deref().unwrap_or("user"),
+    };
+    if !matches!(
+        source_kind,
+        "user" | "service" | "migration" | "repair" | "correction"
+    ) {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "The mutation source kind is invalid.",
+        ));
+    }
+    if let Some(corrected_operation_id) = correction_of_operation_id {
+        if corrected_operation_id == request.operation_id {
+            return Err(auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "A correction must reference a prior operation.",
+            ));
+        }
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_operations WHERE operation_id = ? AND farm_context_id = ?",
+        )
+        .bind(corrected_operation_id)
+        .bind(farm)
+        .fetch_one(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+        if exists == 0 {
+            return Err(auth::api_error(
+                StatusCode::NOT_FOUND,
+                "The corrected operation was not found.",
+            ));
+        }
+    }
     let request_bytes = serde_json::to_vec(&request).map_err(auth::internal_error)?;
     let fingerprint = hex::encode(Sha256::digest(&request_bytes));
     if let Some((saved_fingerprint, result_json)) = sqlx::query_as::<_, (String, String)>(
@@ -696,18 +791,12 @@ async fn apply_transaction(
                 )
             }
         };
-        sqlx::query("INSERT INTO change_journal (farm_context_id, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
-            .bind(farm).bind(&request.operation_id).bind(&write.owner).bind(&write.record_type).bind(&write.id).bind(version).bind(action).bind(&actor.id)
+        sqlx::query("INSERT INTO data_record_history (record_id, farm_context_id, owner, record_type, record_version, payload_json, status, changed_by_user_id, change_kind, operation_id, correlation_id, causation_id, source_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(&write.id).bind(farm).bind(&write.owner).bind(&write.record_type).bind(version).bind(serde_json::to_string(&write.payload).map_err(auth::internal_error)?).bind(write.status.as_deref().unwrap_or("active")).bind(&actor.id).bind(action).bind(&request.operation_id).bind(correlation_id).bind(causation_id).bind(source_kind)
             .execute(&mut *transaction).await.map_err(map_constraint)?;
-        if matches!(action_hint, "migration" | "repair") {
-            sqlx::query("UPDATE data_record_history SET change_kind = ? WHERE record_id = ? AND record_version = ?")
-                .bind(action_hint)
-                .bind(&write.id)
-                .bind(version)
-                .execute(&mut *transaction)
-                .await
-                .map_err(auth::internal_error)?;
-        }
+        sqlx::query("INSERT INTO change_journal (farm_context_id, operation_id, correlation_id, causation_id, source_kind, client_id, owner, record_type, record_id, record_version, action, changed_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+            .bind(farm).bind(&request.operation_id).bind(correlation_id).bind(causation_id).bind(source_kind).bind(client_id).bind(&write.owner).bind(&write.record_type).bind(&write.id).bind(version).bind(action).bind(&actor.id)
+            .execute(&mut *transaction).await.map_err(map_constraint)?;
         let row = fetch_record_tx(&mut transaction, &write.id).await?;
         records.push(RecordView::try_from(row).map_err(auth::internal_error)?);
     }
@@ -716,8 +805,8 @@ async fn apply_transaction(
         records,
         replayed: false,
     };
-    sqlx::query("INSERT INTO data_operations (operation_id, farm_context_id, actor_user_id, fingerprint, result_json) VALUES (?, ?, ?, ?, ?)")
-        .bind(&request.operation_id).bind(farm).bind(&actor.id).bind(fingerprint).bind(serde_json::to_string(&result).map_err(auth::internal_error)?)
+    sqlx::query("INSERT INTO data_operations (operation_id, farm_context_id, actor_user_id, fingerprint, result_json, correlation_id, causation_id, source_kind, client_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(&request.operation_id).bind(farm).bind(&actor.id).bind(fingerprint).bind(serde_json::to_string(&result).map_err(auth::internal_error)?).bind(correlation_id).bind(causation_id).bind(source_kind).bind(client_id)
         .execute(&mut *transaction).await.map_err(map_constraint)?;
     transaction.commit().await.map_err(auth::internal_error)?;
     Ok((result, true))
@@ -839,6 +928,11 @@ async fn apply_browser_migration(
         }
         let transaction_request = TransactionRequest {
             operation_id,
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.to_owned()),
             writes: records,
         };
@@ -971,12 +1065,13 @@ async fn repair_farm(
 
     sqlx::query(
         "INSERT OR IGNORE INTO change_journal
-         (farm_context_id, operation_id, owner, record_type, record_id, record_version, action, changed_by_user_id)
-         SELECT r.farm_context_id, ?, r.owner, r.record_type, r.id, r.record_version, 'repair', ?
+         (farm_context_id, operation_id, correlation_id, causation_id, source_kind, client_id, owner, record_type, record_id, record_version, action, changed_by_user_id)
+         SELECT r.farm_context_id, ?, ?, NULL, 'repair', NULL, r.owner, r.record_type, r.id, r.record_version, 'repair', ?
          FROM data_records r
          WHERE r.farm_context_id = ?
            AND COALESCE((SELECT MAX(h.record_version) FROM data_record_history h WHERE h.record_id = r.id), 0) < r.record_version",
     )
+    .bind(operation_id)
     .bind(operation_id)
     .bind(&actor.id)
     .bind(farm)
@@ -986,13 +1081,15 @@ async fn repair_farm(
 
     let repaired_history = sqlx::query(
         "INSERT INTO data_record_history
-         (record_id, farm_context_id, owner, record_type, record_version, payload_json, status, changed_by_user_id, change_kind)
-         SELECT r.id, r.farm_context_id, r.owner, r.record_type, r.record_version, r.payload_json, r.status, ?, 'repair'
+         (record_id, farm_context_id, owner, record_type, record_version, payload_json, status, changed_by_user_id, change_kind, operation_id, correlation_id, causation_id, source_kind)
+         SELECT r.id, r.farm_context_id, r.owner, r.record_type, r.record_version, r.payload_json, r.status, ?, 'repair', ?, ?, NULL, 'repair'
          FROM data_records r
          WHERE r.farm_context_id = ?
            AND COALESCE((SELECT MAX(h.record_version) FROM data_record_history h WHERE h.record_id = r.id), 0) < r.record_version",
     )
     .bind(&actor.id)
+    .bind(operation_id)
+    .bind(operation_id)
     .bind(farm)
     .execute(&mut *transaction)
     .await
@@ -1167,6 +1264,11 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:create".to_owned(),
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.clone()),
             writes: vec![write("record:task-1", Some(0), "Feed")],
         };
@@ -1175,9 +1277,47 @@ mod tests {
             .expect("create should succeed");
         assert!(was_created);
         assert_eq!(created.records[0].record_version, 1);
+        let audit: (Option<String>, Option<String>, String) = sqlx::query_as(
+            "SELECT operation_id, correlation_id, source_kind FROM data_record_history WHERE record_id = 'record:task-1'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("history attribution should be queryable");
+        assert_eq!(audit.0.as_deref(), Some("operation:create"));
+        assert_eq!(audit.1.as_deref(), Some("operation:create"));
+        assert_eq!(audit.2, "user");
+        let correction = TransactionRequest {
+            operation_id: "operation:correct".to_owned(),
+            correction_of_operation_id: Some("operation:create".to_owned()),
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
+            farm_context_id: Some(farm.clone()),
+            writes: vec![write("record:task-1", Some(1), "Corrected feed task")],
+        };
+        let (corrected, was_created) =
+            apply_transaction(&state, &actor, &farm, correction, "update")
+                .await
+                .expect("correction should append a new version");
+        assert!(was_created);
+        assert_eq!(corrected.records[0].record_version, 2);
+        let correction_audit: (String, Option<String>) = sqlx::query_as(
+            "SELECT source_kind, causation_id FROM data_record_history WHERE record_id = 'record:task-1' AND record_version = 2",
+        )
+        .fetch_one(&state.database)
+        .await
+        .expect("correction attribution should be queryable");
+        assert_eq!(correction_audit.0, "correction");
+        assert_eq!(correction_audit.1.as_deref(), Some("operation:create"));
 
         let replay = TransactionRequest {
             operation_id: "operation:create".to_owned(),
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.clone()),
             writes: vec![write("record:task-1", Some(0), "Feed")],
         };
@@ -1189,6 +1329,11 @@ mod tests {
 
         let stale = TransactionRequest {
             operation_id: "operation:stale".to_owned(),
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.clone()),
             writes: vec![write("record:task-1", Some(0), "Changed")],
         };
@@ -1202,7 +1347,17 @@ mod tests {
         .fetch_one(&state.database)
         .await
         .expect("history should be queryable");
-        assert_eq!(history, 1);
+        assert_eq!(history, 2);
+    }
+
+    #[tokio::test]
+    async fn generic_records_reject_secret_payloads_before_history_is_written() {
+        let (_state, actor, _farm) = fixture().await;
+        let mut secret = write("record:secret", Some(0), "Private");
+        secret.payload = serde_json::json!({ "details": { "api_key": "must-not-be-stored" } });
+        let error =
+            validate_write(&actor, &secret).expect_err("generic records must reject credentials");
+        assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]
@@ -1210,6 +1365,11 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:linked".to_owned(),
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.clone()),
             writes: vec![
                 write("record:first", Some(0), "First"),
@@ -1236,6 +1396,11 @@ mod tests {
         let (state, actor, farm) = fixture().await;
         let request = TransactionRequest {
             operation_id: "operation:repair-fixture".to_owned(),
+            correction_of_operation_id: None,
+            correlation_id: None,
+            causation_id: None,
+            source_kind: None,
+            client_id: None,
             farm_context_id: Some(farm.clone()),
             writes: vec![write("record:repair", Some(0), "Repair me")],
         };

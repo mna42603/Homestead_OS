@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { getCapabilityState, initializeSettingsAuthority } from "./settingsRegistry";
+import { getCapabilityState, getSetupReadiness, initializeSettingsAuthority, SETTINGS_STORAGE_KEY, updateSetupReadiness } from "./settingsRegistry";
 import { loadSettingsWorkflow, saveSettingsWorkflow, validateSettingsWorkflow } from "./settingsWorkflow";
 import { SettingsAuthorizationError } from "./settingsAuthorization";
 
@@ -47,5 +47,15 @@ describe("settings configuration workflow", () => {
     draft.modules["module.garden"] = false;
     expect(() => saveSettingsWorkflow(draft, localStorage, restricted)).toThrow(SettingsAuthorizationError);
     expect(loadSettingsWorkflow(localStorage).modules["module.garden"]).toBe(true);
+  });
+  it("migrates older settings documents without readiness and persists deferment through the shared authority", () => {
+    const current = initializeSettingsAuthority(localStorage);
+    const legacy = { ...current } as Record<string, unknown>;
+    delete legacy.readiness;
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(legacy));
+    expect(initializeSettingsAuthority(localStorage).readiness).toEqual({});
+    updateSetupReadiness("module-settings:garden:configuration", "deferred");
+    expect(getSetupReadiness("module-settings:garden:configuration")).toMatchObject({ status: "deferred" });
+    expect(initializeSettingsAuthority(localStorage).readiness["module-settings:garden:configuration"]?.status).toBe("deferred");
   });
 });
