@@ -1,4 +1,5 @@
 :root { --demo-banner-height: 68px; }
+:root.demo-banner-dismissed { --demo-banner-height: 0px; }
 .demo-banner { position: fixed; inset: 0 0 auto 0; z-index: 10000; min-height: var(--demo-banner-height); padding: 10px 22px; display: flex; align-items: center; gap: 12px; color: #fff; background: #6b3b19; border-bottom: 3px solid #e4ba73; box-sizing: border-box; }
 .demo-banner > svg { flex: 0 0 auto; }
 .demo-banner-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; line-height: 1.25; }
@@ -7,6 +8,7 @@
 .demo-banner button { min-height: 38px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; color: #fff; background: rgba(255,255,255,.1); font: inherit; font-weight: 700; cursor: pointer; }
 .demo-banner button:hover, .demo-banner button:focus-visible { background: rgba(255,255,255,.24); }
 .demo-banner button svg { width: 17px; }
+.demo-banner-dismiss { min-width: 38px; padding-inline: 9px !important; justify-content: center; }
 .demo-shell { padding-top: var(--demo-banner-height); }
 .demo-shell .sidebar { top: var(--demo-banner-height); height: calc(100vh - var(--demo-banner-height)); }
 .topbar-status { margin-left: auto; padding: 8px 12px; border: 1px solid #d8c8ad; border-radius: 999px; color: #5d4a30; background: #fffaf1; font-size: .84rem; font-weight: 700; }
@@ -34,6 +36,7 @@
   .demo-banner-copy { min-width: calc(100% - 38px); }
   .demo-banner-actions { width: 100%; }
   .demo-banner-actions button { flex: 1; justify-content: center; min-height: 36px; }
+  .demo-banner-actions .demo-banner-dismiss { flex: 0 0 38px; }
 }
 @media (max-width: 430px) {
   :root { --demo-banner-height: 132px; }
