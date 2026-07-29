@@ -160,8 +160,12 @@ async fn get_json(client: &reqwest::Client, url: &str) -> Result<Value, String> 
 }
 pub(crate) async fn forecast(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(request): Json<ForecastRequest>,
 ) -> (StatusCode, Json<Value>) {
+    if auth::authenticated_user(&state, &headers).await.is_err() {
+        return failure(StatusCode::UNAUTHORIZED, "Sign in to use weather.");
+    }
     let _ = request.force_refresh;
     if request.provider != "nws" {
         return failure(
