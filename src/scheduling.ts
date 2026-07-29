@@ -2,6 +2,7 @@ import { loadAssets, type FarmAsset } from "./assetStorage";
 import { loadGrowingAreas, type GrowingArea } from "./growingAreaStorage";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
+import { addDateOnly, currentTimeZone } from "./canonicalValues";
 
 export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "interval";
 export type ScheduleSource = "manual" | "livestock" | "garden" | "property" | "poultry";
@@ -22,6 +23,7 @@ export type ScheduleItem = {
   category: string;
   dueDate: string;
   time: string;
+  timeZone: string;
   recurrence: RecurrenceRule;
   recurrenceAnchorDay: number | null;
   intervalDays: number | null;
@@ -54,8 +56,6 @@ export type ScheduledRoutine = {
 };
 
 const key = "hearthland.schedule.v2";
-const noon = (value: string) => new Date(value + "T12:00:00");
-const iso = (value: Date) => value.toISOString().slice(0, 10);
 const anchorFor = (value: string) => Number(value.slice(8, 10)) || null;
 const stamp = () => new Date().toISOString();
 
@@ -77,6 +77,7 @@ function migrate(value: Partial<ScheduleItem> & { id: string; title: string; due
     category: value.category ?? "general",
     dueDate: value.dueDate,
     time: value.time ?? "",
+    timeZone: value.timeZone ?? currentTimeZone(),
     recurrence,
     recurrenceAnchorDay: value.recurrenceAnchorDay ?? anchorFor(value.dueDate),
     intervalDays: value.intervalDays ?? null,
@@ -152,18 +153,15 @@ export function deleteSchedule(id: string) {
 }
 export function nextOccurrence(value: string, rule: RecurrenceRule, anchorDay = anchorFor(value), intervalDays = 1) {
   if (rule === "none") return value;
-  const current = noon(value);
-  if (Number.isNaN(current.getTime())) throw new Error("Malformed recurrence date.");
-  if (rule === "daily") current.setDate(current.getDate() + 1);
-  if (rule === "weekly") current.setDate(current.getDate() + 7);
-  if (rule === "interval") current.setDate(current.getDate() + Math.max(1, intervalDays));
+  if (rule === "daily") return addDateOnly(value, 1);
+  if (rule === "weekly") return addDateOnly(value, 7);
+  if (rule === "interval") return addDateOnly(value, Math.max(1, intervalDays));
   if (rule === "monthly") {
-    const targetYear = current.getFullYear() + (current.getMonth() === 11 ? 1 : 0);
-    const targetMonth = (current.getMonth() + 1) % 12;
-    const lastDay = new Date(targetYear, targetMonth + 1, 0, 12).getDate();
-    current.setFullYear(targetYear, targetMonth, Math.min(anchorDay ?? current.getDate(), lastDay));
+    const [year, month, day] = value.split("-").map(Number), targetYear = year + (month === 12 ? 1 : 0), targetMonth = month === 12 ? 1 : month + 1;
+    const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate();
+    return `${targetYear}-${String(targetMonth).padStart(2, "0")}-${String(Math.min(anchorDay ?? day, lastDay)).padStart(2, "0")}`;
   }
-  return iso(current);
+  return value;
 }
 export function markScheduleCompleted(id: string, memberId: string, awaitingVerification = false) {
   return updateSchedule(id, { state: awaitingVerification ? "awaiting_verification" : "completed", completedAt: stamp(), completedById: memberId });

@@ -3,6 +3,7 @@ import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCapabilityAvailable } from "./navigationEligibility";
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { currentTimeZone } from "./canonicalValues";
 
 export type CalendarEvent = {
   farmContextId: string;
@@ -12,6 +13,7 @@ export type CalendarEvent = {
   categoryId: string;
   startDate: string;
   startTime: string;
+  timeZone: string;
   endDate: string;
   endTime: string;
   allDay: boolean;
@@ -48,6 +50,7 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
     categoryId: value.categoryId ?? "general",
     startDate: value.startDate ?? "",
     startTime: value.startTime ?? "",
+    timeZone: value.timeZone ?? currentTimeZone(),
     endDate: value.endDate ?? "",
     endTime: value.endTime ?? "",
     allDay: value.allDay ?? !value.startTime,
@@ -102,7 +105,7 @@ export function allEvents() { return read(); }
 export function getEvent(id: string) { return read().find(event => event.id === id) ?? null; }
 export function getEventByDedupKey(dedupKey: string) { return read().find(event => event.dedupKey === dedupKey) ?? null; }
 
-type Extended = "farmContextId" | "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
+type Extended = "farmContextId" | "timeZone" | "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
 type EventInput = Omit<CalendarEvent, "id" | "archived" | "createdAt" | "updatedAt" | Extended> & Partial<Pick<CalendarEvent, Extended>>;
 export function createEvent(input: EventInput) {
   assertCapabilityAvailable("capability.calendar-events", loadSessionAccount());
