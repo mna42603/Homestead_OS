@@ -20,13 +20,9 @@ permissions:
   contents: read
 
 jobs:
-  platform-drills:
-    name: ${{ matrix.os }} recovery candidate
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  windows-recovery-drill:
+    name: Windows recovery candidate
+    runs-on: [self-hosted, Windows, X64, homestead-os]
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
@@ -52,22 +48,11 @@ jobs:
       - name: Build release host service
         run: cargo build -p core-api --release
       - name: Upload Windows recovery candidate
-        if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: homestead-recovery-windows
           if-no-files-found: error
           path: |
             target/release/core-api.exe
-            dist/
-            docs/disaster-recovery-runbook.md
-      - name: Upload macOS recovery candidate
-        if: runner.os == 'macOS'
-        uses: actions/upload-artifact@v4
-        with:
-          name: homestead-recovery-macos
-          if-no-files-found: error
-          path: |
-            target/release/core-api
             dist/
             docs/disaster-recovery-runbook.md
