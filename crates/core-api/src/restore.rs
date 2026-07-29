@@ -756,6 +756,7 @@ async fn apply_full(
         "browser_migration_items",
         "browser_migration_runs",
         "attachment_metadata",
+        "document_links",
         "data_diagnostics",
         "data_records",
         "module_settings",
@@ -768,6 +769,16 @@ async fn apply_full(
             .await
             .map_err(auth::internal_error)?;
     }
+    sqlx::query("DELETE FROM document_versions WHERE document_id IN (SELECT id FROM documents WHERE farm_context_id=?)")
+        .bind(target_farm)
+        .execute(&mut **transaction)
+        .await
+        .map_err(auth::internal_error)?;
+    sqlx::query("DELETE FROM documents WHERE farm_context_id=?")
+        .bind(target_farm)
+        .execute(&mut **transaction)
+        .await
+        .map_err(auth::internal_error)?;
     sqlx::query("DELETE FROM user_sessions")
         .execute(&mut **transaction)
         .await
@@ -816,6 +827,48 @@ async fn apply_full(
                 created_at, updated_at, deleted_at
          FROM restore_source.data_records WHERE farm_context_id=?",
     ).bind(target_farm).bind(source_farm).execute(&mut **transaction).await.map_err(auth::internal_error)?;
+    sqlx::query("DELETE FROM document_blobs WHERE NOT EXISTS(SELECT 1 FROM document_versions WHERE document_versions.content_hash=document_blobs.content_hash)")
+        .execute(&mut **transaction)
+        .await
+        .map_err(auth::internal_error)?;
+    sqlx::query(
+        "INSERT OR IGNORE INTO document_blobs(content_hash,relative_path,media_type,byte_length,status,created_at)
+         SELECT b.content_hash,b.relative_path,b.media_type,b.byte_length,b.status,b.created_at
+         FROM restore_source.document_blobs b
+         JOIN restore_source.document_versions v ON v.content_hash=b.content_hash
+         JOIN restore_source.documents d ON d.id=v.document_id
+         WHERE d.farm_context_id=?",
+    )
+    .bind(source_farm)
+    .execute(&mut **transaction)
+    .await
+    .map_err(auth::internal_error)?;
+    sqlx::query(
+        "INSERT INTO documents SELECT id, ?, privacy_class, category, safe_caption, source_date, current_version, status, created_by_user_id, created_at, archived_at
+         FROM restore_source.documents WHERE farm_context_id=?",
+    )
+    .bind(target_farm)
+    .bind(source_farm)
+    .execute(&mut **transaction)
+    .await
+    .map_err(auth::internal_error)?;
+    sqlx::query(
+        "INSERT INTO document_versions SELECT v.document_id,v.version,v.content_hash,v.file_name,v.media_type,v.byte_length,v.created_by_user_id,v.created_at
+         FROM restore_source.document_versions v JOIN restore_source.documents d ON d.id=v.document_id WHERE d.farm_context_id=?",
+    )
+    .bind(source_farm)
+    .execute(&mut **transaction)
+    .await
+    .map_err(auth::internal_error)?;
+    sqlx::query(
+        "INSERT INTO document_links SELECT id,document_id,?,owner,record_id,link_snapshot_json,status,created_by_user_id,created_at,archived_at
+         FROM restore_source.document_links WHERE farm_context_id=?",
+    )
+    .bind(target_farm)
+    .bind(source_farm)
+    .execute(&mut **transaction)
+    .await
+    .map_err(auth::internal_error)?;
     sqlx::query("DELETE FROM data_record_history WHERE farm_context_id=?")
         .bind(target_farm)
         .execute(&mut **transaction)
@@ -1017,7 +1070,7 @@ async fn integrity_checks(state: &AppState) -> ApiResult<(i64, i64, i64)> {
         .await
         .map_err(auth::internal_error)?;
     let rows: Vec<(String,)> =
-        sqlx::query_as("SELECT relative_path FROM attachment_metadata WHERE status='active'")
+        sqlx::query_as("SELECT relative_path FROM attachment_metadata WHERE status='active' UNION SELECT b.relative_path FROM document_blobs b JOIN document_versions v ON v.content_hash=b.content_hash JOIN documents d ON d.id=v.document_id WHERE d.status='active'")
             .fetch_all(&state.database)
             .await
             .map_err(auth::internal_error)?;
