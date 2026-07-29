@@ -1,6 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { installRandomUuidCompatibility } from "./browserCompatibility";
 import { appRuntime } from "./demo/appMode";
 import { DemoExperience } from "./demo/DemoExperience";
 import { installDemoNetworkIsolation } from "./demo/demoNetwork";
@@ -13,6 +14,8 @@ import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
 import "./gardenModalLayout.css";
+
+installRandomUuidCompatibility();
 
 const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
 let startupFailure = "";
