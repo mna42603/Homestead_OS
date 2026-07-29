@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, CloudRain, History, Leaf, ThermometerSun, Wind } from "lucide-react";
 import { readWeatherConfig, readCachedForecast, type Forecast } from "./weatherClient";
 import { readWeatherHistory, summarizeWeatherForPlants } from "./weatherHistory";
+import { appRuntime } from "./demo/appMode";
 import "./weatherHistory.css";
 
 function number(value: number | null) {
@@ -29,6 +30,7 @@ export function WeatherHistoryPage() {
   return (
     <div className="weather-history-page">
       <section className="page-title"><div><span className="eyebrow">Weather intelligence</span><h1>History & work planning</h1><p>Use recent conditions and the upcoming forecast across Garden, Property, Livestock, and Tasks.</p></div></section>
+      {appRuntime.isDemo && <section className="planning-panel demo-weather-disclosure" role="status"><div className="planning-head"><CloudRain/><div><h2>Demo forecast: fixture data, not a live provider</h2><p>These sample conditions explain the Garden timing example. The preview blocks provider requests and remains usable offline; reset restores this browser-local fixture.</p></div></div></section>}
       <div className="history-stats">
         <article><ThermometerSun/><span><small>7-day average high</small><b>{number(summary.averageHigh)}{unit}</b></span></article>
         <article><Leaf/><span><small>Average low</small><b>{number(summary.averageLow)}{unit}</b></span></article>
@@ -47,4 +49,3 @@ export function WeatherHistoryPage() {
     </div>
   );
 }
-

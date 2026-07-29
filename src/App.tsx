@@ -40,6 +40,7 @@ import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
+import { DemoStoryPanel } from "./demo/DemoStoryPanel";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
@@ -256,7 +257,7 @@ export function App() {
           >
             <Menu />
           </button>
-          {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Browser-local preview · LOCAL</div> : <>
+          {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
             <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
             <button className="icon-button" aria-label="Notifications"><Bell /><i /></button>
           </>}
@@ -299,7 +300,7 @@ export function App() {
                   Add a task
                 </button>}
               </section>
-              {appRuntime.isDemo ? <DemoUnavailable title="Live weather is unavailable in preview">No external weather provider is contacted. The dedicated demo build blocks all network connections.</DemoUnavailable> : <WeatherCard />}
+              {appRuntime.isDemo ? <DemoStoryPanel remaining={remaining} /> : <WeatherCard />}
 
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               <section className="section-head">
@@ -419,5 +420,3 @@ export function App() {
     </>
   );
 }
-
-
