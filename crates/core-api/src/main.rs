@@ -21,6 +21,7 @@ mod data_platform;
 mod documents;
 #[allow(dead_code)]
 mod entitlement;
+mod entitlement_activation;
 mod remote_backup;
 mod restore;
 mod security_events;
@@ -111,6 +112,7 @@ fn app(state: AppState) -> Router {
         .merge(security_events::routes())
         .merge(data_platform::routes())
         .merge(documents::routes())
+        .merge(entitlement_activation::routes())
         .with_state(state)
         .layer(cors)
         .layer(DefaultBodyLimit::max(1_048_576))
