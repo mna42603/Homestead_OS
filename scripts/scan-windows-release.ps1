@@ -21,9 +21,9 @@ $files = Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object {
   [PSCustomObject]@{ path = $relative; bytes = $_.Length; sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 }
 if (-not $NoWriteMetadata) {
-  @{ format='homestead-release-inventory.v1'; fileCount=@($files).Count; files=$files } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $root 'release-inventory.json') -Encoding utf8
-  $cargo = Join-Path (Split-Path -Parent $PSScriptRoot) 'Cargo.lock'
+  @{ format='homestead-release-inventory.v1'; fileCount=@($files).Count; files=$files } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ([IO.Path]::Combine($root, 'release-inventory.json')) -Encoding utf8
+  $cargo = [IO.Path]::Combine((Split-Path -Parent $PSScriptRoot), 'Cargo.lock')
   $packages = @(); if (Test-Path -LiteralPath $cargo) { $blocks = ([IO.File]::ReadAllText($cargo) -split '\[\[package\]\]'); foreach($block in $blocks){ $name=[regex]::Match($block,'(?m)^name = "([^"]+)"').Groups[1].Value; $version=[regex]::Match($block,'(?m)^version = "([^"]+)"').Groups[1].Value; if($name -and $version){$packages += [PSCustomObject]@{ecosystem='cargo';name=$name;version=$version;license='see upstream license inventory'}} } }
-  @{ format='homestead-sbom.v1'; generatedFor='release artifact only'; components=$packages } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $root 'release-sbom.json') -Encoding utf8
+  @{ format='homestead-sbom.v1'; generatedFor='release artifact only'; components=$packages } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath ([IO.Path]::Combine($root, 'release-sbom.json')) -Encoding utf8
   Write-Host "Release scan passed: $(@($files).Count) payload files; inventory and SBOM written."
 } else { Write-Host "Release scan passed: $(@($files).Count) payload files." }
