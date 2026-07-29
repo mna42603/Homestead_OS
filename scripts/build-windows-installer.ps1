@@ -1,0 +1,37 @@
+param(
+  [string]$Version = "",
+  [string]$OutputDirectory = "artifacts/windows-installer",
+  [string]$WebView2OfflineInstaller = ""
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+if ([string]::IsNullOrWhiteSpace($Version)) { $Version = (Get-Content -LiteralPath (Join-Path $root 'package.json') -Raw | ConvertFrom-Json).version }
+if ($Version -notmatch '^\d+\.\d+\.\d+([-.][A-Za-z0-9.]+)?$') { throw "Version must be a deterministic semantic version." }
+$output = [IO.Path]::GetFullPath((Join-Path $root $OutputDirectory))
+$artifactsRoot = [IO.Path]::GetFullPath((Join-Path $root 'artifacts'))
+if (-not $output.StartsWith($artifactsRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw "Package output must remain under artifacts/." }
+$package = Join-Path $output "HomesteadOS-$Version-windows-x64"
+$zip = Join-Path $output "HomesteadOS-$Version-windows-x64.zip"
+if ((Test-Path -LiteralPath $package) -or (Test-Path -LiteralPath $zip)) { throw "Refusing to rebuild an existing release version artifact." }
+& npm.cmd run build
+& cargo build --release -p core-api
+New-Item -ItemType Directory -Path (Join-Path $package 'app\ui'),(Join-Path $package 'scripts') -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $root 'target\release\core-api.exe') -Destination (Join-Path $package 'app\core-api.exe')
+Get-ChildItem -LiteralPath (Join-Path $root 'dist') -Force | Copy-Item -Destination (Join-Path $package 'app\\ui') -Recurse -Force
+Copy-Item -LiteralPath (Join-Path $root 'scripts\start-windows-local-service.ps1'),(Join-Path $root 'scripts\stop-windows-local-service.ps1') -Destination (Join-Path $package 'scripts')
+Copy-Item -LiteralPath (Join-Path $root 'scripts\install-windows-package.ps1') -Destination (Join-Path $package 'install.ps1')
+Copy-Item -LiteralPath (Join-Path $root 'scripts\uninstall-windows-package.ps1') -Destination (Join-Path $package 'uninstall.ps1')
+if ($WebView2OfflineInstaller) {
+  $runtime = [IO.Path]::GetFullPath($WebView2OfflineInstaller)
+  if (-not (Test-Path -LiteralPath $runtime)) { throw "Specified offline WebView2 installer was not found." }
+  New-Item -ItemType Directory -Path (Join-Path $package 'runtime') -Force | Out-Null
+  Copy-Item -LiteralPath $runtime -Destination (Join-Path $package 'runtime\MicrosoftEdgeWebView2RuntimeInstallerX64.exe')
+}
+$files = Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.Name -notin 'package-manifest.json' } | ForEach-Object {
+  [PSCustomObject]@{ path = $_.FullName.Substring($package.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
+}
+@{ format = 'homestead-windows-package.v1'; version = $Version; architecture = 'x64'; builtAt = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $package 'package-manifest.json') -Encoding utf8
+Get-FileHash -LiteralPath (Join-Path $package 'package-manifest.json') -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  package-manifest.json" } | Set-Content -LiteralPath (Join-Path $package 'SHA256SUMS.txt') -Encoding ascii
+Compress-Archive -LiteralPath $package -DestinationPath $zip -CompressionLevel Optimal
+Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($zip))" } | Set-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') -Encoding ascii
+Write-Host "Created $zip"

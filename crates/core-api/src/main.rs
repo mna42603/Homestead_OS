@@ -40,6 +40,18 @@ struct HealthResponse {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RuntimeResponse {
+    operating_system: &'static str,
+    architecture: &'static str,
+    listener: &'static str,
+    data_directory_source: &'static str,
+    available_data_bytes: Option<u64>,
+    schema_version: i64,
+    update_handoff: &'static str,
+}
+
+#[derive(Serialize)]
 struct StorageResponse {
     configured_by: &'static str,
     restart_required_to_change: bool,
@@ -83,6 +95,7 @@ fn app(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/storage", get(storage_location))
+        .route("/api/runtime", get(runtime_status))
         .route(
             "/api/weather/forecast",
             axum::routing::post(weather::forecast),
@@ -102,6 +115,12 @@ fn app(state: AppState) -> Router {
         .layer(SetResponseHeaderLayer::overriding(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff")))
         .layer(SetResponseHeaderLayer::overriding(header::REFERRER_POLICY, HeaderValue::from_static("no-referrer")))
         .layer(TraceLayer::new_for_http())
+}
+
+async fn runtime_status(State(state): State<AppState>) -> Json<RuntimeResponse> {
+    let schema_version = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations").fetch_one(&state.database).await.unwrap_or(0);
+    let available_data_bytes = fs4::available_space(&state.data_directory).ok();
+    Json(RuntimeResponse { operating_system: std::env::consts::OS, architecture: std::env::consts::ARCH, listener: "127.0.0.1 only", data_directory_source: if env::var_os("HOMESTEAD_DATA_DIR").is_some() { "HOMESTEAD_DATA_DIR" } else { "platform default" }, available_data_bytes, schema_version, update_handoff: "not-running" })
 }
 
 async fn storage_location() -> Json<StorageResponse> {
@@ -180,6 +199,18 @@ mod tests {
         assert_eq!(response.headers().get(header::X_CONTENT_TYPE_OPTIONS).and_then(|value| value.to_str().ok()), Some("nosniff"));
         let bytes = axum::body::to_bytes(response.into_body(), 1024).await.expect("body should read");
         assert!(!String::from_utf8_lossy(&bytes).contains("private-host-data"));
+    }
+
+    #[tokio::test]
+    async fn runtime_surface_reports_safe_platform_state_without_data_path() {
+        use axum::{body::Body, http::Request};
+        use tower::ServiceExt;
+        let response = app(test_state()).oneshot(Request::builder().uri("/api/runtime").body(Body::empty()).unwrap()).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), 4096).await.unwrap();
+        let body = String::from_utf8_lossy(&bytes);
+        assert!(body.contains("127.0.0.1 only"));
+        assert!(!body.contains("private-host-data"));
     }
 
     #[test]
