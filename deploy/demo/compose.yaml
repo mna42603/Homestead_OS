@@ -10,7 +10,7 @@ services:
       DEMO_ACCESS_LOG_PATH: /data/access.log
       DEMO_FEEDBACK_PATH: /data/feedback
       DEMO_MAX_DEVICES: ${DEMO_MAX_DEVICES:-2}
-      DEMO_SESSION_MINUTES: ${DEMO_SESSION_MINUTES:-60}
+      DEMO_SESSION_MINUTES: ${DEMO_SESSION_MINUTES:-480}
       DEMO_BUILD_ID: ${DEMO_BUILD_ID:-local}
       DEMO_OWNER_ALLOWLIST_PATH: /run/secrets/owner_identity_digests
       DEMO_OWNER_AUDIT_PATH: /data/owner-audit.log

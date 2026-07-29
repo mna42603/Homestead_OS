@@ -17,7 +17,7 @@ NAS administration, SSH, or file shares.
    `demo.havencreekfamilyfarm.com`; do not use a wildcard or Bypass policy.
 4. Enable email one-time PIN and an Allow policy containing only invited tester
    email addresses. Access remains deny-by-default.
-5. Set the application session to 60 minutes. Revoke Access sessions when a tester
+5. Set the application session to 8 hours. Revoke Access sessions when a tester
    is revoked locally.
 6. Copy `.env.example` to `.env` on the NAS and pin a reviewed cloudflared image.
    Store the Tunnel token in a permission-restricted NAS-managed secret file outside
