@@ -14,7 +14,7 @@ import { localApiRequest } from "./localApi";
 import { synchronizeWeatherSettings } from "./settingsRegistry";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { getCapabilityState } from "./settingsRegistry";
-import { externalProviderState, providerHealth, providerMetadata, recordProviderConsent } from "./application/externalAdapters";
+import { externalProviderState, hasProviderConsent, providerHealth, providerMetadata } from "./application/externalAdapters";
 import "./weatherSettings.css";
 import "./weatherProviders.css";
 
@@ -112,7 +112,6 @@ export function validateWeatherConfig(config: WeatherConfig): string[] {
 export function saveWeatherConfig(config: WeatherConfig, storage: Pick<Storage, "getItem" | "setItem"> = localStorage): void {
   const stored = { ...config, apiKey: "" };
   synchronizeWeatherSettings(stored, storage);
-  if (stored.enabled) recordProviderConsent(stored.provider, storage);
   const browserStorage = typeof localStorage !== "undefined" && storage === localStorage;
   if (!(browserStorage && productionDataPlatform.writeDocument("settings", storageKey, "weather-config", stored))) storage.setItem(storageKey, JSON.stringify(stored));
 }
@@ -151,6 +150,7 @@ export function WeatherSettings() {
     const nextErrors = validateWeatherConfig(synced);
     setErrors(nextErrors);
     if (nextErrors.length) return;
+    if (synced.enabled && !hasProviderConsent(synced.provider)) { setErrors(["Review and approve this provider in External services before enabling it."]); return; }
     if (synced.apiKey.trim() && ["visual_crossing", "home_assistant"].includes(synced.provider)) {
       void localApiRequest<void>("/api/weather/credentials", { method: "POST", body: JSON.stringify({ provider: synced.provider, secret: synced.apiKey }) }).catch((error: unknown) => setErrors([error instanceof Error ? error.message : "Weather credential could not be protected."]));
     }
