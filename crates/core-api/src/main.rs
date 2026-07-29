@@ -18,6 +18,7 @@ mod backup_operations;
 mod context;
 mod credentials;
 mod data_platform;
+mod documents;
 mod remote_backup;
 mod restore;
 mod security_events;
@@ -94,6 +95,7 @@ fn app(state: AppState) -> Router {
         .merge(remote_backup::routes())
         .merge(security_events::routes())
         .merge(data_platform::routes())
+        .merge(documents::routes())
         .with_state(state)
         .layer(cors)
         .layer(DefaultBodyLimit::max(1_048_576))
@@ -139,6 +141,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .build()?;
+    documents::migrate_legacy_attachments(&AppState {
+        database: database.clone(),
+        client: client.clone(),
+        data_directory: data_directory.clone(),
+    })
+    .await?;
     axum::serve(
         listener,
         app(AppState {
