@@ -145,6 +145,10 @@ harness. It builds a versioned x64 fixture, installs it into a per-user path,
 checks loopback health, performs same-version repair, verifies a retained-data
 marker through normal uninstall, reinstalls against that retained data, and uses
 a non-ASCII data path. All artifacts are temporary and removed after the test.
-The harness is evidence for the supported local package path; physical clean-VM,
-Defender, WebView2 distribution, elevated/per-machine, and production-signing
-rehearsals remain explicitly owned by their later release/environment gates.
+`scripts/test-windows-release-rejections.ps1` separately exercises the
+test-signed helper, package integrity, offline update manifest, wrong-channel,
+and schema-downgrade rejection paths without touching a persistent install or
+data directory. The harness is evidence for the supported local package path;
+physical clean-VM, Defender, WebView2 distribution, elevated/per-machine, and
+production-signing rehearsals remain explicitly owned by their later
+release/environment gates.

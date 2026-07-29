@@ -1,4 +1,4 @@
-param([string]$Version = '0.1.0-acceptance81')
+param([string]$Version = '0.1.0-acceptance.81')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $output = Join-Path $root 'artifacts\windows-acceptance'
