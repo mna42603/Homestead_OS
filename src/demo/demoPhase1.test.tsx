@@ -167,6 +167,22 @@ describe("demo disclosure experience", () => {
     await act(async () => root.unmount());
     host.remove();
   });
+
+  it("lets a participant dismiss the large notice while keeping the compact demo status", async () => {
+    active = installDemoStorage(window);
+    active.acknowledge();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
+    const dismiss = host.querySelector<HTMLButtonElement>("[aria-label='Dismiss demo notice']")!;
+    await act(async () => dismiss.click());
+    expect(host.querySelector("[data-feedback-id='demo.disclosure-banner']")).toBeNull();
+    expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(true);
+    await act(async () => root.unmount());
+    expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(false);
+    host.remove();
+  });
 });
 
 describe("demo capability and isolation contracts", () => {

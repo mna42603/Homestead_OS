@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Download, Info, RotateCcw } from "lucide-react";
+import { AlertTriangle, Download, Info, RotateCcw, X } from "lucide-react";
 import { DEMO_BUILD_VERSION, DEMO_DISCLOSURE_VERSION } from "./demoRegistry";
 import type { DemoStorageRuntime } from "./demoStorage";
 import "./demo.css";
@@ -30,8 +30,14 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirmed, setResetConfirmed] = useState(false);
+  const [bannerVisible, setBannerVisible] = useState(true);
   const [access, setAccess] = useState<DemoAccessSession | null>(null);
   const storageState = storage.state;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("demo-banner-dismissed", !bannerVisible);
+    return () => document.documentElement.classList.remove("demo-banner-dismissed");
+  }, [bannerVisible]);
 
   useEffect(() => {
     let active = true;
@@ -79,7 +85,7 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   </>;
 
   return <>
-    <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
+    {bannerVisible && <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
       <AlertTriangle aria-hidden="true" />
       <div className="demo-banner-copy">
         <strong>Demo / Not Production</strong>
@@ -89,8 +95,9 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
         <button type="button" onClick={() => setDetailsOpen(true)}>Details</button>
         <button type="button" onClick={() => storage.downloadExport()}><Download /> Export</button>
         <button type="button" onClick={() => setResetOpen(true)}><RotateCcw /> Reset</button>
+        <button type="button" className="demo-banner-dismiss" aria-label="Dismiss demo notice" title="Dismiss demo notice" onClick={() => setBannerVisible(false)}><X aria-hidden="true" /></button>
       </div>
-    </aside>
+    </aside>}
     {children}
     <FeedbackExperience storage={storage} />
     {(!acknowledged || detailsOpen) && <div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
