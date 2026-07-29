@@ -1,5 +1,3 @@
-import { externalFetch } from "./externalAdapters";
-
 const tokenKey = "hearthland.auth.token.v1";
 const accountKey = "hearthland.auth.account.v1";
 const localApiTimeoutMs = 10_000;
@@ -20,7 +18,7 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
   init.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
   try {
-    const response = await externalFetch("local-api", path, {
+    const response = await fetch(path, {
       ...init,
       signal: controller.signal,
       headers: {
@@ -64,7 +62,7 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
 export async function localApiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
   if (!path.startsWith("/api/")) throw new Error("The local API request path is invalid.");
   const token = sessionStorage.getItem(tokenKey);
-  const response = await externalFetch("local-api", path, { ...init, headers: { ...(token ? { Authorization: "Bearer " + token } : {}), ...init.headers } });
+  const response = await fetch(path, { ...init, headers: { ...(token ? { Authorization: "Bearer " + token } : {}), ...init.headers } });
   if (!response.ok) throw new LocalApiError("The local service could not retrieve this document.", response.status);
   return response.blob();
 }
