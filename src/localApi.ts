@@ -30,3 +30,11 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
+
+export async function localApiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  if (!path.startsWith("/api/")) throw new Error("The local API request path is invalid.");
+  const token = sessionStorage.getItem(tokenKey);
+  const response = await fetch(path, { ...init, headers: { ...(token ? { Authorization: "Bearer " + token } : {}), ...init.headers } });
+  if (!response.ok) throw new Error("The local service could not retrieve this document.");
+  return response.blob();
+}

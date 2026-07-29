@@ -1,5 +1,10 @@
+import { localApiBlob } from "./localApi";
 
-const databaseName="hearthland-documents-v1",storeName="originals";
-function database(){return new Promise<IDBDatabase>((resolve,reject)=>{const request=indexedDB.open(databaseName,1);request.onupgradeneeded=()=>request.result.createObjectStore(storeName);request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
-export async function saveOriginalDocument(id:string,file:File){const db=await database();await new Promise<void>((resolve,reject)=>{const transaction=db.transaction(storeName,"readwrite");transaction.objectStore(storeName).put(file,id);transaction.oncomplete=()=>resolve();transaction.onerror=()=>reject(transaction.error)});db.close()}
-export async function loadOriginalDocument(id:string){const db=await database();const value=await new Promise<Blob|undefined>((resolve,reject)=>{const request=db.transaction(storeName).objectStore(storeName).get(id);request.onsuccess=()=>resolve(request.result as Blob|undefined);request.onerror=()=>reject(request.error)});db.close();return value}
+/** Originals are owned by the local document authority, never browser storage. */
+export async function saveOriginalDocument(_id: string, _file: File): Promise<void> {
+  throw new Error("Upload originals through the local Documents service.");
+}
+export async function loadOriginalDocument(id: string): Promise<Blob | undefined> {
+  try { return await localApiBlob("/api/documents/" + encodeURIComponent(id)); }
+  catch { return undefined; }
+}
