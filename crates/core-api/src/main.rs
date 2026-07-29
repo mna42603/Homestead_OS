@@ -18,8 +18,8 @@ mod backup_operations;
 mod context;
 mod credentials;
 mod data_platform;
-mod restore;
 mod remote_backup;
+mod restore;
 mod storage;
 mod weather;
 
@@ -86,6 +86,7 @@ fn app(state: AppState) -> Router {
             "/api/weather/forecast",
             axum::routing::post(weather::forecast),
         )
+        .merge(weather::routes())
         .merge(auth::routes())
         .merge(backup::routes())
         .merge(backup_operations::routes())
