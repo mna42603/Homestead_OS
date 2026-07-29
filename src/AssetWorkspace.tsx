@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, CirclePlus, MapPinned, RotateCcw, Save, Shield, Trash2, X } from "lucide-react";
 import { assetRegistry } from "./assetConfig";
-import { createAsset, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput, type AssetRelationship, type FarmAsset } from "./assetStorage";
+import { createAsset, initializeAssetRepository, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput, type AssetRelationship, type FarmAsset } from "./assetStorage";
 import { listLocations, openLocationOnMap, sessionLocationViewer } from "./landModel";
 import { listTasks } from "./taskRepository";
 import { MaintenancePanel } from "./MaintenancePanel";
@@ -24,6 +24,7 @@ export function AssetWorkspace({ onChanged }: { onChanged?: () => void }) {
   const all = useMemo(() => listAssets({ includeArchived: true, viewer, authorizedAssetIds }), [revision, viewer, authorizedAssetIds]);
   const locations = useMemo(() => listLocations({ includeArchived: false, viewer, authorizedLocationIds }), [revision, viewer, authorizedLocationIds]);
   const selected = all.find((asset) => asset.id === selectedId) ?? null;
+  useEffect(() => { initializeAssetRepository(); setRevision((value) => value + 1); }, []);
   useEffect(() => { const refresh = () => setRevision((value) => value + 1); window.addEventListener("hearthland-assets-change", refresh); window.addEventListener("hearthland-land-change", refresh); window.addEventListener("hearthland-task-change", refresh); return () => { window.removeEventListener("hearthland-assets-change", refresh); window.removeEventListener("hearthland-land-change", refresh); window.removeEventListener("hearthland-task-change", refresh); }; }, []);
   useEffect(() => { const open = (event: Event) => { const id = (event as CustomEvent<{ id: string }>).detail?.id; if (id) { setSelectedId(id); setEditing(null); } }; window.addEventListener("hearthland-open-asset", open); const pending = sessionStorage.getItem("hearthland.open-asset"); if (pending) { sessionStorage.removeItem("hearthland.open-asset"); setSelectedId(pending); } return () => window.removeEventListener("hearthland-open-asset", open); }, []);
   function changed() { setRevision((value) => value + 1); onChanged?.(); }

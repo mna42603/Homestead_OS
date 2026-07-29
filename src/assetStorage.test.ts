@@ -4,7 +4,7 @@ import { createLocation, type LocationInput } from "./landModel";
 import { assetStorageKeys, createAsset, findAssetBySource, initializeAssetRepository, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput } from "./assetStorage";
 import type { Participant, ParticipantType } from "./participants";
 
-class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> { values = new Map<string, string>(); getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.values.set(key, value); } }
+class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> { values = new Map<string, string>(); writes = 0; getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.writes++; this.values.set(key, value); } }
 let storage: MemoryStorage;
 beforeEach(() => { storage = new MemoryStorage(); initializeContextAuthority(storage); });
 const locationInput = (name: string): LocationInput => ({ householdId: null, type: "barn", subtype: "", name, description: "", active: true, geometryKind: "logical", geometry: null, accuracyMeters: null, parentId: null, aliases: [], access: { visibility: "household", allowedParticipantIds: [], safetySensitive: false }, safetyNotes: "", source: { owner: "property", recordId: null }, temporary: false, seasonal: false, notes: "" });
@@ -19,6 +19,15 @@ describe("asset repository", () => {
     expect(first.migrated).toBe(true); expect(first.assets.map((asset) => asset.id)).toEqual(["asset-existing", "12"]);
     expect(first.assets[1]).toMatchObject({ source: { owner: "legacy-property-equipment", recordId: "12" }, model: "Ford 8N", serialNumber: "SN-12" });
     expect(second.migrated).toBe(false); expect(storage.getItem(assetStorageKeys.assets)).toBe(saved);
+  });
+
+  it("keeps normal asset queries side-effect-free until explicit initialization", () => {
+    storage.setItem(assetStorageKeys.legacyEquipment, JSON.stringify([{ id: "legacy", name: "Legacy tractor", kind: "tractor" }]));
+    const writes = storage.writes;
+    expect(listAssets({}, storage)).toHaveLength(1);
+    expect(storage.writes).toBe(writes);
+    expect(initializeAssetRepository(storage).migrated).toBe(true);
+    expect(storage.writes).toBe(writes + 1);
   });
 
   it("keeps stable identity while changing names, serials, VINs, condition, and location", () => {

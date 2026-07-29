@@ -106,7 +106,7 @@ function normalizeAsset(value: unknown, storage: StorageLike, migratedSource?: A
   };
 }
 function rawLegacyEquipment(storage: StorageLike) { try { const value = JSON.parse(storage.getItem(assetStorageKeys.legacyEquipment) ?? "[]"); return Array.isArray(value) ? value : []; } catch { return []; } }
-export function initializeAssetRepository(storage: StorageLike = localStorage) {
+function assetRepositorySnapshot(storage: StorageLike = localStorage) {
   const currentRaw = read<Record<string, unknown>>(assetStorageKeys.assets, storage), normalized = currentRaw.flatMap((item) => { const value = normalizeAsset(item, storage); return value ? [value] : []; });
   const ids = new Set(normalized.map((item) => item.id)), sources = new Set(normalized.map((item) => `${item.source.owner}:${item.source.recordId ?? ""}`));
   for (const legacy of rawLegacyEquipment(storage)) {
@@ -115,11 +115,16 @@ export function initializeAssetRepository(storage: StorageLike = localStorage) {
     normalized.push(normalizedLegacy); ids.add(normalizedLegacy.id); sources.add(`${source.owner}:${source.recordId}`);
   }
   const changed = JSON.stringify(currentRaw) !== JSON.stringify(normalized);
-  if (changed) write(assetStorageKeys.assets, normalized, storage);
   const farmContextId = activeFarmContextId(storage);
-  return { assets: normalized.filter((item) => item.farmContextId === farmContextId), migrated: changed, sourceCount: currentRaw.length };
+  return { allAssets: normalized, assets: normalized.filter((item) => item.farmContextId === farmContextId), migrated: changed, sourceCount: currentRaw.length };
 }
-export function loadAssets(storage: StorageLike = localStorage) { return initializeAssetRepository(storage).assets; }
+export function initializeAssetRepository(storage: StorageLike = localStorage) {
+  const snapshot = assetRepositorySnapshot(storage);
+  if (snapshot.migrated) write(assetStorageKeys.assets, snapshot.allAssets, storage);
+  return snapshot;
+}
+/** Read-only query path safe for React render and memo evaluation. */
+export function loadAssets(storage: StorageLike = localStorage) { return assetRepositorySnapshot(storage).assets; }
 export function saveAssets(values: FarmAsset[], storage: StorageLike = localStorage) {
   const farmContextId = activeFarmContextId(storage), active = values.flatMap((value) => { const normalized = normalizeAsset(migrateOwnedRecord(value as unknown as Owned, farmContextId), storage); return normalized ? [normalized] : []; });
   active.forEach((value) => assertContextAccess(value.farmContextId, farmContextId));
