@@ -61,7 +61,7 @@
 }
 
 /* Task filters remain readable when the compact filter bar wraps on phones. */
-@media(max-width:620px){.todo-page .task-filterbar button,.todo-page .task-filterbar select,.todo-page .task-filterbar label{font-size:15px;line-height:1.35}}
+@media(max-width:620px){.todo-page .task-filterbar button,.todo-page .task-filterbar select,.todo-page .task-filterbar label{font-size:15px;line-height:1.35}.todo-page .task-open small{font-size:15px;line-height:1.45}}
 
 /* Overview supporting text and module destinations stay readable on narrow screens. */
 @media(max-width:620px){.welcome p,.welcome span,.section-head p,.section-head a,.module-card h3,.module-card p,.privacy-note{font-size:15px;line-height:1.45}}
