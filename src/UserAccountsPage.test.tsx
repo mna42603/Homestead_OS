@@ -70,12 +70,19 @@ describe("account creation guidance", () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
 
-    await act(async () => add.click());
-    expect(host.querySelector(".account-modal")).not.toBeNull();
+    add.focus();
+    await act(async () => { add.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const dialog = host.querySelector<HTMLFormElement>(".account-modal")!;
+    expect(dialog).not.toBeNull();
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Add a person");
+    expect(document.activeElement).toBe(dialog.querySelector('[aria-label="Close account form"]'));
 
-    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
     expect(host.querySelector(".account-modal")).toBeNull();
+    expect(document.activeElement).toBe(add);
   });
 
   it("does not promise unsupported VPN sign-in after creating an account", async () => {

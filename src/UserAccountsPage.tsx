@@ -28,11 +28,21 @@ export function UserAccountsPage() {
 
   useEffect(() => {
     if (!adding) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = document.querySelector<HTMLFormElement>('.account-modal');
+    dialog?.setAttribute('role', 'dialog');
+    dialog?.setAttribute('aria-modal', 'true');
+    dialog?.setAttribute('aria-label', 'Add a person');
+    if (dialog) dialog.tabIndex = -1;
+    dialog?.querySelector<HTMLElement>('[aria-label="Close account form"]')?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setAdding(false);
     };
     document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      previousFocus?.focus();
+    };
   }, [adding]);
 
   async function loadUsers(signedIn: UserAccount) {
