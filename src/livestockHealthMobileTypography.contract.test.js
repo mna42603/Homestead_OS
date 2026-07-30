@@ -5,6 +5,7 @@ const stylesheet = readFileSync(new URL("./livestockHealthMobileTypography.css",
 
 describe("Livestock health mobile typography", () => {
   it("keeps private health records and the add action readable on phones", () => {
+    expect(stylesheet).toContain("@media (max-width: 700px)");
     expect(stylesheet).toContain(".health-panel .health-heading p,");
     expect(stylesheet).toContain("font-size: 15px;\n    line-height: 1.45;");
     expect(stylesheet).toContain(".health-panel .health-heading .primary {");
