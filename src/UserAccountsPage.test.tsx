@@ -66,6 +66,18 @@ function setInput(input: HTMLInputElement, value: string) {
 }
 
 describe("account creation guidance", () => {
+  it("dismisses the account form with Escape", async () => {
+    await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
+
+    await act(async () => add.click());
+    expect(host.querySelector(".account-modal")).not.toBeNull();
+
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+    expect(host.querySelector(".account-modal")).toBeNull();
+  });
+
   it("does not promise unsupported VPN sign-in after creating an account", async () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;

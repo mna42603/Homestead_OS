@@ -26,6 +26,15 @@ export function UserAccountsPage() {
   const [adding, setAdding] = useState(false), [credentials, setCredentials] = useState({ username: '', password: '' }), [message, setMessage] = useState(''), [serviceAvailable, setServiceAvailable] = useState(true);
   const isAdmin = account?.role === 'owner' || account?.role === 'parent';
 
+  useEffect(() => {
+    if (!adding) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setAdding(false);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => document.removeEventListener('keydown', closeOnEscape);
+  }, [adding]);
+
   async function loadUsers(signedIn: UserAccount) {
     setAccount(signedIn);
     const nextAccounts = signedIn.role === 'owner' || signedIn.role === 'parent' ? await listAccounts() : [signedIn];
