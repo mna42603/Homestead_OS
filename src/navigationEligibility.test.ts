@@ -36,6 +36,8 @@ describe("navigation eligibility", () => {
     updateSettingsConfiguration({ modules: { "module.business": true }, capabilities: { "capability.business-records": { enabled: true, value: true } } }, localStorage);
     expect(navigationEligibilityForRoute("property", account, localStorage)?.moduleId).toBe("module.property");
     expect(["garden/settings", "livestock/settings", "property/settings", "garden/settings/methods", "livestock/settings/species"].map(canonicalNavigationRoute)).toEqual(["garden/settings", "livestock/settings", "property/settings", "garden/settings/methods", "livestock/settings/species"]);
+    expect(["animal-profile", "sales-ad"].map(canonicalNavigationRoute)).toEqual(["animal-profile", "sales-ad"]);
+    expect(navigationEligibilityForRoute("animal-profile", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(navigationEligibilityForRoute("garden/settings", account, localStorage)?.moduleId).toBe("module.garden");
     expect(navigationEligibilityForRoute("garden/settings/methods", account, localStorage)?.moduleId).toBe("module.garden");
     expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");

@@ -1,0 +1,12 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const page = readFileSync(new URL("./LivestockPage.tsx", import.meta.url), "utf8");
+
+describe("animal record row keyboard activation", () => {
+  it("uses native button semantics while preserving the selected-record route", () => {
+    expect(page).toContain('<button type="button" className="animal-row animal-row-link"');
+    expect(page).toContain('aria-label={`Open ${animal.name} animal record`}');
+    expect(page).toContain('sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile";');
+  });
+});

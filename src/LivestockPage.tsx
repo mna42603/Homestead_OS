@@ -306,7 +306,7 @@ export function LivestockPage() {
     <LivestockProductionPanel />
     <LivestockCarePanel />
     <section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
-      {visible.map((animal) => <article className="animal-row animal-row-link" key={animal.id} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
+      {visible.map((animal) => <button type="button" className="animal-row animal-row-link" key={animal.id} aria-label={`Open ${animal.name} animal record`} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
         <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
         <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} · {animalBreedLabel(animal)}</p></div>
         <div><small>Species</small><b>{animalSpeciesLabel(animal)}</b></div>
@@ -314,7 +314,7 @@ export function LivestockPage() {
         <div><small>Location</small><b>{animal.location}</b></div>
         <div><small>Last weight</small><b>{animal.weight}</b></div>
         <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
-      </article>)}
+      </button>)}
     </section>
     {adding && <div className="modal-backdrop" onMouseDown={() => setAdding(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Livestock setup</span><h2>Add an animal</h2>
       <label>Name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dolly" /></label>
