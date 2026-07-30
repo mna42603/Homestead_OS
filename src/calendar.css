@@ -25,3 +25,6 @@
   .calendar-page .calendar-item small,.calendar-page .module-feed button small,.calendar-page .leaderboard p,.calendar-page .module-feed p,.calendar-page .make-task small{font-size:15px;line-height:1.45}
   .calendar-page .leaderboard .place{font-size:14px;line-height:1.35}
 }
+
+/* Calendar day cards are content, not application-shell sticky bars. */
+.calendar-day header{height:auto;background:transparent;position:static;top:auto;z-index:auto}
