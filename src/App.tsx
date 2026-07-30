@@ -102,6 +102,13 @@ export function shouldCloseTransientDialogForKey(key: string): boolean {
   return key === "Escape";
 }
 
+export function shouldFocusRouteContent(previousRoute: string | null, nextRoute: string): boolean {
+  if (previousRoute === null) return true;
+  const previousScope = previousRoute.split("/").slice(0, 2).join("/");
+  const nextScope = nextRoute.split("/").slice(0, 2).join("/");
+  return previousScope !== nextScope;
+}
+
 export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
@@ -112,6 +119,8 @@ export function App() {
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const composerTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreComposerFocusRef = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const previousRouteRef = useRef<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
@@ -208,6 +217,10 @@ export function App() {
     window.addEventListener("hashchange", updateRoute);
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
+  useEffect(() => {
+    if (shouldFocusRouteContent(previousRouteRef.current, route)) contentRef.current?.focus();
+    previousRouteRef.current = route;
+  }, [route]);
   const activeChores=chores.filter(chore=>!chore.archived);
   const remaining = countRemaining(activeChores);
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
@@ -315,7 +328,7 @@ export function App() {
           </>}
           <div className="avatar">{avatar}</div>
         </header>
-        <div className="content" id="overview" data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
+        <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (

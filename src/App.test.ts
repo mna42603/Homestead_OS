@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldShowStartup } from './App';
+import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -53,5 +53,13 @@ describe('transient dialog keyboard dismissal', () => {
   it('reserves Escape for dismissing the task composer', () => {
     expect(shouldCloseTransientDialogForKey('Escape')).toBe(true);
     expect(shouldCloseTransientDialogForKey('Enter')).toBe(false);
+  });
+});
+
+describe('route focus synchronization', () => {
+  it('focuses direct route changes without stealing focus from a Settings tab change', () => {
+    expect(shouldFocusRouteContent(null, 'livestock/settings/species')).toBe(true);
+    expect(shouldFocusRouteContent('overview', 'garden')).toBe(true);
+    expect(shouldFocusRouteContent('livestock/settings', 'livestock/settings/species')).toBe(false);
   });
 });
