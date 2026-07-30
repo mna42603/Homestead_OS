@@ -45,3 +45,6 @@
 
 /* The vertical scrollbar can reduce a 320px viewport's layout width to 305px. */
 @media(max-width:620px){body{min-width:0}}
+
+/* Overview supporting text stays readable on the narrow release targets. */
+@media(max-width:620px){.module-card p,.privacy-note{font-size:13px;line-height:1.4}}
