@@ -27,6 +27,7 @@ describe("scoped Settings readiness", () => {
     expect(onSectionChange).toHaveBeenCalledWith("species");
     expect(host.textContent).toContain("Enabled species");
     expect(host.querySelectorAll(".control-primary")).toHaveLength(1);
+    expect(document.activeElement?.id).toBe("livestock-tab-species");
   });
   it("keeps detailed forms closed until the configuration row opens them", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
