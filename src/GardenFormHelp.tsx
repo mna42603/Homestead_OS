@@ -1,4 +1,4 @@
-import { useId, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type MouseEvent, type ReactNode } from "react";
 import { CircleHelp } from "lucide-react";
 
 export const fieldHelp: Record<string, string> = {
@@ -79,6 +79,17 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
   const [open, setOpen] = useState(false);
   const id = useId();
   function stop(event: MouseEvent) { event.stopPropagation(); }
+  useEffect(() => {
+    if (!open) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [open]);
   return <span className="help-tip" onClick={stop}>
     <button type="button" className="help-trigger" aria-label={`Help for ${label}`} aria-expanded={open} aria-controls={id} onPointerDown={stop} onClick={(event) => { stop(event); setOpen((value) => !value); }}><CircleHelp /></button>
     {open && <span className="help-popover" id={id} role="note"><b>{label}</b><span>{children}</span></span>}
