@@ -1,0 +1,42 @@
+/* The map stays dense, but its operational labels remain readable on phones. */
+@media (max-width: 620px) {
+  .landmap-page .landmap-heading p,
+  .landmap-page .landmap-warning p,
+  .landmap-page .landmap-location label,
+  .landmap-page .landmap-location label small,
+  .landmap-page .landmap-status,
+  .landmap-page .landmap-status small,
+  .landmap-page .landmap-toolbar label,
+  .landmap-page .landmap-toolbar p,
+  .landmap-page .landmap-list b,
+  .landmap-page .landmap-list small,
+  .landmap-page .landmap-list > p,
+  .landmap-page .coordinate-editor label,
+  .landmap-page .saved-location > div b,
+  .landmap-page .saved-location > div small,
+  .landmap-page .saved-location > div p,
+  .landmap-page .saved-location > a {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .landmap-page .landmap-location input,
+  .landmap-page .landmap-location select,
+  .landmap-page .landmap-toolbar input,
+  .landmap-page .landmap-toolbar select,
+  .landmap-page .coordinate-editor input,
+  .landmap-page .coordinate-editor select {
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 1.35;
+  }
+
+  .landmap-page .landmap-location button,
+  .landmap-page .landmap-toolbar button,
+  .landmap-page .landmap-view-controls button {
+    height: auto;
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+}

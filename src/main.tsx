@@ -14,6 +14,7 @@ import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
 import "./gardenModalLayout.css";
+import "./landMapMobileTypography.css";
 
 installRandomUuidCompatibility();
 
