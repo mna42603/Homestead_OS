@@ -4,3 +4,9 @@
 .garden-location-head b{font-size:13px}.garden-location-head small{font-size:11px;line-height:1.35}.garden-location-head>a,.garden-map-missing>a{font-size:12px}
 .garden-location-controls label{font-size:12px}.garden-location-controls input,.garden-location-controls select{min-height:44px;font-size:14px}.garden-location-controls button{font-size:12px}
 .garden-map-canvas>span{font-size:11px}.garden-map-missing b{font-size:12px}.garden-map-missing p{font-size:11px;line-height:1.35}
+
+/* Keep the embedded map-location setup readable inside the narrow Garden form. */
+@media(max-width:620px){
+  .garden-page .garden-modal .garden-location-head small,.garden-page .garden-modal .garden-location-head>a,.garden-page .garden-modal .garden-location-controls label,.garden-page .garden-modal .garden-map-canvas>span,.garden-page .garden-modal .garden-map-missing b,.garden-page .garden-modal .garden-map-missing p,.garden-page .garden-modal .garden-map-missing>a{font-size:15px;line-height:1.45}
+  .garden-page .garden-modal .garden-location-controls input,.garden-page .garden-modal .garden-location-controls select{font-size:16px;line-height:1.35}
+}
