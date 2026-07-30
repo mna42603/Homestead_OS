@@ -16,6 +16,18 @@ beforeEach(() => { (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT
 afterEach(async () => { await act(async () => root.unmount()); });
 
 describe("Task linked work UI", () => {
+  it("returns focus to the task opener when task details close by button or Escape", async () => {
+    createTask({ id: "task:focus", occurrenceId: "task:focus:occ", title: "Restore task focus", done: false, assigneeIds: [] });
+    await act(async () => root.render(<TodoPage />));
+    const taskButton = [...host.querySelectorAll<HTMLButtonElement>(".task-open")].find((button) => button.textContent?.includes("Restore task focus"))!;
+    await act(async () => taskButton.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close task details"]')!.click());
+    expect(document.activeElement).toBe(taskButton);
+    await act(async () => taskButton.click());
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.activeElement).toBe(taskButton);
+  });
+
   it("shows consistent field context, history routes, filters, and create/edit controls on mobile", async () => {
     const location = createLocation(locationInput); expect(location.ok).toBe(true); if (!location.ok) return; const asset = createAsset(assetInput(location.location.id)); expect(asset.ok).toBe(true); if (!asset.ok) return;
     createTask({ id: "task:linked", occurrenceId: "task:linked:occ", title: "Inspect tractor", done: false, primaryAssetId: asset.value.id, assigneeIds: [], workInstructions: "Check fluids", safetyNotes: "Lower loader", accessNotes: "Use east door", requiredEquipment: ["gloves"] });
