@@ -68,3 +68,4 @@
 
 /* Task and calendar dialogs keep labels, helper copy, and record facts readable on phones. */
 @media(max-width:620px){.task-form .form-grid>label,.event-form .form-grid>label,.record-detail dt,.record-detail dd,.participant-selector legend,.participant-selector label,.participant-selector small,.task-form-advanced>p,.event-form-advanced>p,.task-history b,.task-history small{font-size:15px;line-height:1.45}.task-field-required,.task-field-optional,.task-state{font-size:13px;line-height:1.35}}
+@media(max-width:620px){.task-form .form-grid>label>small,.event-form .form-grid>label>small{font-size:15px;line-height:1.45}}
