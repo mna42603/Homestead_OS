@@ -35,6 +35,7 @@ import { PropertyPage } from "./PropertyPage";
 import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
+import { SettingsWorkflows, type SettingsWorkflowScope } from "./SettingsWorkflows";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
 import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
@@ -72,6 +73,17 @@ function setupTabForRoute(route: string): SetupTab {
 
 function isSetupRoute(route: string) {
   return route === "setup" || route.startsWith("setup/") || route === "landmap" || route === "weather-settings";
+}
+type ModuleSettingsRoute = { scope: SettingsWorkflowScope; section?: string };
+
+export function moduleSettingsRoute(route: string): ModuleSettingsRoute | null {
+  const match = /^(garden|livestock|property)\/settings(?:\/([a-z-]+))?$/.exec(route);
+  return match ? { scope: match[1] as SettingsWorkflowScope, section: match[2] } : null;
+}
+
+function ModuleSettingsPage({ scope, section }: ModuleSettingsRoute) {
+  const label = scope === "garden" ? "Garden" : scope === "livestock" ? "Livestock" : "Property & Equipment";
+  return <section><div className="page-title"><div><span className="eyebrow">{label} module</span><h1>{label} settings</h1><p>These settings use the shared homestead authority and keep detailed configuration focused one section at a time.</p></div></div><SettingsWorkflows scope={scope} section={section} onSectionChange={(next) => { window.location.hash = `${scope}/settings/${next}`; }} /></section>;
 }
 export function countRemaining<T extends {done:boolean}>(chores: T[]): number {
   return chores.filter((chore) => !chore.done).length;
@@ -170,6 +182,7 @@ export function App() {
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
   const routeMetadata = demoRouteFor(route);
+  const scopedSettings = moduleSettingsRoute(route);
   const routeEligibility = navigationEligibilityForRoute(route, account);
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
@@ -220,7 +233,7 @@ export function App() {
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
+            return <a className={route === item.route || route.startsWith(item.route + "/") || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
@@ -242,7 +255,7 @@ export function App() {
       <nav className="mobile-navigation" aria-label="Mobile navigation">
         {eligibleModules.filter((item) => item.allowed).map((item) => {
           const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : WifiOff;
-          const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route || (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route));
+          const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route || route.startsWith(item.route + "/") || (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route));
           return <a className={active ? "active" : ""} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
       </nav>
@@ -268,6 +281,8 @@ export function App() {
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} />
+          ) : scopedSettings ? (
+            <ModuleSettingsPage {...scopedSettings} />
           ) : route === "tasks" ? (
             <TodoPage />
           ) : route === "calendar" ? (

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, shouldShowStartup } from './App';
+import { countRemaining, moduleSettingsRoute, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -30,5 +30,14 @@ describe('shouldShowStartup', () => {
     expect(shouldShowStartup('')).toBe(true);
     expect(shouldShowStartup('#garden')).toBe(false);
     expect(shouldShowStartup('#sales-ad')).toBe(false);
+  });
+});
+
+describe('module Settings routes', () => {
+  it('keeps module scope and optional deep-linked section instead of falling back to Overview', () => {
+    expect(moduleSettingsRoute('garden/settings')).toEqual({ scope: 'garden', section: undefined });
+    expect(moduleSettingsRoute('livestock/settings/species')).toEqual({ scope: 'livestock', section: 'species' });
+    expect(moduleSettingsRoute('property/settings/receipts')).toEqual({ scope: 'property', section: 'receipts' });
+    expect(moduleSettingsRoute('garden')).toBeNull();
   });
 });
