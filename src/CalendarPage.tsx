@@ -356,6 +356,7 @@ export function CalendarPage() {
         <button
           ref={addEventTriggerRef}
           className={controlClass("primary")}
+          aria-label="Add event"
           onClick={openCreate}
         >
           <CirclePlus />
