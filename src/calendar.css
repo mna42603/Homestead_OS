@@ -18,6 +18,7 @@
 /* Keep the dense weekly view readable when it collapses to one day per row. */
 @media(max-width:620px){
   .calendar-page .calendar-filters button,.calendar-page .calendar-filters select,.calendar-page .calendar-filters label{font-size:15px;line-height:1.35}
+  .calendar-page .calendar-toolbar button{font-size:15px;line-height:1.35}
   .calendar-page .calendar-summary small,.calendar-page .calendar-day header small{font-size:15px;line-height:1.35}
   .calendar-page .calendar-day header b{font-size:17px;line-height:1.25}
   .calendar-page .calendar-item b,.calendar-page .leaderboard b,.calendar-page .leaderboard strong,.calendar-page .module-feed button b{font-size:16px;line-height:1.35}
