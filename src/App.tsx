@@ -202,6 +202,12 @@ export function App() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [composerOpen]);
   useEffect(() => {
+    if (!notificationsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) setNotificationsOpen(false); };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [notificationsOpen]);
+  useEffect(() => {
     if (!composerOpen && restoreComposerFocusRef.current) {
       composerTriggerRef.current?.focus();
       restoreComposerFocusRef.current = false;
