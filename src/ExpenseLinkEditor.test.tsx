@@ -38,6 +38,7 @@ describe("expense link editor", () => {
     const dialog = host.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    expect(document.activeElement).toBe(dialog?.querySelector('[aria-label="Close expense link editor"]'));
 
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(host.querySelector('[role="dialog"]')).toBeNull();
