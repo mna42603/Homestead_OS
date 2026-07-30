@@ -9,10 +9,21 @@ const sources = [
 ];
 
 describe("compact page-title actions", () => {
-  it("keeps icon-only actions named when the shared 700px rule hides their labels", () => {
+  it("keeps compact actions named for assistive technology", () => {
     for (const [fileName, label] of sources) {
       const source = readFileSync(new URL(`./${fileName}`, import.meta.url), "utf8");
       expect(source).toContain(`aria-label=\"${label}\"`);
     }
+  });
+
+  it("restores readable labels for the shared page-title actions on mobile", () => {
+    const stylesheet = readFileSync(new URL("./pageTitleMobileActionLabels.css", import.meta.url), "utf8");
+    const entrypoint = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+
+    expect(stylesheet).toContain("@media (max-width: 700px)");
+    expect(stylesheet).toContain(".page-title .primary");
+    expect(stylesheet).toContain("font-size: 15px");
+    expect(stylesheet).not.toContain("font-size: 0");
+    expect(entrypoint).toContain('import "./pageTitleMobileActionLabels.css";');
   });
 });

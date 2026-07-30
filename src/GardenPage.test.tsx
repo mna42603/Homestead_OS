@@ -78,6 +78,17 @@ describe("Garden growing-area lifecycle UI", () => {
     await act(async () => root.unmount());
   });
 
+  it("closes the growing-area form from its visible close control", async () => {
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add growing area"))!;
+    await act(async () => add.click());
+    const close = host.querySelector<HTMLButtonElement>('button[aria-label="Close growing-area form"]')!;
+    await act(async () => close.click());
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    await act(async () => root.unmount());
+  });
+
   it("renders at mobile width with named keyboard-dismissible edit controls and stable feedback targets", async () => {
     seedArea(); Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
     const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);

@@ -1,0 +1,15 @@
+.garden-modal-backdrop {
+  align-items: flex-start !important;
+}
+
+.garden-modal-backdrop .garden-modal {
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+@media (max-width: 600px) {
+  .garden-modal-backdrop .garden-modal {
+    min-height: 0;
+    max-height: 100vh;
+  }
+}
