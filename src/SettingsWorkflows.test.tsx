@@ -78,4 +78,11 @@ describe("scoped Settings readiness", () => {
     const assets = [...host.querySelectorAll<HTMLButtonElement>("[role=tab]")].find((tab) => tab.textContent === "Assets & categories")!;
     await act(async () => assets.click());
     expect(onSectionChange).toHaveBeenCalledWith("assets");
+    await act(async () => assets.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+    expect(onSectionChange).toHaveBeenLastCalledWith("receipts");
+    expect(document.activeElement?.id).toBe("property-tab-receipts");
+    const receipts = host.querySelector<HTMLButtonElement>("#property-tab-receipts")!;
+    await act(async () => receipts.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
+    expect(onSectionChange).toHaveBeenLastCalledWith("getting-started");
+    expect(document.activeElement?.id).toBe("property-tab-getting-started");
   });});
