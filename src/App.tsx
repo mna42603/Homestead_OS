@@ -394,6 +394,7 @@ export function App() {
                 </div>
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
+                  aria-label="Add task"
                   data-feedback-id="page.overview.primary-action"
                   ref={composerTriggerRef}
                   onClick={() => setComposerOpen(true)}
