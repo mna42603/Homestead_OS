@@ -15,3 +15,10 @@
 .membership-actions label,.management-form label,.role-editor{font-size:12px}.membership-actions button{min-height:44px}.membership-actions input,.membership-actions select,.management-form input,.management-form select,.role-editor select,.permission-editor select{min-height:44px;font-size:14px}
 .participant-row small{font-size:11px;line-height:1.35}.participant-row strong{font-size:10px}.detail-status span{font-size:11px}.permission-editor small{font-size:11px;line-height:1.35}
 .relationship-list small,.audit-list span,.audit-list time{font-size:11px;line-height:1.35}.membership-message{font-size:12px;line-height:1.4}
+
+/* Keep account-setting labels, status, and audit context readable on phone-width screens. */
+@media(max-width:620px){
+  .membership-heading p,.identity-outage p,.account-service-banner p,.membership-actions label,.management-form label,.role-editor,.participant-row small,.participant-row strong,.detail-status span,.permission-editor small,.relationship-list small,.audit-list span,.audit-list time,.membership-message{font-size:15px;line-height:1.45}
+  .membership-actions input,.membership-actions select,.management-form input,.management-form select,.role-editor select,.permission-editor select{font-size:16px;line-height:1.35}
+  .membership-actions button,.management-buttons button,.permission-editor button{min-height:44px;font-size:15px;line-height:1.35}
+}
