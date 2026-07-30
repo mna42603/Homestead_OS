@@ -17,3 +17,10 @@
 .garden-page .garden-form-grid label>small,.garden-page .measurement-input span,.garden-page .calculation-card small,.garden-page .advanced-fields>p{font-size:11px;line-height:1.4}
 .garden-page .setup-step>b,.garden-page .calculation-card b{font-size:12px}
 @media(max-width:600px){.garden-page .climate-strip>label{grid-template-rows:auto 44px}.garden-page .climate-strip>label .field-heading{height:auto;min-height:32px}}
+
+/* The primary Garden route remains readable when its responsive layout becomes single-column. */
+@media(max-width:620px){
+  .garden-page .climate-strip b{font-size:16px;line-height:1.35}
+  .garden-page .climate-strip small,.garden-page .climate-strip label,.garden-page .garden-panel-head p,.garden-page .area-list small,.garden-page .garden-empty p{font-size:15px;line-height:1.45}
+  .garden-page .area-status{font-size:14px;line-height:1.35}
+}
