@@ -483,19 +483,22 @@ export function App() {
         >
           <form
             className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quick-task-composer-title"
             onSubmit={addChore}
             onMouseDown={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               className="modal-close"
-              aria-label="Close"
+              aria-label="Close quick task composer"
               onClick={closeComposer}
             >
               <X />
             </button>
             <span className="eyebrow">New task</span>
-            <h2>What needs doing?</h2>
+            <h2 id="quick-task-composer-title">What needs doing?</h2>
             <p>Add a quick chore. You can fill in more details later.</p>
             <label>
               Task name
