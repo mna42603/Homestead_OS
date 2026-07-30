@@ -47,3 +47,5 @@
   .asset-workspace>header p,.asset-workspace label,.asset-list>button,.asset-list small,.asset-detail dd,.asset-financial dd,.asset-placeholders span,.asset-message{font-size:15px;line-height:1.45}
   .asset-workspace input,.asset-workspace select,.asset-workspace textarea{min-width:0;min-height:44px;font-size:16px}
 }
+
+.expense-link-close{justify-self:end;border:0;background:transparent;color:#52655b;padding:5px}.expense-link-close svg{width:18px;height:18px}
