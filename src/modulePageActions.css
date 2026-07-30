@@ -1,0 +1,38 @@
+.module-page-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.module-page-actions > a {
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .module-page-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 620px) {
+  .module-page-actions > a:not(.module-settings-link) {
+    display: none;
+  }
+
+  .module-page-actions > .module-settings-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+
+  .module-page-actions > button:not(.control-primary):not(.primary) {
+    width: 43px;
+    height: 43px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+}

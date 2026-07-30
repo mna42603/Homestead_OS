@@ -26,6 +26,7 @@ import "./livestockHealthMobileTypography.css";
 import "./livestockPageMobileActionLabels.css";
 import "./pageTitleMobileActionLabels.css";
 import "./gardenModalViewport.css";
+import "./modulePageActions.css";
 
 installRandomUuidCompatibility();
 
