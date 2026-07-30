@@ -21,7 +21,9 @@ describe("Task linked work UI", () => {
     await act(async () => root.render(<TodoPage />));
     const taskButton = [...host.querySelectorAll<HTMLButtonElement>(".task-open")].find((button) => button.textContent?.includes("Restore task focus"))!;
     await act(async () => taskButton.click());
-    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close task details"]')!.click());
+    const close = host.querySelector<HTMLButtonElement>('[aria-label="Close task details"]')!;
+    expect(document.activeElement).toBe(close);
+    await act(async () => close.click());
     expect(document.activeElement).toBe(taskButton);
     await act(async () => taskButton.click());
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
