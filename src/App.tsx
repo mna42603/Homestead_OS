@@ -280,12 +280,13 @@ export function App() {
           {eligibleModules.filter((item) => item.allowed && item.section === "homestead").map((item) => {
             const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : CalendarDays;
             const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route;
-            return <a className={active ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}{item.moduleId === "module.tasks" && <b>{remaining}</b>}</a>;
+            return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}{item.moduleId === "module.tasks" && <b>{remaining}</b>}</a>;
           })}
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            return <a className={route === item.route || route.startsWith(item.route + "/") || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route)) ? "active" : ""} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
+            const active = route === item.route || route.startsWith(item.route + "/") || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route));
+            return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
         <div className="local-card">
@@ -295,7 +296,6 @@ export function App() {
             <small>{appRuntime.isDemo ? "Not backed up or synchronized" : platformState === "authoritative" ? "Transactional local API" : platformState === "blocked" ? productionDataPlatform.error ?? "Review data diagnostics" : "Sign in to complete migration"}</small>
           </div>
         </div>
-        {eligibleModules.some((item) => item.moduleId === "module.setup" && item.allowed) && <a className={isSetupRoute(route) ? "settings active" : "settings"} href="#setup/profile" onClick={() => setMenuOpen(false)}><Settings />Settings</a>}
       </aside>
       {menuOpen && (
         <button
@@ -308,7 +308,7 @@ export function App() {
         {eligibleModules.filter((item) => item.allowed).map((item) => {
           const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : WifiOff;
           const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route || route.startsWith(item.route + "/") || (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route));
-          return <a className={active ? "active" : ""} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
+          return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
       </nav>
 
