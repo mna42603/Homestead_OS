@@ -67,6 +67,12 @@ describe("Garden guided planning UI", () => {
     const selectedInput = [...host.querySelectorAll<HTMLInputElement>(".stage-row input[type='date']")].find((input) => Boolean(input.value))!; const before = selectedInput.value;
     await act(async () => button("1 day").click());
     expect(selectedInput.value).not.toBe(before);
+    const timeline = host.querySelector<HTMLDivElement>(".timeline-track")!;
+    const shiftedByButton = selectedInput.value;
+    const timelineKey = new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true });
+    await act(async () => timeline.dispatchEvent(timelineKey));
+    expect(timelineKey.defaultPrevented).toBe(true);
+    expect(selectedInput.value).not.toBe(shiftedByButton);
     const companion = button("Add companion");
     if (companion) await act(async () => companion.click());
     expect(listGardenPlans().find((item) => item.placementRelationship === "primary")?.companionPlanIds.length).toBe(1);
