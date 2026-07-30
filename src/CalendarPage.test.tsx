@@ -29,6 +29,10 @@ describe("Calendar event form", () => {
     const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add event"));
     await act(async () => addEvent?.click());
 
+    const dialog = host.querySelector<HTMLElement>('.event-form[role="dialog"]');
+    expect(dialog?.getAttribute("aria-modal")).toBe("true");
+    expect(dialog?.getAttribute("aria-labelledby")).toBe("calendar-event-form-title");
+    expect(document.getElementById("calendar-event-form-title")?.textContent).toBe("Add to calendar");
     expect(host.textContent).toContain("Add the event, where it happens, and when it starts.");
     expect(host.querySelector<HTMLInputElement>('input[required][aria-describedby="event-title-guidance"]')).toBeTruthy();
     const advanced = host.querySelector<HTMLDetailsElement>("details.event-form-advanced");

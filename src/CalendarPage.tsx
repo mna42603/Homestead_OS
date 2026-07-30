@@ -637,6 +637,9 @@ export function CalendarPage() {
       {mode && (
         <div className="modal-backdrop" onMouseDown={closeForm}>
           <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="calendar-event-form-title"
             className="modal event-form"
             onSubmit={save}
             onMouseDown={(e) => e.stopPropagation()}
@@ -652,7 +655,9 @@ export function CalendarPage() {
             <span className="eyebrow">
               {mode === "edit" ? "Edit event" : "New event"}
             </span>
-            <h2>{mode === "edit" ? "Update event" : "Add to calendar"}</h2>
+            <h2 id="calendar-event-form-title">
+              {mode === "edit" ? "Update event" : "Add to calendar"}
+            </h2>
             <div className="form-grid">
               <p className="task-form-intro wide">
                 Add the event, where it happens, and when it starts. Sharing,
