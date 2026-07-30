@@ -22,12 +22,31 @@ describe("Task linked work UI", () => {
     const taskButton = [...host.querySelectorAll<HTMLButtonElement>(".task-open")].find((button) => button.textContent?.includes("Restore task focus"))!;
     await act(async () => taskButton.click());
     const close = host.querySelector<HTMLButtonElement>('[aria-label="Close task details"]')!;
+    const dialog = host.querySelector<HTMLElement>('.task-detail[role="dialog"]')!;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-labelledby")).toBe("task-detail-title");
+    expect(document.getElementById("task-detail-title")?.textContent).toBe("Restore task focus");
     expect(document.activeElement).toBe(close);
     await act(async () => close.click());
     expect(document.activeElement).toBe(taskButton);
     await act(async () => taskButton.click());
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(document.activeElement).toBe(taskButton);
+  });
+
+  it("labels the task form and dismisses it with Escape back to its trigger", async () => {
+    await act(async () => root.render(<TodoPage />));
+    const addTask = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add task"))!;
+
+    await act(async () => addTask.click());
+    const dialog = host.querySelector<HTMLElement>('.task-form[role="dialog"]')!;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-labelledby")).toBe("task-form-title");
+    expect(document.getElementById("task-form-title")?.textContent).toBe("Plan the work");
+
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector(".task-form")).toBeNull();
+    expect(document.activeElement).toBe(addTask);
   });
 
   it("shows consistent field context, history routes, filters, and create/edit controls on mobile", async () => {
