@@ -37,4 +37,17 @@ describe("Calendar event form", () => {
     expect(advanced?.textContent).toContain("Reminder");
     expect(advanced?.textContent).toContain("Repeats");
   });
+
+  it("dismisses the event form with Escape and returns focus to its trigger", async () => {
+    await act(async () => root.render(<CalendarPage />));
+    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add event"));
+    expect(addEvent).toBeTruthy();
+
+    await act(async () => addEvent?.click());
+    expect(host.querySelector(".event-form")).toBeTruthy();
+
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector(".event-form")).toBeNull();
+    expect(document.activeElement).toBe(addEvent);
+  });
 });
