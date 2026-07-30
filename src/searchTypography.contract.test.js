@@ -5,6 +5,6 @@ const stylesheet = readFileSync(new URL("./navigationSurfaces.css", import.meta.
 
 describe("mobile search typography contract", () => {
   it("keeps destination results and their empty state readable on phones", () => {
-    expect(stylesheet).toContain(".search-results a, .search-empty { font-size: 15px; line-height: 1.4; }");
+    expect(stylesheet).toContain(".search-results a, .search-empty, .search-filters button, .search-freshness { font-size: 15px; line-height: 1.4; }");
   });
 });
