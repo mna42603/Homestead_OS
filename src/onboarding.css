@@ -20,3 +20,5 @@
 .logo-control p,.palette-control p,.font-control p{font-size:11px}.upload-logo,.remove-logo{min-height:44px;font-size:12px}.theme-toggle{font-size:12px}.palette-option b,.font-option>b{font-size:12px}.palette-option small,.font-option>small{font-size:11px;line-height:1.35}
 .logo-message{font-size:11px}.derived-colors label{font-size:11px}.derived-colors small{font-size:10px}.onboarding-steps span{font-size:11px}.onboarding-steps b{font-size:13px}.setup-location-disclosure{font-size:12px}
 .onboarding-logo-preview{display:block;max-width:160px;max-height:96px;margin-top:10px;border:1px solid #daddd6;border-radius:9px;background:#fff;object-fit:contain}
+
+@media(max-width:650px){.theme-toggle{min-height:44px;font-size:15px;line-height:1.35}}
