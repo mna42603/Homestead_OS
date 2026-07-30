@@ -7,3 +7,4 @@
 .backup-settings .backup-panel label{font-size:13px}
 .backup-settings .backup-panel input,.backup-settings .backup-panel select{min-height:44px;font-size:13px}
 .backup-settings .backup-message,.backup-settings .backup-progress>div{font-size:12px}
+@media(max-width:760px){.backup-settings .backup-heading p,.backup-settings .backup-panel>p,.backup-settings .backup-policy p,.backup-settings .backup-panel label,.backup-settings .backup-panel>small,.backup-settings .destination-list small,.backup-settings .backup-history small,.backup-settings .backup-message,.backup-settings .backup-progress>div,.backup-settings .form-error{font-size:15px;line-height:1.45}}
