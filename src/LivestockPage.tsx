@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users, X } from "lucide-react";
+import { AccessibleDialog } from "./components/AccessibleDialog";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
 import {
   animalBreedLabel,
@@ -316,7 +317,7 @@ export function LivestockPage() {
         <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
       </button>)}
     </section>
-    {adding && <div className="modal-backdrop" onMouseDown={() => setAdding(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Livestock setup</span><h2>Add an animal</h2>
+    {adding && <AccessibleDialog titleId="livestock-animal-editor-title" onClose={() => setAdding(false)} className="garden-modal"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setAdding(false)}><X /></button><span className="eyebrow">Livestock setup</span><h2 id="livestock-animal-editor-title">Add an animal</h2>
       <label>Name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dolly" /></label>
       <label>Species<select value={speciesId} onChange={(event) => { setSpeciesId(event.target.value); setBreedId(""); }} required>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
       <label>Breed<select value={breedId} onChange={(event) => setBreedId(event.target.value)}><option value="">Not recorded</option>{breeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
@@ -324,9 +325,9 @@ export function LivestockPage() {
       <label>First care reminder (optional)<input value={routineTitle} onChange={(event) => setRoutineTitle(event.target.value)} placeholder="e.g. Weigh-in" /></label>
       <label>First care date<input type="date" value={routineDate} onChange={(event) => setRoutineDate(event.target.value)} /></label>
       <label>Care repeats<select value={routineRepeat} onChange={(event) => setRoutineRepeat(event.target.value as typeof routineRepeat)}><option value="none">Does not repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
-      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setAdding(false)}>Cancel</button><button className={controlClass("primary")} disabled={!name.trim() || !speciesId} onClick={save}>Save animal</button></div>
-    </div></div>}
-    {addingGroup && <div className="modal-backdrop" onMouseDown={() => setAddingGroup(false)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Group tracking</span><h2>Add a herd, flock, or cohort</h2>
+      <div className="modal-actions"><button type="button" className={controlClass("secondary")} onClick={() => setAdding(false)}>Cancel</button><button className={controlClass("primary")} disabled={!name.trim() || !speciesId} onClick={save}>Save animal</button></div>
+    </AccessibleDialog>}
+    {addingGroup && <AccessibleDialog titleId="livestock-group-editor-title" onClose={() => setAddingGroup(false)} className="garden-modal"><button type="button" className="modal-close" aria-label="Close group editor" onClick={() => setAddingGroup(false)}><X /></button><span className="eyebrow">Group tracking</span><h2 id="livestock-group-editor-title">Add a herd, flock, or cohort</h2>
       <div className="form-grid">
         <label className="wide">Group name<input autoFocus value={groupName} onChange={(event) => setGroupName(event.target.value)} /></label>
         <label>Type<select value={groupType} onChange={(event) => setGroupType(event.target.value as LivestockGroupType)}><option value="herd">Herd</option><option value="flock">Flock</option><option value="breeding-group">Breeding group</option><option value="production-group">Production group</option><option value="treatment-cohort">Treatment cohort</option><option value="quarantine-cohort">Quarantine cohort</option></select></label>
@@ -346,9 +347,9 @@ export function LivestockPage() {
       </div>
       {purposes.length > 0 && <fieldset><legend>Purposes</legend>{purposes.map((item) => <label key={item.id}><input type="checkbox" checked={groupPurposeIds.includes(item.id)} onChange={() => setGroupPurposeIds((current) => current.includes(item.id) ? current.filter((id) => id !== item.id) : [...current, item.id])} /> {item.label}</label>)}</fieldset>}
       {groupError && <p className="form-error" role="alert">{groupError}</p>}
-      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setAddingGroup(false)}>Cancel</button><button className={controlClass("primary")} disabled={!groupName.trim() || !groupSpeciesId} onClick={saveGroup}>Save group</button></div>
-    </div></div>}
-    {selectedGroup && <div className="modal-backdrop" onMouseDown={() => setActionGroupId(null)}><div className="garden-modal" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Count integrity</span><h2>Record change for {selectedGroup.name}</h2>
+      <div className="modal-actions"><button type="button" className={controlClass("secondary")} onClick={() => setAddingGroup(false)}>Cancel</button><button className={controlClass("primary")} disabled={!groupName.trim() || !groupSpeciesId} onClick={saveGroup}>Save group</button></div>
+    </AccessibleDialog>}
+    {selectedGroup && <AccessibleDialog titleId="livestock-count-adjustment-title" onClose={() => setActionGroupId(null)} className="garden-modal"><button type="button" className="modal-close" aria-label="Close count adjustment editor" onClick={() => setActionGroupId(null)}><X /></button><span className="eyebrow">Count integrity</span><h2 id="livestock-count-adjustment-title">Record change for {selectedGroup.name}</h2>
       <div className="form-grid">
         <label>Workflow<select value={groupAction} onChange={(event) => setGroupAction(event.target.value as typeof groupAction)}><option value="count">Birth, acquisition, or removal</option><option value="transfer">Transfer</option><option value="split">Split into another group</option><option value="merge">Merge into another group</option><option value="promote">Promote to individual</option></select></label>
         {groupAction === "count" && <label>Change<select value={countKind} onChange={(event) => setCountKind(event.target.value as typeof countKind)}><option value="birth">Birth</option><option value="hatch">Hatch</option><option value="acquisition">Acquisition</option><option value="mortality">Mortality</option><option value="sale">Sale</option><option value="removal">Other removal</option></select></label>}
@@ -360,8 +361,8 @@ export function LivestockPage() {
         <label className="wide">Note<input value={actionNote} onChange={(event) => setActionNote(event.target.value)} /></label>
       </div>
       {groupError && <p className="form-error" role="alert">{groupError}</p>}
-      <div className="modal-actions"><button className={controlClass("secondary")} onClick={() => setActionGroupId(null)}>Cancel</button><button className={controlClass("primary")} disabled={!actionSpeciesId || (groupAction === "promote" ? !promotedName.trim() : !Number(actionQuantity))} onClick={applyGroupAction}>Record adjustment</button></div>
-    </div></div>}
+      <div className="modal-actions"><button type="button" className={controlClass("secondary")} onClick={() => setActionGroupId(null)}>Cancel</button><button className={controlClass("primary")} disabled={!actionSpeciesId || (groupAction === "promote" ? !promotedName.trim() : !Number(actionQuantity))} onClick={applyGroupAction}>Record adjustment</button></div>
+    </AccessibleDialog>}
   </div>;
 }
 
