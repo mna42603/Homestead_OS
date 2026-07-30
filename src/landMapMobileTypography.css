@@ -1,5 +1,5 @@
 /* The map stays dense, but its operational labels remain readable on phones. */
-@media (max-width: 620px) {
+@media (max-width: 700px) {
   .landmap-page .landmap-heading p,
   .landmap-page .landmap-warning p,
   .landmap-page .landmap-location label,
