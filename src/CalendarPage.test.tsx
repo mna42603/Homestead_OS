@@ -77,7 +77,11 @@ describe("Calendar event form", () => {
     const eventButton = [...host.querySelectorAll<HTMLButtonElement>(".calendar-item.event")].find((button) => button.textContent?.includes("Restore calendar event focus"))!;
 
     await act(async () => eventButton.click());
+    const dialog = host.querySelector<HTMLElement>('[role="dialog"]')!;
     const close = host.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')!;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-labelledby")).toBe("calendar-event-detail-title");
+    expect(document.getElementById("calendar-event-detail-title")?.textContent).toBe("Restore calendar event focus");
     expect(document.activeElement).toBe(close);
     await act(async () => close.click());
     expect(document.activeElement).toBe(eventButton);

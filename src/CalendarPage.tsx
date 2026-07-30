@@ -512,6 +512,9 @@ export function CalendarPage() {
       {detail && !mode && (
         <div className="modal-backdrop" onMouseDown={closeDetails}>
           <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="calendar-event-detail-title"
             className="modal record-detail"
             onMouseDown={(e) => e.stopPropagation()}
           >
@@ -526,7 +529,7 @@ export function CalendarPage() {
             <span className="eyebrow">
               {detail.generated ? "Generated event" : "Calendar event"}
             </span>
-            <h2>{detail.title}</h2>
+            <h2 id="calendar-event-detail-title">{detail.title}</h2>
             <p>{detail.description || "No description."}</p>
             <dl>
               <dt>When</dt>
