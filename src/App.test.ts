@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldShowStartup } from './App';
+import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -46,5 +46,12 @@ describe('notification route synchronization', () => {
   it('closes a transient notification panel after navigation but preserves its state otherwise', () => {
     expect(notificationPanelOpenForRouteChange(true, true)).toBe(false);
     expect(notificationPanelOpenForRouteChange(true, false)).toBe(true);
+  });
+});
+
+describe('transient dialog keyboard dismissal', () => {
+  it('reserves Escape for dismissing the task composer', () => {
+    expect(shouldCloseTransientDialogForKey('Escape')).toBe(true);
+    expect(shouldCloseTransientDialogForKey('Enter')).toBe(false);
   });
 });

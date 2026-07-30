@@ -98,6 +98,10 @@ export function notificationPanelOpenForRouteChange(open: boolean, routeChanged:
   return routeChanged ? false : open;
 }
 
+export function shouldCloseTransientDialogForKey(key: string): boolean {
+  return key === "Escape";
+}
+
 export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
@@ -106,6 +110,8 @@ export function App() {
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const composerTriggerRef = useRef<HTMLButtonElement>(null);
+  const restoreComposerFocusRef = useRef(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newChore, setNewChore] = useState("");
   const [today, setToday] = useState("");
@@ -173,6 +179,18 @@ export function App() {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
   useEffect(() => {
+    if (!composerOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) closeComposer(); };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [composerOpen]);
+  useEffect(() => {
+    if (!composerOpen && restoreComposerFocusRef.current) {
+      composerTriggerRef.current?.focus();
+      restoreComposerFocusRef.current = false;
+    }
+  }, [composerOpen]);
+  useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
@@ -212,12 +230,17 @@ export function App() {
     ensureTaskSchedule(task);
     setChores(loadChores(initialChores));
     setNewChore("");
-    setComposerOpen(false);
+    closeComposer();
   }
 
   function closeMenu() {
     setMenuOpen(false);
     window.requestAnimationFrame(() => menuButtonRef.current?.focus());
+  }
+
+  function closeComposer() {
+    restoreComposerFocusRef.current = true;
+    setComposerOpen(false);
   }
 
   return (
@@ -325,6 +348,7 @@ export function App() {
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
                   data-feedback-id="page.overview.primary-action"
+                  ref={composerTriggerRef}
                   onClick={() => setComposerOpen(true)}
                 >
                   <CirclePlus />
@@ -408,7 +432,7 @@ export function App() {
       {composerOpen && (
         <div
           className="modal-backdrop"
-          onMouseDown={() => setComposerOpen(false)}
+          onMouseDown={closeComposer}
         >
           <form
             className="modal"
@@ -419,7 +443,7 @@ export function App() {
               type="button"
               className="modal-close"
               aria-label="Close"
-              onClick={() => setComposerOpen(false)}
+              onClick={closeComposer}
             >
               <X />
             </button>
@@ -437,7 +461,7 @@ export function App() {
               />
             </label>
             <div className="modal-actions">
-              <button type="button" onClick={() => setComposerOpen(false)}>
+              <button type="button" onClick={closeComposer}>
                 Cancel
               </button>
               <button className="primary" type="submit">
