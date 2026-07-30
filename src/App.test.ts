@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
+import { countRemaining, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
 import type { NavigationEligibility } from './navigationEligibility';
 import { parseChores } from './choreStorage';
 
@@ -67,6 +67,13 @@ describe('transient dialog keyboard dismissal', () => {
   it('reserves Escape for dismissing the task composer', () => {
     expect(shouldCloseTransientDialogForKey('Escape')).toBe(true);
     expect(shouldCloseTransientDialogForKey('Enter')).toBe(false);
+  });
+});
+
+describe('search keyboard dismissal', () => {
+  it('clears a local search query only for Escape', () => {
+    expect(searchQueryAfterKey('garden', 'Escape')).toBe('');
+    expect(searchQueryAfterKey('garden', 'Enter')).toBe('garden');
   });
 });
 

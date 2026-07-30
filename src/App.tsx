@@ -105,6 +105,10 @@ export function shouldCloseTransientDialogForKey(key: string): boolean {
   return key === "Escape";
 }
 
+export function searchQueryAfterKey(query: string, key: string): string {
+  return key === "Escape" ? "" : query;
+}
+
 export function shouldFocusRouteContent(previousRoute: string | null, nextRoute: string): boolean {
   if (previousRoute === null) return true;
   const previousScope = previousRoute.split("/").slice(0, 2).join("/");
@@ -207,6 +211,18 @@ export function App() {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [notificationsOpen]);
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const nextQuery = searchQueryAfterKey(searchQuery, event.key);
+      if (nextQuery !== searchQuery) {
+        event.preventDefault();
+        setSearchQuery(nextQuery);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [searchQuery]);
   useEffect(() => {
     if (!composerOpen && restoreComposerFocusRef.current) {
       composerTriggerRef.current?.focus();
