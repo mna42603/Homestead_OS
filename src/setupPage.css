@@ -15,3 +15,4 @@
 
 /* The onboarding page renders inside the setup workspace, not beside the shell sidebar. */
 .setup-tab-content>.onboarding-page{margin-left:0;width:100%}
+@media(max-width:700px){.network-option b{font-size:16px}.network-option span,.network-option p,.tailscale-guide li,.tailscale-guide p{font-size:15px;line-height:1.45}}
