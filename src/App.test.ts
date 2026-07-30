@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldShowStartup } from './App';
+import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -61,5 +61,14 @@ describe('route focus synchronization', () => {
     expect(shouldFocusRouteContent(null, 'livestock/settings/species')).toBe(true);
     expect(shouldFocusRouteContent('overview', 'garden')).toBe(true);
     expect(shouldFocusRouteContent('livestock/settings', 'livestock/settings/species')).toBe(false);
+  });
+});
+
+describe('Property workspace rendering', () => {
+  it('keeps one asset workspace for restricted visitors while preserving manager access', () => {
+    expect(shouldRenderStandaloneAssetWorkspace(null)).toBe(true);
+    expect(shouldRenderStandaloneAssetWorkspace({ role: 'owner' })).toBe(true);
+    expect(shouldRenderStandaloneAssetWorkspace({ role: 'parent' })).toBe(true);
+    expect(shouldRenderStandaloneAssetWorkspace({ role: 'employee' })).toBe(false);
   });
 });

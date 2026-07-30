@@ -51,6 +51,9 @@ import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
 
+export function shouldRenderStandaloneAssetWorkspace(account: Pick<UserAccount, "role"> | null) {
+  return !account || account.role === "owner" || account.role === "parent";
+}
 
 const initialChores: Chore[] = [];
 
@@ -349,7 +352,7 @@ export function App() {
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
           ) : route === "property" ? (
-            <><AssetWorkspace /><PropertyPage /></>
+            <>{shouldRenderStandaloneAssetWorkspace(account) && <AssetWorkspace />}<PropertyPage /></>
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "weather-history" ? (
             <WeatherHistoryPage />
