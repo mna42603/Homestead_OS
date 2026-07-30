@@ -1,0 +1,19 @@
+@media (max-width: 620px) {
+  .care-panel .care-heading p,
+  .care-panel .care-work small,
+  .care-panel .care-routines b,
+  .care-panel .care-routines small,
+  .care-panel .care-routines > article > span,
+  .care-panel .care-assignees label {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .care-panel .care-heading select,
+  .care-panel .care-heading button,
+  .care-panel .care-routines button {
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}

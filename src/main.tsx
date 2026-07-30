@@ -19,6 +19,7 @@ import "./locationDirectoryMobileTypography.css";
 import "./livestockProductionMobileTypography.css";
 import "./livestockHousingMobileTypography.css";
 import "./livestockGroupsMobileTypography.css";
+import "./livestockCareMobileTypography.css";
 
 installRandomUuidCompatibility();
 
