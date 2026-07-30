@@ -71,8 +71,9 @@ describe('transient dialog keyboard dismissal', () => {
 });
 
 describe('search keyboard dismissal', () => {
-  it('clears a local search query only for Escape', () => {
+  it('clears a local search query only for an unhandled Escape', () => {
     expect(searchQueryAfterKey('garden', 'Escape')).toBe('');
+    expect(searchQueryAfterKey('garden', 'Escape', true)).toBe('garden');
     expect(searchQueryAfterKey('garden', 'Enter')).toBe('garden');
   });
 });

@@ -105,8 +105,8 @@ export function shouldCloseTransientDialogForKey(key: string): boolean {
   return key === "Escape";
 }
 
-export function searchQueryAfterKey(query: string, key: string): string {
-  return key === "Escape" ? "" : query;
+export function searchQueryAfterKey(query: string, key: string, keyAlreadyHandled = false): string {
+  return key === "Escape" && !keyAlreadyHandled ? "" : query;
 }
 
 export function shouldFocusRouteContent(previousRoute: string | null, nextRoute: string): boolean {
@@ -195,26 +195,26 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!menuOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") closeMenu(); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") { event.preventDefault(); closeMenu(); } };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
   useEffect(() => {
     if (!composerOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) closeComposer(); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) { event.preventDefault(); closeComposer(); } };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [composerOpen]);
   useEffect(() => {
     if (!notificationsOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) setNotificationsOpen(false); };
+    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) { event.preventDefault(); setNotificationsOpen(false); } };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [notificationsOpen]);
   useEffect(() => {
     if (!searchQuery.trim()) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      const nextQuery = searchQueryAfterKey(searchQuery, event.key);
+      const nextQuery = searchQueryAfterKey(searchQuery, event.key, event.defaultPrevented);
       if (nextQuery !== searchQuery) {
         event.preventDefault();
         setSearchQuery(nextQuery);
