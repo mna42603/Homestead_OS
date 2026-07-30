@@ -44,7 +44,7 @@ import { DemoUnavailable } from "./demo/DemoExperience";
 import { DemoStoryPanel } from "./demo/DemoStoryPanel";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
-import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
+import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute, type NavigationEligibility } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
 import "./navigationSurfaces.css";
@@ -110,6 +110,11 @@ export function shouldFocusRouteContent(previousRoute: string | null, nextRoute:
   const previousScope = previousRoute.split("/").slice(0, 2).join("/");
   const nextScope = nextRoute.split("/").slice(0, 2).join("/");
   return previousScope !== nextScope;
+}
+
+export function matchingNavigationDestinations(items: NavigationEligibility[], query: string): NavigationEligibility[] {
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  return normalizedQuery ? items.filter((item) => item.allowed && item.label.toLocaleLowerCase().includes(normalizedQuery)) : [];
 }
 
 export function App() {
@@ -239,6 +244,7 @@ export function App() {
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
   const notifications = deriveNotifications(account, platformState);
   const unreadNotifications = unreadNotificationCount(notifications);
+  const matchingSearchDestinations = matchingNavigationDestinations(eligibleModules, searchQuery);
   void notificationRevision;
 
   function addChore(event: React.FormEvent) {
@@ -329,7 +335,7 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
-            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
+            <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div className="search-results" aria-label="Search results">{matchingSearchDestinations.length ? matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>) : <p className="search-empty" role="status">No available destinations match “{searchQuery.trim()}”.</p>}</div>}</label>
             <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section className="notification-panel" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <div className="avatar">{avatar}</div>

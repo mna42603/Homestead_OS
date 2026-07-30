@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
+import { countRemaining, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
+import type { NavigationEligibility } from './navigationEligibility';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -46,6 +47,19 @@ describe('notification route synchronization', () => {
   it('closes a transient notification panel after navigation but preserves its state otherwise', () => {
     expect(notificationPanelOpenForRouteChange(true, true)).toBe(false);
     expect(notificationPanelOpenForRouteChange(true, false)).toBe(true);
+  });
+});
+
+describe('authorized destination search', () => {
+  const destinations: NavigationEligibility[] = [
+    { moduleId: 'module.tasks', route: 'tasks', label: 'Tasks', section: 'homestead', allowed: true, reason: 'enabled' },
+    { moduleId: 'module.garden', route: 'garden', label: 'Garden', section: 'modules', allowed: false, reason: 'unauthorized' },
+  ];
+
+  it('only returns authorized destinations and leaves unmatched queries empty for an explanatory state', () => {
+    expect(matchingNavigationDestinations(destinations, ' task ')).toEqual([destinations[0]]);
+    expect(matchingNavigationDestinations(destinations, 'garden')).toEqual([]);
+    expect(matchingNavigationDestinations(destinations, 'typography')).toEqual([]);
   });
 });
 
