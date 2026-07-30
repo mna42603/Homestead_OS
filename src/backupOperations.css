@@ -2,3 +2,8 @@
 /* Backup operations readability alignment for health and retention decisions. */
 .operations-panel .health-summary,.operations-panel .maintenance-preview{font-size:12px;line-height:1.45}
 .operations-panel .policy-list small,.operations-panel .maintenance-preview small{font-size:11px;line-height:1.4}
+
+@media(max-width:760px){
+  .operations-panel .health-summary,.operations-panel .maintenance-preview,.operations-panel .policy-list small,.operations-panel .maintenance-preview small{font-size:15px;line-height:1.45}
+  .operations-panel button{min-height:44px;font-size:15px;line-height:1.35}
+}
