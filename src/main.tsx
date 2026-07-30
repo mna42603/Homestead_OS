@@ -18,6 +18,7 @@ import "./landMapMobileTypography.css";
 import "./locationDirectoryMobileTypography.css";
 import "./livestockProductionMobileTypography.css";
 import "./livestockHousingMobileTypography.css";
+import "./livestockGroupsMobileTypography.css";
 
 installRandomUuidCompatibility();
 
