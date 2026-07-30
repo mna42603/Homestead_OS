@@ -218,7 +218,10 @@ export function App() {
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
   useEffect(() => {
-    if (shouldFocusRouteContent(previousRouteRef.current, route)) contentRef.current?.focus();
+    if (shouldFocusRouteContent(previousRouteRef.current, route)) {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+      contentRef.current?.focus({ preventScroll: true });
+    }
     previousRouteRef.current = route;
   }, [route]);
   const activeChores=chores.filter(chore=>!chore.archived);
