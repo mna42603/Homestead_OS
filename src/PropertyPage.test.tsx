@@ -1,0 +1,42 @@
+// @vitest-environment jsdom
+
+import React from "react";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PropertyPage } from "./PropertyPage";
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  localStorage.clear();
+  host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  root.unmount();
+  document.body.innerHTML = "";
+});
+
+describe("Property asset editor", () => {
+  it("opens as a dialog and restores the Add asset trigger after Escape", async () => {
+    await act(async () => root.render(<PropertyPage />));
+    const trigger = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
+    trigger.focus();
+
+    await act(async () => trigger.click());
+    const dialog = host.querySelector<HTMLFormElement>(".asset-modal")!;
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Add a farm asset");
+    expect(document.activeElement).toBe(dialog.querySelector('[aria-label="Close asset editor"]'));
+
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector(".asset-modal")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+});
