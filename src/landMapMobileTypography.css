@@ -39,4 +39,10 @@
     font-size: 15px;
     line-height: 1.35;
   }
+
+  .landmap-page .saved-location > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

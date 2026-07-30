@@ -9,5 +9,6 @@ describe("land map mobile typography", () => {
     expect(stylesheet).toContain("font-size: 15px;\n    line-height: 1.45;");
     expect(stylesheet).toContain("min-height: 44px;\n    font-size: 16px;");
     expect(stylesheet).toContain(".landmap-page .landmap-location button,");
+    expect(stylesheet).toContain(".landmap-page .saved-location > a {");
   });
 });
