@@ -22,6 +22,7 @@ import "./livestockGroupsMobileTypography.css";
 import "./livestockCareMobileTypography.css";
 import "./livestockBreedingMobileTypography.css";
 import "./livestockHealthMobileTypography.css";
+import "./livestockPageMobileActionLabels.css";
 
 installRandomUuidCompatibility();
 
