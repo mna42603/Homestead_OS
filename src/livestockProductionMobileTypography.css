@@ -1,0 +1,20 @@
+@media (max-width: 620px) {
+  .production-panel .production-heading p,
+  .production-panel .production-summary small,
+  .production-panel .production-summary p,
+  .production-panel .production-cohorts b,
+  .production-panel .production-cohorts small,
+  .production-panel .production-cohorts span,
+  .production-panel .production-entries b,
+  .production-panel .production-entries small {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .production-panel .production-heading button,
+  .production-panel .production-entries button {
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}
