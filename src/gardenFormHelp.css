@@ -2,3 +2,12 @@
 
 /* Form-helper readability alignment. */
 .requirement{font-size:10px}.help-popover b{font-size:12px}.help-popover>span{font-size:11px;line-height:1.4}.form-section-title p{font-size:12px;line-height:1.4}
+
+/* Garden creation stays readable when the full-screen phone dialog narrows the form. */
+@media(max-width:620px){
+  .garden-page .garden-modal .form-section-title p,.garden-page .garden-modal .section-help>b,.garden-page .garden-modal .garden-field .field-heading,.garden-page .garden-modal .garden-field>small,.garden-page .garden-modal .measurement-input span,.garden-page .garden-modal .calculation-card b,.garden-page .garden-modal .calculation-values,.garden-page .garden-modal .advanced-fields>p{font-size:15px;line-height:1.45}
+  .garden-page .garden-modal .choice-select{min-height:78px;font-size:15px;line-height:1.35}
+  .garden-page .garden-modal .garden-field>input,.garden-page .garden-modal .garden-field>select,.garden-page .garden-modal .garden-field>textarea{font-size:16px;line-height:1.35}
+  .garden-page .garden-modal .requirement{font-size:13px;line-height:1.35}
+  .garden-page .garden-modal .help-popover b,.garden-page .garden-modal .help-popover>span{font-size:15px;line-height:1.45}
+}
