@@ -85,4 +85,14 @@ describe("scoped Settings readiness", () => {
     await act(async () => receipts.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
     expect(onSectionChange).toHaveBeenLastCalledWith("getting-started");
     expect(document.activeElement?.id).toBe("property-tab-getting-started");
-  });});
+  });
+  it("returns to the readiness overview when browser navigation removes the deep-linked section", async () => {
+    await act(async () => root.render(<SettingsWorkflows scope="property" section="assets" />));
+    expect(host.textContent).toContain("Authoritative assets");
+    expect(host.querySelector("[role=tablist]")).not.toBeNull();
+
+    await act(async () => root.render(<SettingsWorkflows scope="property" />));
+    expect(host.querySelector("[role=tablist]")).toBeNull();
+    expect(host.textContent).toContain("Readiness overview");
+  });
+});

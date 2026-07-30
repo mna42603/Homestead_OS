@@ -68,10 +68,18 @@ export function SettingsWorkflows({ scope, section, onSectionChange }: { scope?:
   const [openScopedSetup, setOpenScopedSetup] = useState(() => Boolean(scope && section));
   const [localSection, setLocalSection] = useState("getting-started");
   const pendingTabFocusRef = useRef<string | null>(null);
+  const previousSectionRef = useRef(section);
   const [readiness, setReadiness] = useState<Record<string, ReturnType<typeof getSetupReadiness>>>(() => scope ? Object.fromEntries(moduleSections[scope].map((item) => [item.id, getSetupReadiness(sectionId(scope, item.id)) ?? getSetupReadiness(sectionId(scope))])) : {});
   const sections = scope ? moduleSections[scope] : [];
   const activeSection = sections.some((item) => item.id === section) ? section! : sections.some((item) => item.id === localSection) ? localSection : "getting-started";
   useEffect(() => { if (scope && section) setOpenScopedSetup(true); }, [scope, section]);
+  useEffect(() => {
+    if (previousSectionRef.current !== section && !section) {
+      setLocalSection("getting-started");
+      setOpenScopedSetup(false);
+    }
+    previousSectionRef.current = section;
+  }, [section]);
   useEffect(() => {
     if (!scope || !openScopedSetup || pendingTabFocusRef.current !== activeSection) return;
     document.getElementById(`${scope}-tab-${activeSection}`)?.focus();
