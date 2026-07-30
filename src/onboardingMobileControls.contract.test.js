@@ -12,4 +12,9 @@ describe("onboarding mobile controls", () => {
     expect(stylesheet).toContain(".palette-option b,.font-option>b,.interest-choice b,.location-level b{font-size:15px;line-height:1.35}");
     expect(stylesheet).toContain(".palette-option small,.font-option>small,.interest-choice small,.location-level p{font-size:15px;line-height:1.45}");
   });
+
+  it("keeps custom color selectors large enough to use on a phone", () => {
+    expect(stylesheet).toContain(".derived-colors label{grid-template-columns:44px auto;font-size:15px}");
+    expect(stylesheet).toContain(".derived-colors input{width:44px;height:44px}");
+  });
 });
