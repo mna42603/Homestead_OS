@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, moduleSettingsRoute, shouldShowStartup } from './App';
+import { countRemaining, moduleSettingsRoute, notificationPanelOpenForRouteChange, shouldShowStartup } from './App';
 import { parseChores } from './choreStorage';
 
 describe('countRemaining', () => {
@@ -39,5 +39,12 @@ describe('module Settings routes', () => {
     expect(moduleSettingsRoute('livestock/settings/species')).toEqual({ scope: 'livestock', section: 'species' });
     expect(moduleSettingsRoute('property/settings/receipts')).toEqual({ scope: 'property', section: 'receipts' });
     expect(moduleSettingsRoute('garden')).toBeNull();
+  });
+});
+
+describe('notification route synchronization', () => {
+  it('closes a transient notification panel after navigation but preserves its state otherwise', () => {
+    expect(notificationPanelOpenForRouteChange(true, true)).toBe(false);
+    expect(notificationPanelOpenForRouteChange(true, false)).toBe(true);
   });
 });

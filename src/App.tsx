@@ -94,6 +94,10 @@ export function shouldShowStartup(hash: string): boolean {
   return hash.replace(/^#/, "").trim() === "";
 }
 
+export function notificationPanelOpenForRouteChange(open: boolean, routeChanged: boolean): boolean {
+  return routeChanged ? false : open;
+}
+
 export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
@@ -179,6 +183,7 @@ export function App() {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
       const next = canonicalNavigationRoute(normalizeDemoRoute(raw));
       if (next !== raw) window.history.replaceState(null, "", "#" + next);
+      setNotificationsOpen((open) => notificationPanelOpenForRouteChange(open, true));
       setRoute(next);
     };
     updateRoute();
