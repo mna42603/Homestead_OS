@@ -1,0 +1,25 @@
+@media (max-width: 620px) {
+  .location-directory label,
+  .location-directory > header > span,
+  .location-directory .location-results small,
+  .location-directory .location-message,
+  .location-directory .location-detail > small {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+
+  .location-directory input,
+  .location-directory select,
+  .location-directory textarea,
+  .location-directory .location-results > button,
+  .location-directory .location-create > button,
+  .location-directory .location-actions > button {
+    min-height: 44px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .location-directory .location-results > button {
+    padding: 11px 12px;
+  }
+}
