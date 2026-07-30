@@ -49,3 +49,13 @@
 
 /* Overview supporting text stays readable on the narrow release targets. */
 @media(max-width:620px){.module-card p,.privacy-note{font-size:13px;line-height:1.4}}
+
+/* Livestock summary cards must shrink and wrap within the narrow two-column layout. */
+@media(max-width:620px){
+  .livestock-page .livestock-stats{grid-template-columns:1fr}
+  .livestock-page .livestock-stats article,.livestock-page .livestock-stats article>div{min-width:0}
+  .livestock-page .livestock-stats small,.livestock-page .livestock-stats p,.livestock-page .records-heading p,.livestock-page .empty-records{font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+  .livestock-page .status-pill{font-size:14px;line-height:1.35}
+  .livestock-page .record-tools{flex-wrap:wrap}
+  .livestock-page .record-tools>*{min-width:0}
+}
