@@ -88,6 +88,8 @@ export function CalendarPage() {
     [error, setError] = useState("");
   const addEventTriggerRef = useRef<HTMLButtonElement>(null);
   const restoreEventFormFocus = useRef(false);
+  const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const restoreEventDetailFocus = useRef(false);
   function refresh() {
     setEvents(listEvents(showArchived));
   }
@@ -224,14 +226,19 @@ export function CalendarPage() {
       addEventTriggerRef.current?.focus();
     }
   }, [mode]);
-  function openDisplay(item: Display) {
+  function openDisplay(item: Display, trigger: HTMLButtonElement) {
     if (item.kind === "task") {
       sessionStorage.setItem("hearthland.open-task", item.id);
       sessionStorage.setItem("hearthland.operation-surface", "calendar");
       window.location.hash = "tasks";
       return;
     }
+    detailTriggerRef.current = trigger;
     setSelected(item);
+  }
+  function closeDetails() {
+    restoreEventDetailFocus.current = true;
+    setSelected(null);
   }
   function openEdit(event: CalendarEvent) {
     setDraft({
@@ -318,6 +325,23 @@ export function CalendarPage() {
     refresh();
   }
   const detail = selected?.kind === "event" ? getEvent(selected.id) : null;
+  useEffect(() => {
+    if (!detail && restoreEventDetailFocus.current) {
+      restoreEventDetailFocus.current = false;
+      detailTriggerRef.current?.focus();
+    }
+  }, [detail]);
+  useEffect(() => {
+    if (!detail || mode) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeDetails();
+      }
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [detail, mode]);
   return (
     <section className="calendar-page">
       <section className="page-title">
@@ -466,7 +490,7 @@ export function CalendarPage() {
                     <button
                       className={`calendar-item ${item.kind} ${item.done ? "done" : ""}`}
                       key={item.key}
-                      onClick={() => openDisplay(item)}
+                      onClick={(event) => openDisplay(item, event.currentTarget)}
                     >
                       <span />
                       <div>
@@ -486,15 +510,16 @@ export function CalendarPage() {
         </div>
       </section>
       {detail && !mode && (
-        <div className="modal-backdrop" onMouseDown={() => setSelected(null)}>
+        <div className="modal-backdrop" onMouseDown={closeDetails}>
           <section
             className="modal record-detail"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <button
               className={controlClass("icon")}
+              autoFocus
               aria-label="Close event details"
-              onClick={() => setSelected(null)}
+              onClick={closeDetails}
             >
               <X />
             </button>

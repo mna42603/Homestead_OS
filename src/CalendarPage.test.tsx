@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CalendarPage } from "./CalendarPage";
 import { initializeContextAuthority } from "./contextModel";
+import { createEvent } from "./eventRepository";
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -49,5 +50,41 @@ describe("Calendar event form", () => {
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
     expect(host.querySelector(".event-form")).toBeNull();
     expect(document.activeElement).toBe(addEvent);
+  });
+
+  it("returns focus to an event opener when event details close by button or Escape", async () => {
+    createEvent({
+      title: "Restore calendar event focus",
+      description: "",
+      categoryId: "general",
+      startDate: new Date().toISOString().slice(0, 10),
+      startTime: "",
+      endDate: "",
+      endTime: "",
+      allDay: true,
+      participantIds: [],
+      visibility: "household",
+      recurrence: "none",
+      reminderMinutes: null,
+      source: "manual",
+      sourceRecordId: null,
+      sourceRoutineId: null,
+      generated: false,
+      linkedTaskIds: [],
+      location: "",
+    });
+    await act(async () => root.render(<CalendarPage />));
+    const eventButton = [...host.querySelectorAll<HTMLButtonElement>(".calendar-item.event")].find((button) => button.textContent?.includes("Restore calendar event focus"))!;
+
+    await act(async () => eventButton.click());
+    const close = host.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')!;
+    expect(document.activeElement).toBe(close);
+    await act(async () => close.click());
+    expect(document.activeElement).toBe(eventButton);
+
+    await act(async () => eventButton.click());
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector(".record-detail")).toBeNull();
+    expect(document.activeElement).toBe(eventButton);
   });
 });
