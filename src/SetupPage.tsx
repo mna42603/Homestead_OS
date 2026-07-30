@@ -42,5 +42,5 @@ export function SetupPage({ tab }: { tab: SetupTab }) {
   const content = appRuntime.isDemo && tab !== "profile" && tab !== "updates"
     ? <DemoUnavailable title={explanations[tab][0]}>{explanations[tab][1]}</DemoUnavailable>
     : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="external"?<ExternalServicesPanel/>:tab==="users"?<UserAccountsPage/>:tab==="backup"?<BackupSettings/>:tab==="network"?<NetworkSetup/>:tab==="updates"?<UpdateCenter/>:<OnboardingPage/>;
-  return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{tabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
+  return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{tabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} aria-label={item.label} aria-current={tab===item.id ? "page" : undefined} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
 }
