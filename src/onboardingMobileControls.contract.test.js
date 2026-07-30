@@ -9,7 +9,7 @@ describe("onboarding mobile controls", () => {
   });
 
   it("keeps selectable setup-card labels and helpers readable on a phone", () => {
-    expect(stylesheet).toContain(".palette-option b,.font-option>b,.interest-choice b{font-size:15px;line-height:1.35}");
-    expect(stylesheet).toContain(".palette-option small,.font-option>small,.interest-choice small{font-size:15px;line-height:1.45}");
+    expect(stylesheet).toContain(".palette-option b,.font-option>b,.interest-choice b,.location-level b{font-size:15px;line-height:1.35}");
+    expect(stylesheet).toContain(".palette-option small,.font-option>small,.interest-choice small,.location-level p{font-size:15px;line-height:1.45}");
   });
 });
