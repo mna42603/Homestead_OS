@@ -40,6 +40,27 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   }, [bannerVisible]);
 
   useEffect(() => {
+    if (!acknowledged || !detailsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDetailsOpen(false);
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [acknowledged, detailsOpen]);
+
+  useEffect(() => {
+    if (!resetOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setResetOpen(false);
+        setResetConfirmed(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [resetOpen]);
+
+  useEffect(() => {
     let active = true;
     const check = () => void fetchDemoAccessSession().then((value) => { if (active) setAccess(value); });
     check();

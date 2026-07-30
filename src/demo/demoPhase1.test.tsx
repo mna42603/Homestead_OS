@@ -183,6 +183,31 @@ describe("demo disclosure experience", () => {
     expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(false);
     host.remove();
   });
+
+  it("dismisses acknowledged disclosure details and reset confirmation with Escape", async () => {
+    active = installDemoStorage(window);
+    active.acknowledge();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
+    const details = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Details")!;
+    details.focus();
+
+    await act(async () => details.click());
+    expect(host.querySelector("[data-feedback-id='demo.disclosure-dialog']")).not.toBeNull();
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector("[data-feedback-id='demo.disclosure-dialog']")).toBeNull();
+
+    const reset = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Reset")!;
+    await act(async () => reset.click());
+    expect(host.querySelector("[data-feedback-id='demo.reset-dialog']")).not.toBeNull();
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(host.querySelector("[data-feedback-id='demo.reset-dialog']")).toBeNull();
+    expect(details).toBe(document.activeElement);
+    await act(async () => root.unmount());
+    host.remove();
+  });
 });
 
 describe("demo capability and isolation contracts", () => {
