@@ -35,7 +35,7 @@ export function SalesAdBuilder() {
   const emailSubject = `${headline} — ${animal.name}`;
   return <div className="sales-builder" data-feedback-id="page.sales-ad.root">
     <a className="sales-back" href="#livestock"><ArrowLeft />Back to livestock</a>
-    <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" aria-label="Print or save sales ad as PDF" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
     <div className="sales-layout"><section className="ad-controls"><h2>Ad details</h2>
       <div className="inherited-brand">{brand.logoDataUrl ? <img src={brand.logoDataUrl} alt={`${farmName} logo`} /> : <span>{farmName.slice(0, 1).toUpperCase()}</span>}<div><b>{farmName}</b><small>Inherited from Homestead Setup</small></div><a href="#setup">Edit branding</a></div>
       <label>Animal<select value={id} onChange={(event) => { setId(event.target.value); setImage(0); }}>{animals.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.tag || "No tag"}</option>)}</select></label>
