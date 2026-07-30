@@ -1,0 +1,8 @@
+/* Keep the two map modes identifiable when fullscreen controls collapse on phones. */
+@media (max-width: 700px) {
+  .landmap-workspace.fullscreen .landmap-view-controls .landmap-mode-control {
+    min-height: 44px;
+    font-size: 15px;
+    line-height: 1.35;
+  }
+}

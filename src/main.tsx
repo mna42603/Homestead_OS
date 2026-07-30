@@ -15,6 +15,7 @@ import "./startup.css";
 import "./themeFonts.css";
 import "./gardenModalLayout.css";
 import "./landMapMobileTypography.css";
+import "./landMapFullscreenActionLabels.css";
 import "./locationDirectoryMobileTypography.css";
 import "./livestockProductionMobileTypography.css";
 import "./livestockHousingMobileTypography.css";
