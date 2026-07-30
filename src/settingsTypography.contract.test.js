@@ -9,5 +9,6 @@ describe("mobile Settings typography contract", () => {
     expect(styles).toContain("@media(max-width:680px){.page-title p{font-size:15px;line-height:1.45}}");
     expect(settingsStyles).toContain(".settings-readiness-open small,.module-settings-header p");
     expect(settingsStyles).toContain("font-size:15px;line-height:1.45");
+    expect(settingsStyles).toContain(".settings-readiness-open strong{font-size:15px;line-height:1.35}");
   });
 });
