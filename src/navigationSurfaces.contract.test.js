@@ -8,5 +8,7 @@ describe("mobile navigation layout contract", () => {
   it("does not force a wider document than a narrow viewport and keeps labels readable", () => {
     expect(globalStyles).toContain("@media(max-width:620px){body{min-width:0}}");
     expect(stylesheet).toContain(".mobile-navigation span { font-size: 12px;");
+    expect(stylesheet).toContain(".notification-panel header{height:auto;background:transparent;position:static;top:auto;z-index:auto}");
+    expect(stylesheet).toContain(".notification-panel small,.notification-panel footer,.notification-panel button{font-size:15px;line-height:1.4}");
   });
 });
