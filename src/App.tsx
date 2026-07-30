@@ -46,6 +46,7 @@ import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
+import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
 import "./navigationSurfaces.css";
 
 export type { Task as Chore } from "./taskDomain";
@@ -106,6 +107,8 @@ export function App() {
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationRevision, setNotificationRevision] = useState(0);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
@@ -136,6 +139,11 @@ export function App() {
     window.addEventListener("hearthland-profile-change", updateBrand);
     window.addEventListener("hearthland-theme-preview", previewTheme);
     return () => { window.removeEventListener("hearthland-profile-change", updateBrand); window.removeEventListener("hearthland-theme-preview", previewTheme); };
+  }, []);
+  useEffect(() => {
+    const refresh = () => setNotificationRevision((revision) => revision + 1);
+    window.addEventListener("hearthland-notifications-change", refresh);
+    return () => window.removeEventListener("hearthland-notifications-change", refresh);
   }, []);
   useEffect(() => {
     const refresh = () => setPlatformState(productionDataPlatform.state);
@@ -187,6 +195,9 @@ export function App() {
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
+  const notifications = deriveNotifications(account, platformState);
+  const unreadNotifications = unreadNotificationCount(notifications);
+  void notificationRevision;
 
   function addChore(event: React.FormEvent) {
     event.preventDefault();
@@ -272,7 +283,7 @@ export function App() {
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
             <label className="search"><Search /><input aria-label="Search" placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <span className="search-results" aria-label="Search results">{eligibleModules.filter((item) => item.allowed && item.label.toLowerCase().includes(searchQuery.trim().toLowerCase())).map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}</span>}</label>
-            <button className="icon-button" aria-label="Notifications"><Bell /><i /></button>
+            <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section className="notification-panel" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <div className="avatar">{avatar}</div>
         </header>
