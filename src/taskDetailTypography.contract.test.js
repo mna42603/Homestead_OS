@@ -1,0 +1,11 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const stylesheet = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+
+describe("task and calendar dialog mobile typography", () => {
+  it("keeps form labels, record facts, participant context, and task history at the mobile readability floor", () => {
+    expect(stylesheet).toContain(".task-form .form-grid>label,.event-form .form-grid>label,.record-detail dt,.record-detail dd,.participant-selector legend,.participant-selector label,.participant-selector small,.task-form-advanced>p,.event-form-advanced>p,.task-history b,.task-history small{font-size:15px;line-height:1.45}");
+    expect(stylesheet).toContain(".task-field-required,.task-field-optional,.task-state{font-size:13px;line-height:1.35}");
+  });
+});
