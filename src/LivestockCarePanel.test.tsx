@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
 import { LivestockCarePanel } from "./LivestockCarePanel";
+import { createLivestockCareRoutine } from "./livestockCareRoutines";
 
 const animal: AnimalIdentity = {
   schemaVersion: 1, trackingMode: "individual", id: "care-dialog-animal", name: "Hazel",
@@ -30,6 +31,23 @@ beforeEach(() => {
 afterEach(async () => root.unmount());
 
 describe("Livestock care routine editor", () => {
+  it("names compact routine actions and keeps the enable action working", async () => {
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, {
+      id: "hazel-care", kind: "inspection", title: "Hazel morning check", description: "",
+      dueDate: "2026-08-01", time: "", recurrence: "none", intervalDays: null,
+      recurrenceEndDate: null, recurrenceCount: null, reminderMinutes: null, assigneeIds: [],
+      outputType: "actionable", visibility: "household", verificationRequired: false,
+    });
+    await act(async () => root.render(<LivestockCarePanel />));
+
+    expect(host.querySelector('[aria-label="Edit Hazel morning check"]')).toBeTruthy();
+    const toggle = host.querySelector<HTMLButtonElement>('[aria-label="Disable Hazel morning check"]')!;
+    expect(host.querySelector('[aria-label="Delete Hazel morning check"]')).toBeTruthy();
+
+    await act(async () => toggle.click());
+    expect(host.querySelector('[aria-label="Enable Hazel morning check"]')).toBeTruthy();
+  });
+
   it("uses the shared labelled dialog and returns focus after Escape", async () => {
     await act(async () => root.render(<LivestockCarePanel />));
     const addRoutine = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add routine"))!;
