@@ -33,3 +33,4 @@
 .settings-readiness-group{display:grid;gap:.6rem}
 .settings-readiness-group h3{margin:.35rem 0 0;font-size:.9rem;color:var(--muted,#607067);text-transform:uppercase;letter-spacing:.05em}
 .settings-readiness-group+.settings-readiness-group{border-top:1px solid var(--line,#d9ded7);padding-top:.8rem}
+@media(max-width:680px){.settings-module small,.settings-toggle small,.settings-choice small,.settings-date-grid label,.settings-date-grid small,.settings-validation p,.settings-readiness-open small,.module-settings-header p,.module-settings-configuration p,.settings-later-note,.settings-linked-workflow p{font-size:15px;line-height:1.45}.settings-readiness-open strong{font-size:14px}}
