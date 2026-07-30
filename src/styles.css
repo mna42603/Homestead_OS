@@ -59,3 +59,6 @@
   .livestock-page .record-tools{flex-wrap:wrap}
   .livestock-page .record-tools>*{min-width:0}
 }
+
+/* Task filters remain readable when the compact filter bar wraps on phones. */
+@media(max-width:620px){.todo-page .task-filterbar button,.todo-page .task-filterbar select,.todo-page .task-filterbar label{font-size:15px;line-height:1.35}}
