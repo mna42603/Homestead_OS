@@ -8,6 +8,7 @@ import {
 } from "./settingsWorkflow";
 import { controlClass } from "./controlSystem";
 import { loadAssets } from "./assetStorage";
+import { speciesCatalog } from "./livestockCatalog";
 import "./settingsWorkflows.css";
 
 export type SettingsWorkflowScope = "garden" | "livestock" | "property";
@@ -56,6 +57,7 @@ function ChoiceList({ options, selected, onToggle }: { options: readonly (readon
 
 function derivedReadiness(scope: SettingsWorkflowScope, draft: SettingsWorkflowDraft, hasPropertyAssets: boolean): ReadinessAction {
   if (scope === "livestock" && !(Array.isArray(draft.capabilities["capability.enabled-species"]?.value) && draft.capabilities["capability.enabled-species"].value.length)) return { status: "needs-attention" as const, label: "Not started", detail: "Choose at least one species before creating livestock records.", action: "Choose species", section: "species" };
+  if (scope === "livestock" && draft.capabilities["capability.poultry-records"]?.enabled === true && !(Array.isArray(draft.capabilities["capability.enabled-species"]?.value) && draft.capabilities["capability.enabled-species"].value.some((id) => speciesCatalog.some((species) => species.id === id && species.poultry)))) return { status: "needs-attention" as const, label: "Review enabled preferences", detail: "Poultry identity fields are enabled, but no poultry species is selected. Other livestock records remain available.", action: "Review preferences", section: "care" };
   if (scope === "garden" && !(Array.isArray(draft.capabilities["capability.growing-environments"]?.value) && draft.capabilities["capability.growing-environments"].value.length)) return { status: "needs-attention" as const, label: "Not started", detail: "Choose a growing method before planning recommendations.", action: "Choose growing method", section: "areas" };
   if (scope === "property" && !hasPropertyAssets) return { status: "complete" as const, label: "Ready to record your first asset", detail: "Add equipment, buildings, tools, or infrastructure in the authoritative Property workspace. Locations and map context can be configured later.", action: "Add first asset", section: "assets", href: "#property" };
   if (scope === "property" && draft.capabilities["capability.land-map"]?.enabled !== true) return { status: "complete" as const, label: "Ready for manual planning or recording", detail: "Map context is optional. Add locations when they will help your property workflow.", action: "Configure locations", section: "locations" };
@@ -145,7 +147,7 @@ export function SettingsWorkflows({ scope, section, onSectionChange }: { scope?:
   const completion = () => { if (save()) { setReadinessStatus("complete"); setOpenScopedSetup(false); } };
   const tabs = scope ? <div className="module-settings-tabs" role="tablist" aria-label={`${scopeLabel(scope)} settings sections`}>{sections.map((item, index) => <button key={item.id} id={`${scope}-tab-${item.id}`} role="tab" type="button" aria-selected={activeSection === item.id} aria-controls={`${scope}-panel-${item.id}`} tabIndex={activeSection === item.id ? 0 : -1} className={activeSection === item.id ? "active" : ""} onClick={() => openSection(item.id)} onKeyDown={(event) => { const targetIndex = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : event.key === "ArrowRight" ? (index + 1) % sections.length : event.key === "ArrowLeft" ? (index + sections.length - 1) % sections.length : null; if (targetIndex === null) return; event.preventDefault(); const next = sections[targetIndex]; openSection(next.id); window.setTimeout(() => document.getElementById(`${scope}-tab-${next.id}`)?.focus()); }}>{item.label}</button>)}</div> : null;
   const readinessGroups = scope ? [
-    { title: "Ready now", items: sections.filter((item) => item.id === "getting-started") },
+    { title: "Start here", items: sections.filter((item) => item.id === "getting-started") },
     { title: "Improve guidance and recommendations", items: sections.filter((item) => item.id !== "getting-started" && !["care", "climate", "assets", "receipts"].includes(item.id)) },
     { title: "Advanced and optional", items: sections.filter((item) => ["care", "climate", "assets", "receipts"].includes(item.id)) },
   ] : [];

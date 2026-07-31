@@ -29,6 +29,17 @@ describe("scoped Settings readiness", () => {
     expect(host.querySelectorAll(".control-primary")).toHaveLength(1);
     expect(document.activeElement?.id).toBe("livestock-tab-species");
   });
+  it("makes an enabled poultry preference actionable without blocking other livestock records", async () => {
+    updateSettingsConfiguration({ capabilities: { "capability.enabled-species": { enabled: true, value: ["goats"] }, "capability.poultry-records": { enabled: true, value: true } } }, localStorage);
+    const onSectionChange = vi.fn();
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" onSectionChange={onSectionChange} />));
+    expect(host.textContent).toContain("Review enabled preferences");
+    expect(host.textContent).toContain("Other livestock records remain available.");
+    const review = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Review preferences")!;
+    await act(async () => review.click());
+    expect(onSectionChange).toHaveBeenCalledWith("care");
+    expect(host.textContent).toContain("Care, health & production");
+  });
   it("keeps detailed forms closed until the configuration row opens them", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
     expect(host.textContent).toContain("Readiness overview");
@@ -54,7 +65,7 @@ describe("scoped Settings readiness", () => {
 
   it("groups section readiness and preserves decisions independently", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
-    expect(host.textContent).toContain("Ready now");
+    expect(host.textContent).toContain("Start here");
     expect(host.textContent).toContain("Improve guidance and recommendations");
     expect(host.textContent).toContain("Advanced and optional");
     const advanced = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Care, health & production"))!;
