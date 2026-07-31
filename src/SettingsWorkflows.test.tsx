@@ -72,7 +72,17 @@ describe("scoped Settings readiness", () => {
     const action = [...host.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent === "Add first asset");
     expect(action?.getAttribute("href")).toBe("#property");
     expect(localStorage.getItem("hearthland.assets.v1")).toBeNull();
-  });  it("selects stable deep-linked tabs and reports tab changes", async () => {
+  });
+  it("keeps preview validation inside the active Settings module", async () => {
+    await act(async () => root.render(<SettingsWorkflows scope="garden" />));
+    expect(host.textContent).not.toContain("Choose at least one enabled species before using livestock records.");
+    expect(host.textContent).not.toContain("Poultry identity fields are enabled");
+    await act(async () => root.render(<SettingsWorkflows scope="property" />));
+    expect(host.textContent).not.toContain("Choose at least one enabled species before using livestock records.");
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" />));
+    expect(host.textContent).toContain("Choose at least one enabled species before using livestock records.");
+  });
+  it("selects stable deep-linked tabs and reports tab changes", async () => {
     const onSectionChange = vi.fn();
     await act(async () => root.render(<SettingsWorkflows scope="property" section="receipts" onSectionChange={onSectionChange} />));
     expect(host.textContent).toContain("Receipt and expense review");

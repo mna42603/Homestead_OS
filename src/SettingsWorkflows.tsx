@@ -22,6 +22,11 @@ const livestockCaps = ["capability.poultry-records", "capability.livestock-healt
 const gardenCaps = ["capability.garden-heating", "capability.garden-seed-starting"];
 const sharedCaps = ["capability.workforce-management", "capability.calendar-events"];
 const propertyCaps = ["capability.property-assets", "capability.land-map", "capability.basemap-offline"];
+const scopeValidationPaths: Record<SettingsWorkflowScope, readonly string[]> = {
+  livestock: ["capabilities.enabled-species", "capabilities.poultry-records"],
+  garden: ["capabilities.garden-heating", "capabilities.growing-protection"],
+  property: [],
+};
 const sectionId = (scope: SettingsWorkflowScope, section = "configuration") => `module-settings:${scope}:${section}`;
 const scopeLabel = (scope: SettingsWorkflowScope) => scope === "garden" ? "Garden" : scope === "livestock" ? "Livestock" : "Property & Equipment";
 const moduleSections: Record<SettingsWorkflowScope, readonly ModuleSection[]> = {
@@ -62,6 +67,13 @@ function persistedReadiness(status: SetupReadinessStatus, fallback: ReturnType<t
   if (status === "deferred") return { ...fallback, label: "Setup deferred", detail: "This setup remains available without blocking other module workflows.", action: "Restore setup" };
   if (status === "complete") return fallback;
   return fallback;
+}
+
+function issuesForScope(issues: WorkflowIssue[], scope?: SettingsWorkflowScope) {
+  if (!scope) return issues;
+  const moduleId = `module.${scope === "property" ? "property" : scope}`;
+  const capabilityPaths = new Set(capabilityRegistry.filter((item) => item.moduleId === moduleId).map((item) => `capabilities.${item.id}`));
+  return issues.filter((item) => capabilityPaths.has(item.path) || scopeValidationPaths[scope].includes(item.path));
 }
 
 export function SettingsWorkflows({ scope, section, onSectionChange }: { scope?: SettingsWorkflowScope; section?: ModuleSettingsSection; onSectionChange?: (section: string) => void }) {
@@ -110,7 +122,7 @@ export function SettingsWorkflows({ scope, section, onSectionChange }: { scope?:
     if (focusTab) pendingTabFocusRef.current = next;
     setOpenScopedSetup(true); setLocalSection(next); onSectionChange?.(next);
   };
-  const previewIssues = validateSettingsWorkflow(draft);
+  const previewIssues = issuesForScope(validateSettingsWorkflow(draft), scope);
   const ToggleGrid = ({ ids, description }: { ids: string[]; description: string }) => <div className="settings-toggle-grid">{ids.map((id) => <label className="settings-toggle" key={id}><input type="checkbox" checked={draft.capabilities[id]?.enabled === true && draft.capabilities[id]?.value === true} onChange={(event) => setCapability(id, { enabled: event.target.checked, value: event.target.checked })} /><span><b>{capLabels[id]}</b><small>{description}</small></span></label>)}</div>;
   let scopedPanel = <></>;
   if (scope === "livestock") {
