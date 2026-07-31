@@ -11,3 +11,12 @@
 
 /* Weather action touch-target alignment. */
 .weather-settings-page .settings-actions .primary{min-height:44px}.weather-settings-page .secret-input button{min-width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+
+/* Essential Weather setup guidance stays readable on narrow screens. */
+@media(max-width:620px){
+  .weather-settings-page .settings-card-head p,.weather-settings-page .saved-weather-location p,.weather-settings-page .privacy-callout p,.weather-settings-page .provider-note,.weather-settings-page .saved-weather-location a{font-size:15px;line-height:1.45}
+  .weather-settings-page .field,.weather-settings-page .switch{font-size:15px;line-height:1.35}
+  .weather-settings-page .field input,.weather-settings-page .field select{min-height:44px;font-size:16px;line-height:1.35}
+  .weather-settings-page .saved-weather-location b,.weather-settings-page .privacy-callout b,.weather-settings-page .provider-role b,.weather-settings-page .provider-role span,.weather-settings-page .connection-summary span,.weather-settings-page .connection-summary b,.weather-settings-page .settings-errors p,.weather-settings-page .settings-actions span{font-size:15px;line-height:1.45}
+  .weather-settings-page .settings-actions .primary{min-height:44px;font-size:15px;line-height:1.35}
+}
