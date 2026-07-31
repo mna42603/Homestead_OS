@@ -64,12 +64,14 @@ describe("scoped Settings readiness", () => {
     expect(getSetupReadiness("module-settings:livestock:care")?.status).toBe("complete");
     expect(getSetupReadiness("module-settings:livestock:getting-started")).toBeNull();
   });
-  it("keeps Property ready for basic use when optional map context is not needed", async () => {
+  it("hands empty Property settings to the authoritative first-asset workflow", async () => {
     updateSettingsConfiguration({ capabilities: { "capability.land-map": { enabled: false, value: false } } }, localStorage);
     await act(async () => root.render(<SettingsWorkflows scope="property" />));
-    expect(host.textContent).toContain("Ready for manual planning or recording");
+    expect(host.textContent).toContain("Ready to record your first asset");
     expect(host.textContent).not.toContain("Needs attention");
-    expect(host.textContent).toContain("Configure locations");
+    const action = [...host.querySelectorAll<HTMLAnchorElement>("a")].find((link) => link.textContent === "Add first asset");
+    expect(action?.getAttribute("href")).toBe("#property");
+    expect(localStorage.getItem("hearthland.assets.v1")).toBeNull();
   });  it("selects stable deep-linked tabs and reports tab changes", async () => {
     const onSectionChange = vi.fn();
     await act(async () => root.render(<SettingsWorkflows scope="property" section="receipts" onSectionChange={onSectionChange} />));
