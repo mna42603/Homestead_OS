@@ -36,7 +36,7 @@ export function WeatherCard() {
         <CloudSun />
         <div>
           <strong>Local weather is off</strong>
-          <span>Add a ZIP code or address when you’re ready.</span>
+          <span>Add a postal code or address when you’re ready.</span>
         </div>
         <a href="#weather-settings">
           <Settings />

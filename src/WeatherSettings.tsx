@@ -77,16 +77,16 @@ export function validateWeatherConfig(config: WeatherConfig): string[] {
   const errors: string[] = [];
   if (
     config.locationMode === "postal" &&
-    !/^\d{5}(?:-\d{4})?$/.test(config.postalCode.trim())
+    !/^[A-Za-z0-9][A-Za-z0-9 -]{1,11}$/.test(config.postalCode.trim())
   )
-    errors.push("Enter a valid 5-digit ZIP code or ZIP+4.");
+    errors.push("Enter a postal code or use a full address.");
   if (
     config.locationMode === "address" &&
     (config.address.trim().length < 5 ||
       (!/\b\d{5}(?:-\d{4})?\b/.test(config.address) &&
         !/,[^,]+,?\s+[A-Za-z]{2}\b/.test(config.address)))
   )
-    errors.push("Include a city and state or a 5-digit ZIP code so weather can find the area.");
+    errors.push("Include a city and region or postal code so weather can find the area.");
   if (config.enabled && config.provider === "visual_crossing" && !config.apiKey.trim())
     errors.push("Visual Crossing requires a user-supplied API key.");
   if (config.enabled && config.provider === "home_assistant" && !config.apiKey.trim())
@@ -194,8 +194,8 @@ export function WeatherSettings() {
             <div className="saved-weather-location">
               <MapPin />
               <div>
-                <b>{homestead.address.trim() || (homestead.postalCode.trim() ? "ZIP " + homestead.postalCode.trim() : "No homestead location saved")}</b>
-                <p>{homestead.address.trim() ? "Using the full address saved in Homestead Setup for more precise local weather." : homestead.postalCode.trim() ? "Using the ZIP saved in Homestead Setup. Forecasts are regional rather than property-specific." : "Add a ZIP or full address once in Homestead Setup."}</p>
+                <b>{homestead.address.trim() || (homestead.postalCode.trim() ? "Postal " + homestead.postalCode.trim() : "No homestead location saved")}</b>
+                <p>{homestead.address.trim() ? "Using the full address saved in Homestead Setup for more precise local weather." : homestead.postalCode.trim() ? "Using the postal code saved in Homestead Setup. Forecasts are regional rather than property-specific." : "Add a postal code or full address once in Homestead Setup."}</p>
                 <a href="#setup">Change location in Homestead Setup</a>
               </div>
             </div>            <div className="privacy-callout">
