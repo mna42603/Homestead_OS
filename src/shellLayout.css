@@ -1,0 +1,5 @@
+/* Shell layout is explicit: nested headings stay in their component flow. */
+.app-main { margin-left: 250px; }
+.app-shell-header { height: 72px; background: #fbfaf6; border-bottom: 1px solid var(--line); display: flex; align-items: center; padding: 0 5vw; gap: 18px; position: sticky; top: 0; z-index: 10; }
+.shell :where(header:not(.app-shell-header)) { height: auto; background: transparent; border: 0; display: block; align-items: normal; padding: 0; gap: normal; position: static; top: auto; z-index: auto; }
+@media (max-width: 620px) { .app-main { margin-left: 0; } .app-shell-header { padding: 0 12px; gap: 10px; } }

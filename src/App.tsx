@@ -347,8 +347,8 @@ export function App() {
         })}
       </nav>
 
-      <main>
-        <header>
+      <main className="app-main">
+        <header className="app-shell-header">
           <button
             ref={menuButtonRef}
             className="menu-button"
