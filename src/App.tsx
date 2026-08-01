@@ -49,6 +49,7 @@ import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
 import "./navigationSurfaces.css";
+import { useModalSurface } from "./components/AccessibleDialog";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -131,7 +132,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const composerTriggerRef = useRef<HTMLButtonElement>(null);
-  const restoreComposerFocusRef = useRef(false);
+  const composerDialogRef = useRef<HTMLFormElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousRouteRef = useRef<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -200,36 +201,7 @@ export function App() {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
-  useEffect(() => {
-    if (!composerOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) { event.preventDefault(); closeComposer(); } };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [composerOpen]);
-  useEffect(() => {
-    if (!notificationsOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => { if (shouldCloseTransientDialogForKey(event.key)) { event.preventDefault(); setNotificationsOpen(false); } };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [notificationsOpen]);
-  useEffect(() => {
-    if (!searchQuery.trim()) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      const nextQuery = searchQueryAfterKey(searchQuery, event.key, event.defaultPrevented);
-      if (nextQuery !== searchQuery) {
-        event.preventDefault();
-        setSearchQuery(nextQuery);
-      }
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [searchQuery]);
-  useEffect(() => {
-    if (!composerOpen && restoreComposerFocusRef.current) {
-      composerTriggerRef.current?.focus();
-      restoreComposerFocusRef.current = false;
-    }
-  }, [composerOpen]);
+  useModalSurface(composerOpen, closeComposer, composerDialogRef, composerTriggerRef);
   useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
@@ -287,7 +259,6 @@ export function App() {
   }
 
   function closeComposer() {
-    restoreComposerFocusRef.current = true;
     setComposerOpen(false);
   }
 
@@ -484,7 +455,9 @@ export function App() {
           onMouseDown={closeComposer}
         >
           <form
+            ref={composerDialogRef}
             className="modal"
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-labelledby="quick-task-composer-title"
