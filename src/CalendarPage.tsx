@@ -36,6 +36,7 @@ import {
 } from "./scheduling";
 import { loadAnimalRecords } from "./livestockDomain";
 import { controlClass } from "./controlSystem";
+import { useModalSurface } from "./components/AccessibleDialog";
 import "./calendar.css";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 function startOfWeek(d: Date) {
@@ -87,9 +88,10 @@ export function CalendarPage() {
     [maintenanceOnly, setMaintenanceOnly] = useState(false),
     [error, setError] = useState("");
   const addEventTriggerRef = useRef<HTMLButtonElement>(null);
-  const restoreEventFormFocus = useRef(false);
+  const formTriggerRef = useRef<HTMLElement | null>(null);
   const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const restoreEventDetailFocus = useRef(false);
+  const detailDialogRef = useRef<HTMLElement | null>(null);
+  const eventFormRef = useRef<HTMLFormElement | null>(null);
   function refresh() {
     setEvents(listEvents(showArchived));
   }
@@ -199,33 +201,16 @@ export function CalendarPage() {
       }),
     [week],
   );
-  function openCreate() {
+  function openCreate(event: React.MouseEvent<HTMLButtonElement>) {
+    formTriggerRef.current = event.currentTarget;
     setDraft(blank());
     setMode("create");
     setSelected(null);
     setError("");
   }
   function closeForm() {
-    restoreEventFormFocus.current = true;
     setMode(null);
   }
-  useEffect(() => {
-    if (!mode) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeForm();
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [mode]);
-  useEffect(() => {
-    if (!mode && restoreEventFormFocus.current) {
-      restoreEventFormFocus.current = false;
-      addEventTriggerRef.current?.focus();
-    }
-  }, [mode]);
   function openDisplay(item: Display, trigger: HTMLButtonElement) {
     if (item.kind === "task") {
       sessionStorage.setItem("hearthland.open-task", item.id);
@@ -237,7 +222,6 @@ export function CalendarPage() {
     setSelected(item);
   }
   function closeDetails() {
-    restoreEventDetailFocus.current = true;
     setSelected(null);
   }
   function openEdit(event: CalendarEvent) {
@@ -257,6 +241,7 @@ export function CalendarPage() {
         event.reminderMinutes === null ? "" : String(event.reminderMinutes),
       location: event.location,
     });
+    formTriggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : addEventTriggerRef.current;
     setMode("edit");
     setSelected({
       key: `event:${event.id}`,
@@ -325,23 +310,8 @@ export function CalendarPage() {
     refresh();
   }
   const detail = selected?.kind === "event" ? getEvent(selected.id) : null;
-  useEffect(() => {
-    if (!detail && restoreEventDetailFocus.current) {
-      restoreEventDetailFocus.current = false;
-      detailTriggerRef.current?.focus();
-    }
-  }, [detail]);
-  useEffect(() => {
-    if (!detail || mode) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeDetails();
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [detail, mode]);
+  useModalSurface(Boolean(detail && !mode), closeDetails, detailDialogRef, detailTriggerRef);
+  useModalSurface(Boolean(mode), closeForm, eventFormRef, formTriggerRef);
   return (
     <section className="calendar-page">
       <section className="page-title">
