@@ -58,7 +58,7 @@ export function useModalSurface(
       const preferred = surface?.querySelector<HTMLElement>("[data-autofocus], [autofocus]");
       (preferred ?? focusable()[0] ?? surface)?.focus();
     };
-    const focusTimer = window.setTimeout(focusInitialControl, 0);
+    focusInitialControl();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalStack.at(-1) !== token) return;
@@ -88,7 +88,6 @@ export function useModalSurface(
     window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
-      window.clearTimeout(focusTimer);
       window.removeEventListener("keydown", onKeyDown, true);
       const wasTopmost = modalStack.at(-1) === token;
       removeFromStack(token);
