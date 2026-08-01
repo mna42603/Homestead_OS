@@ -11,7 +11,6 @@ import { initializeSettingsAuthority } from "./settingsRegistry";
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import "./styles.css";
-import "./shellLayout.css";
 import "./startup.css";
 import "./themeFonts.css";
 import "./gardenModalLayout.css";
