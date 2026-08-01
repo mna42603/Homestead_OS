@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const stylesheet = readFileSync(new URL("./livestockGroupsMobileTypography.css", import.meta.url), "utf8");
+const stylesheet = readFileSync(new URL("./livestockGroupsMobileTypography.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("Livestock group mobile typography", () => {
   it("keeps group actions labeled and group details readable on phones", () => {

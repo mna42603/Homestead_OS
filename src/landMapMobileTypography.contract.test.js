@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const stylesheet = readFileSync(new URL("./landMapMobileTypography.css", import.meta.url), "utf8");
+const stylesheet = readFileSync(new URL("./landMapMobileTypography.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("land map mobile typography", () => {
   it("keeps map labels, location status, and controls at usable phone sizes", () => {

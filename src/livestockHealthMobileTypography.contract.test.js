@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const stylesheet = readFileSync(new URL("./livestockHealthMobileTypography.css", import.meta.url), "utf8");
+const stylesheet = readFileSync(new URL("./livestockHealthMobileTypography.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("Livestock health mobile typography", () => {
   it("keeps private health records and the add action readable on phones", () => {

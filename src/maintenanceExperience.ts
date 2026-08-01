@@ -65,7 +65,10 @@ export function repairMaintenanceLinks() {
     if (!task.done && !task.archived) activeByPlan.set(task.sourceRoutineId, [...(activeByPlan.get(task.sourceRoutineId) ?? []), task]);
   }
   for (const [planId, tasks] of activeByPlan) if (tasks.length > 1) {
-    const ordered = [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const plan = plans.find((item) => item.id === planId)!;
+    const canonicalKey = ["property", plan.assetId, plan.id, String(plan.generation), "actionable"].join(":");
+    const canonical = tasks.find((task) => task.dedupKey === canonicalKey) ?? [...tasks].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+    const ordered = [canonical, ...tasks.filter((task) => task.id !== canonical.id)];
     for (const duplicate of ordered.slice(1)) {
       if (duplicate.userOverriddenFields.length) conflicts.push({ code: "modified-duplicate", recordId: duplicate.id, message: `Modified future occurrence for ${planId} requires manual resolution.` });
       else { updateTask(duplicate.id, { archived: true, status: "archived", sourceEnabled: false, syncStatus: "disabled" }); ensureTaskSchedule(duplicate.id); repaired.push(duplicate.id); }

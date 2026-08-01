@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const stylesheet = readFileSync(new URL("./livestockBreedingMobileTypography.css", import.meta.url), "utf8");
+const stylesheet = readFileSync(new URL("./livestockBreedingMobileTypography.css", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 describe("Livestock breeding mobile typography", () => {
   it("keeps breeding actions and routine metadata readable on phones", () => {
