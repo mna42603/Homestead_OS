@@ -203,6 +203,29 @@ export function App() {
   }, [menuOpen]);
   useModalSurface(composerOpen, closeComposer, composerDialogRef, composerTriggerRef);
   useEffect(() => {
+    if (!notificationsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (shouldCloseTransientDialogForKey(event.key)) {
+        event.preventDefault();
+        setNotificationsOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [notificationsOpen]);
+  useEffect(() => {
+    if (!searchQuery.trim()) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      const nextQuery = searchQueryAfterKey(searchQuery, event.key, event.defaultPrevented);
+      if (nextQuery !== searchQuery) {
+        event.preventDefault();
+        setSearchQuery(nextQuery);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [searchQuery]);
+  useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
     void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
