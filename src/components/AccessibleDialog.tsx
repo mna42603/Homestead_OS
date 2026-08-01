@@ -32,6 +32,7 @@ export function useModalSurface(
   onClose: () => void,
   surfaceRef: RefObject<HTMLElement | null>,
   openerRef?: RefObject<HTMLElement | null>,
+  options: { closeOnEscape?: boolean } = {},
 ) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -62,7 +63,7 @@ export function useModalSurface(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalStack.at(-1) !== token) return;
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && options.closeOnEscape !== false) {
         event.preventDefault();
         event.stopPropagation();
         closeRef.current();
@@ -97,7 +98,7 @@ export function useModalSurface(
       }
       if (wasTopmost && opener?.isConnected) opener.focus();
     };
-  }, [open, surfaceRef, openerRef]);
+  }, [open, surfaceRef, openerRef, options.closeOnEscape]);
 }
 
 export function AccessibleDialog({

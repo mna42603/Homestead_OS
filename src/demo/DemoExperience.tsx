@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Download, Info, RotateCcw, X } from "lucide-react";
 import { DEMO_BUILD_VERSION, DEMO_DISCLOSURE_VERSION } from "./demoRegistry";
 import type { DemoStorageRuntime } from "./demoStorage";
@@ -6,6 +6,7 @@ import "./demo.css";
 import { appRuntime } from "./appMode";
 import { fetchDemoAccessSession, type DemoAccessSession } from "./demoAccess";
 import { FeedbackExperience } from "./FeedbackExperience";
+import { useModalSurface } from "../components/AccessibleDialog";
 
 const disclosure = [
   "This is an unstable preview, not the production Homestead OS.",
@@ -33,20 +34,15 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   const [bannerVisible, setBannerVisible] = useState(true);
   const [access, setAccess] = useState<DemoAccessSession | null>(null);
   const storageState = storage.state;
+  const disclosureDialogRef = useRef<HTMLElement | null>(null);
+  const resetDialogRef = useRef<HTMLElement | null>(null);
+  useModalSurface(!acknowledged || detailsOpen, () => { if (acknowledged) setDetailsOpen(false); }, disclosureDialogRef, undefined, { closeOnEscape: acknowledged });
+  useModalSurface(resetOpen, () => { setResetOpen(false); setResetConfirmed(false); }, resetDialogRef);
 
   useEffect(() => {
     document.documentElement.classList.toggle("demo-banner-dismissed", !bannerVisible);
     return () => document.documentElement.classList.remove("demo-banner-dismissed");
   }, [bannerVisible]);
-
-  useEffect(() => {
-    if (!acknowledged || !detailsOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDetailsOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [acknowledged, detailsOpen]);
 
   useEffect(() => {
     if (!resetOpen) return;
@@ -122,7 +118,7 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
     {children}
     <FeedbackExperience storage={storage} />
     {(!acknowledged || detailsOpen) && <div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
-      <section className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" data-feedback-id="demo.disclosure-dialog">
+      <section ref={disclosureDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" tabIndex={-1} data-feedback-id="demo.disclosure-dialog">
         <p className="eyebrow">DEMO / PREVIEW</p>
         <h1 id="demo-disclosure-title">Know what this preview is before you begin</h1>
         <ul>{disclosure.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -134,7 +130,7 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
       </section>
     </div>}
     {resetOpen && <div className="modal-backdrop" role="presentation">
-      <section className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title" data-feedback-id="demo.reset-dialog">
+      <section ref={resetDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title" tabIndex={-1} data-feedback-id="demo.reset-dialog">
         <p className="eyebrow">DESTRUCTIVE ACTION</p><h2 id="demo-reset-title">Reset this browser-local demo?</h2>
         <p>Reset restores the original synthetic starter records and permanently removes changes made in this browser.</p>
         <button type="button" className="secondary-button" onClick={() => storage.downloadExport()}><Download /> Export before reset</button>
