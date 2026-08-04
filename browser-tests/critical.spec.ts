@@ -283,7 +283,7 @@ test.describe("critical production browser journeys", () => {
     await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
     expect(errors).toEqual([]);
   });
-  test("Whatâ€™s New remains keyboard-operable with reduced motion", async ({ page }, testInfo) => {
+  test("What’s New remains keyboard-operable with reduced motion", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.emulateMedia({ reducedMotion: "reduce" }); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
     await expect(page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).resolves.toBeTruthy(); const trigger = page.getByRole("button", { name: /Open What/ }); await trigger.click();
