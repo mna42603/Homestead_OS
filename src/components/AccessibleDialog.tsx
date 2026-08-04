@@ -63,6 +63,7 @@ export function useModalSurface(
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (modalStack.at(-1) !== token) return;
+      if (event.key === "Escape" && document.querySelector("[data-escape-dismiss]")) return;
       if (event.key === "Escape" && options.closeOnEscape !== false) {
         event.preventDefault();
         event.stopPropagation();

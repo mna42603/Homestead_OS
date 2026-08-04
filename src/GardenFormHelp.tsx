@@ -92,7 +92,7 @@ export function HelpTip({ label, children }: { label: string; children: ReactNod
   }, [open]);
   return <span className="help-tip" onClick={stop}>
     <button type="button" className="help-trigger" aria-label={`Help for ${label}`} aria-expanded={open} aria-controls={id} onPointerDown={stop} onClick={(event) => { stop(event); setOpen((value) => !value); }}><CircleHelp /></button>
-    {open && <span className="help-popover" id={id} role="note"><b>{label}</b><span>{children}</span></span>}
+    {open && <span className="help-popover" id={id} role="note" data-escape-dismiss><b>{label}</b><span>{children}</span></span>}
   </span>;
 }
 

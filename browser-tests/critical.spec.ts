@@ -91,6 +91,17 @@ test.describe("critical production browser journeys", () => {
     const methods = tabs.getByRole("tab", { name: "Methods & environments" }); await expect(methods).toHaveAttribute("aria-selected", "true"); await expect(methods).toBeFocused(); await expect(page).toHaveURL(/#garden\/settings\/methods$/);
     await page.reload(); await expect(methods).toHaveAttribute("aria-selected", "true"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy(); expect(errors).toEqual([]);
   });
+  test("Garden growing-area setup opens, explains fields, and cancels without creating a record", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden");
+    const trigger = page.getByRole("button", { name: "Add growing area" }); await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Add a growing area" }); await expect(dialog).toBeVisible();
+    const help = dialog.getByRole("button", { name: "Help for Growing category" }); await help.click();
+    await expect(dialog.getByRole("note")).toContainText("Categories group similar growing setups");
+    await page.keyboard.press("Escape"); await expect(dialog.getByRole("note")).toHaveCount(0); await expect(help).toBeFocused();
+    await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
+    expect(errors).toEqual([]);
+  });
   test("What’s New records completion and explains unavailable anchors after navigation", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
