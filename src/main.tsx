@@ -14,17 +14,7 @@ import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
 import "./gardenModalLayout.css";
-import "./landMapMobileTypography.css";
-import "./landMapFullscreenActionLabels.css";
-import "./locationDirectoryMobileTypography.css";
-import "./livestockProductionMobileTypography.css";
-import "./livestockHousingMobileTypography.css";
-import "./livestockGroupsMobileTypography.css";
-import "./livestockCareMobileTypography.css";
-import "./livestockBreedingMobileTypography.css";
-import "./livestockHealthMobileTypography.css";
-import "./livestockPageMobileActionLabels.css";
-import "./pageTitleMobileActionLabels.css";
+import "./mobileInteractionContracts.css";
 import "./gardenModalViewport.css";
 import "./modulePageActions.css";
 

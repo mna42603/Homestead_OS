@@ -1,0 +1,325 @@
+/* Shared phone readability and touch-target contract. Module sheets may scope selectors,
+   but use these values instead of introducing competing mobile floors. */
+:root {
+  --phone-readable-text: 15px;
+  --phone-supporting-text: 12px;
+  --phone-control-text: 16px;
+  --phone-action-text: 15px;
+  --phone-readable-line-height: 1.45;
+  --phone-control-line-height: 1.4;
+  --phone-touch-target: 44px;
+}
+
+@media (max-width: 620px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+  select,
+  textarea {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-control-text);
+    line-height: var(--phone-control-line-height);
+  }
+
+  .search {
+    min-height: var(--phone-touch-target);
+    height: var(--phone-touch-target);
+  }
+
+  .search input {
+    min-height: 0;
+    font-size: var(--phone-control-text);
+  }
+
+  .primary,
+  .control-primary,
+  .modal-actions > button,
+  .settings-readiness-open,
+  .module-settings-tabs button {
+    min-height: var(--phone-touch-target);
+  }
+
+  /* Overview’s routine primary action remains labelled rather than becoming an unexplained icon. */
+  .welcome {
+    gap: 10px;
+  }
+
+  .welcome > div {
+    min-width: 0;
+  }
+  .welcome .primary {
+    width: auto;
+    height: auto;
+    flex-basis: auto;
+    padding: 11px 14px;
+    font-size: var(--phone-action-text) !important;
+    line-height: 1.2;
+  }
+  /* Shared Overview and summary-card reading content uses the same phone floor. */
+  .welcome span,
+  .section-head p,
+  .chore h3,
+  .chore p,
+  .module-card h3,
+  .module-card p,
+  .local-card strong,
+  .local-card small,
+  .weather-main span,
+  .weather-note b,
+  .weather-note small,
+  .privacy-note {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+  .ui-mobile-readable { font-size: var(--phone-readable-text); line-height: var(--phone-readable-line-height); }
+  .ui-mobile-supporting { font-size: var(--phone-supporting-text); line-height: var(--phone-readable-line-height); }
+  .ui-mobile-control { min-height: var(--phone-touch-target); font-size: var(--phone-control-text); line-height: var(--phone-control-line-height); }
+  .ui-touch-target { min-width: var(--phone-touch-target); min-height: var(--phone-touch-target); }
+}
+/* Migrated module exceptions: selectors express surface semantics; values use the shared contract. */
+/* The map stays dense, but its operational labels remain readable on phones. */
+@media (max-width: 700px) {
+  .landmap-page .landmap-heading p,
+  .landmap-page .landmap-warning p,
+  .landmap-page .landmap-location label,
+  .landmap-page .landmap-location label small,
+  .landmap-page .landmap-status,
+  .landmap-page .landmap-status small,
+  .landmap-page .landmap-toolbar label,
+  .landmap-page .landmap-toolbar p,
+  .landmap-page .landmap-list b,
+  .landmap-page .landmap-list small,
+  .landmap-page .landmap-list > p,
+  .landmap-page .coordinate-editor label,
+  .landmap-page .saved-location > div b,
+  .landmap-page .saved-location > div small,
+  .landmap-page .saved-location > div p,
+  .landmap-page .saved-location > a {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .landmap-page .landmap-location input,
+  .landmap-page .landmap-location select,
+  .landmap-page .landmap-toolbar input,
+  .landmap-page .landmap-toolbar select,
+  .landmap-page .coordinate-editor input,
+  .landmap-page .coordinate-editor select {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-control-text);
+    line-height: 1.35;
+  }
+
+  .landmap-page .landmap-location button,
+  .landmap-page .landmap-toolbar button,
+  .landmap-page .landmap-view-controls button {
+    height: auto;
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: 1.35;
+  }
+
+  .landmap-page .saved-location > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--phone-touch-target);
+  }
+}
+
+/* Keep the two map modes identifiable when fullscreen controls collapse on phones. */
+@media (max-width: 700px) {
+  .landmap-workspace.fullscreen .landmap-view-controls .landmap-mode-control {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 620px) {
+  .location-directory label,
+  .location-directory > header > span,
+  .location-directory .location-results small,
+  .location-directory .location-message,
+  .location-directory .location-detail > small {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .location-directory input,
+  .location-directory select,
+  .location-directory textarea,
+  .location-directory .location-results > button,
+  .location-directory .location-create > button,
+  .location-directory .location-actions > button {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-control-text);
+    line-height: var(--phone-control-line-height);
+  }
+
+  .location-directory .location-results > button {
+    padding: 11px 12px;
+  }
+}
+
+@media (max-width: 620px) {
+  .production-panel .production-heading p,
+  .production-panel .production-summary small,
+  .production-panel .production-summary p,
+  .production-panel .production-cohorts b,
+  .production-panel .production-cohorts small,
+  .production-panel .production-cohorts span,
+  .production-panel .production-entries b,
+  .production-panel .production-entries small {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .production-panel .production-heading button,
+  .production-panel .production-entries button {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+}
+
+@media (max-width: 620px) {
+  .housing-panel .housing-move-form label,
+  .housing-panel .housing-subjects small,
+  .housing-panel .housing-subjects span,
+  .housing-panel .housing-history small,
+  .housing-panel .housing-history span,
+  .housing-panel [role="status"] {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .housing-panel .housing-move-form select,
+  .housing-panel .housing-move-form input,
+  .housing-panel .housing-move-form button,
+  .housing-panel .housing-subjects button {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-control-text);
+    line-height: var(--phone-control-line-height);
+  }
+}
+
+@media (max-width: 620px) {
+  .livestock-page .livestock-actions > button:not(.primary),
+  .livestock-page .group-row > button {
+    width: auto;
+    height: auto;
+    padding: 10px 12px;
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+
+  .livestock-page .group-row h3,
+  .livestock-page .group-row p,
+  .livestock-page .group-row small,
+  .livestock-page .group-row b {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+}
+
+@media (max-width: 620px) {
+  .care-panel .care-heading p,
+  .care-panel .care-work small,
+  .care-panel .care-routines b,
+  .care-panel .care-routines small,
+  .care-panel .care-routines > article > span,
+  .care-panel .care-assignees label {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .care-panel .care-heading select,
+  .care-panel .care-heading button,
+  .care-panel .care-routines button {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+}
+
+@media (max-width: 700px) {
+  .breeding-panel .breeding-heading p,
+  .breeding-panel .breeding-summary small,
+  .breeding-panel .breeding-records b,
+  .breeding-panel .breeding-records small,
+  .breeding-panel .batch-row span {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .breeding-panel .breeding-heading .primary,
+  .breeding-panel .breeding-actions button,
+  .breeding-panel .batch-row button {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+
+  .breeding-panel .breeding-heading .primary::after {
+    content: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .health-panel .health-heading p,
+  .health-panel .health-privacy b,
+  .health-panel .health-privacy small,
+  .health-panel .health-history b,
+  .health-panel .health-history small,
+  .health-panel .health-history p,
+  .health-panel .withdrawal small,
+  .health-panel .health-targets label {
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-readable-line-height);
+  }
+
+  .health-panel .health-heading .primary {
+    min-height: var(--phone-touch-target);
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+
+  .health-panel .health-heading .primary::after {
+    content: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .livestock-page .page-title .primary {
+    width: auto;
+    height: auto;
+    min-height: var(--phone-touch-target);
+    padding: 10px 12px;
+    font-size: var(--phone-readable-text);
+    line-height: var(--phone-control-line-height);
+  }
+}
+
+@media (max-width: 700px) {
+  .page-title {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .page-title > div {
+    min-width: 0;
+  }
+
+  .page-title .primary,
+  .page-title .control-primary {
+    width: auto !important;
+    min-height: 44px !important;
+    height: auto !important;
+    padding: 11px 14px !important;
+    font-size: 15px !important;
+    line-height: 1.2;
+  }
+
+  .page-title .primary svg,
+  .page-title .control-primary svg {
+    flex: 0 0 17px;
+  }
+}
