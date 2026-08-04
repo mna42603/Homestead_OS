@@ -11,7 +11,7 @@ Current coverage:
 - Overview Task-or-Event chooser, both creation forms without mutation on cancel, and focus return.
 - Calendar direct event create/cancel/focus return at 768x1024.
 - Manager-authorized Task lifecycle: current-date direct creation, open/detail dismissal, completion audit detail, and completed-list/reopen control; plus Property Add asset dialog and linked-expense save, Accounts Add account dialog, and Livestock species setup followed by individual-animal editor cancellation with trigger-focus restoration. These use a deterministic mocked local data-service context, identity, and owner account; no real local service or data is used.
-- Mobile Search match/no-match and Notifications open/dismissal, responsive containment, Setup-section keyboard navigation, and final-content clearance above the fixed mobile navigation.
+- Mobile Search match/no-match and Notifications open/dismissal plus overdue-work action, read state, and route-panel closure; responsive containment, Setup-section keyboard navigation, and final-content clearance above the fixed mobile navigation.
 - Garden Settings deep-link/tab keyboard/history behavior plus growing-area dialog, field-help Escape dismissal, cancel, and focus return at 390x844.
 - What’s New replay, missing-anchor fallback, completion persistence, reload, focus return, and keyboard operation under reduced-motion preference.
 - Browser-local demo disclosure acknowledgement, destructive-reset confirmation gating/cancel, and distinct consent-gated feedback cancellation.
