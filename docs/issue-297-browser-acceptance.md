@@ -9,7 +9,7 @@ Current coverage:
 - Responsive production shell containment and Back navigation across 320x800, 390x844, 768x1024, 1024x768, 1366x768, 1440x900, and 1920x1080.
 - Primary navigation Enter activation, canonical hash, active state, focus, Back, and Forward for Tasks, Calendar, Livestock, Garden, Property, and Weather.
 - Overview Task-or-Event chooser, both creation forms without mutation on cancel, and focus return.
-- Calendar direct event create/cancel/focus return at 768x1024.
+- Calendar direct event create/cancel/focus return plus a manager-authorized standalone event save, detail open/close, and item focus restoration at 768x1024.
 - Manager-authorized Task lifecycle: current-date direct creation, open/detail dismissal, completion audit detail, and completed-list/reopen control; plus Property Add asset dialog and linked-expense save, Accounts Add account dialog, and Livestock species setup followed by individual-animal editor cancellation with trigger-focus restoration. These use a deterministic mocked local data-service context, identity, and owner account; no real local service or data is used.
 - Mobile Search match/no-match and Notifications open/dismissal plus overdue-work action, read state, and route-panel closure; responsive containment, Setup-section keyboard navigation, and final-content clearance above the fixed mobile navigation.
 - Garden Settings deep-link/tab keyboard/history behavior plus growing-area dialog, field-help Escape dismissal, cancel, and focus return at 390x844.

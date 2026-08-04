@@ -118,7 +118,13 @@ test.describe("critical production browser journeys", () => {
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only calendar event"); await expect(title).toHaveValue("Browser-only calendar event");
     await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
-  test("Tasks direct creation defaults to Today and cancels with focus restoration", async ({ page }, testInfo) => {
+  test("Calendar creates, opens, and closes a standalone event with focus restoration", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#calendar");
+    const walkthrough = page.getByRole("dialog", { name: /Create the right/ }); await walkthrough.getByRole("button", { name: "Skip" }).click(); const trigger = page.getByRole("button", { name: "Create event" }); await trigger.click();
+    const form = page.getByRole("dialog", { name: /Add to calendar/ }); await form.getByRole("textbox", { name: "Title" }).fill("Browser lifecycle event"); await form.getByRole("button", { name: "Save event" }).click(); await expect(form).toHaveCount(0);
+    const item = page.getByRole("button", { name: /Browser lifecycle event/ }); await expect(item).toBeVisible(); await item.click(); const detail = page.getByRole("dialog", { name: "Browser lifecycle event" }); await expect(detail).toContainText("Calendar event"); await detail.getByRole("button", { name: "Close event details" }).click(); await expect(detail).toHaveCount(0); await expect(item).toBeFocused(); expect(errors).toEqual([]);
+  });  test("Tasks direct creation defaults to Today and cancels with focus restoration", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#tasks");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click(); await expect(walkthrough).toHaveCount(0);
