@@ -25,27 +25,27 @@ afterEach(() => {
 describe("Property asset editor", () => {
   it("opens as a dialog and restores the Add asset trigger after Escape", async () => {
     await act(async () => root.render(<PropertyPage />));
-    const trigger = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
     trigger.focus();
 
     await act(async () => trigger.click());
-    const dialog = host.querySelector<HTMLFormElement>(".asset-modal")!;
+    const dialog = document.querySelector<HTMLFormElement>(".asset-modal")!;
     expect(dialog.getAttribute("role")).toBe("dialog");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.getAttribute("aria-label")).toBe("Add a farm asset");
     expect(document.activeElement).toBe(dialog.querySelector('[aria-label="Close asset editor"]'));
 
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector(".asset-modal")).toBeNull();
+    expect(document.querySelector(".asset-modal")).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
 
   it("keeps optional asset details out of the truthful first-save path", async () => {
     await act(async () => root.render(<PropertyPage />));
-    const trigger = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
+    const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
 
     await act(async () => trigger.click());
-    const dialog = host.querySelector<HTMLFormElement>(".asset-modal")!;
+    const dialog = document.querySelector<HTMLFormElement>(".asset-modal")!;
     const details = dialog.querySelector<HTMLDetailsElement>(".asset-editor-advanced")!;
 
     expect(details.open).toBe(false);

@@ -158,12 +158,12 @@ describe("demo disclosure experience", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
-    expect(host.textContent).toContain("Know what this preview is before you begin");
-    const enter = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("enter the demo"))!;
+    expect(document.body.textContent).toContain("Know what this preview is before you begin");
+    const enter = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("enter the demo"))!;
     await act(async () => enter.click());
     expect(active!.acknowledgementCurrent()).toBe(true);
-    expect(host.textContent).not.toContain("Know what this preview is before you begin");
-    expect(host.textContent).toContain("Demo / Not Production");
+    expect(document.body.textContent).not.toContain("Know what this preview is before you begin");
+    expect(document.body.textContent).toContain("Demo / Not Production");
     await act(async () => root.unmount());
     host.remove();
   });
@@ -175,9 +175,9 @@ describe("demo disclosure experience", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
-    const dismiss = host.querySelector<HTMLButtonElement>("[aria-label='Dismiss demo notice']")!;
+    const dismiss = document.querySelector<HTMLButtonElement>("[aria-label='Dismiss demo notice']")!;
     await act(async () => dismiss.click());
-    expect(host.querySelector("[data-feedback-id='demo.disclosure-banner']")).toBeNull();
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-banner']")).toBeNull();
     expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(true);
     await act(async () => root.unmount());
     expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(false);
@@ -191,19 +191,19 @@ describe("demo disclosure experience", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
-    const details = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Details")!;
+    const details = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Details")!;
     details.focus();
 
     await act(async () => details.click());
-    expect(host.querySelector("[data-feedback-id='demo.disclosure-dialog']")).not.toBeNull();
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-dialog']")).not.toBeNull();
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector("[data-feedback-id='demo.disclosure-dialog']")).toBeNull();
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-dialog']")).toBeNull();
 
-    const reset = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Reset")!;
+    const reset = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Reset")!;
     await act(async () => reset.click());
-    expect(host.querySelector("[data-feedback-id='demo.reset-dialog']")).not.toBeNull();
+    expect(document.querySelector("[data-feedback-id='demo.reset-dialog']")).not.toBeNull();
     await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector("[data-feedback-id='demo.reset-dialog']")).toBeNull();
+    expect(document.querySelector("[data-feedback-id='demo.reset-dialog']")).toBeNull();
     expect(details).toBe(document.activeElement);
     await act(async () => root.unmount());
     host.remove();

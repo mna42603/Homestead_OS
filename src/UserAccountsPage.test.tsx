@@ -68,11 +68,11 @@ function setInput(input: HTMLInputElement, value: string) {
 describe("account creation guidance", () => {
   it("dismisses the account form with Escape", async () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
+    const add = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
 
     add.focus();
     await act(async () => { add.click(); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const dialog = host.querySelector<HTMLFormElement>(".account-modal")!;
+    const dialog = document.querySelector<HTMLFormElement>(".account-modal")!;
     expect(dialog).not.toBeNull();
     expect(dialog.getAttribute("role")).toBe("dialog");
     expect(dialog.getAttribute("aria-modal")).toBe("true");
@@ -81,24 +81,24 @@ describe("account creation guidance", () => {
 
     await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-    expect(host.querySelector(".account-modal")).toBeNull();
+    expect(document.querySelector(".account-modal")).toBeNull();
     expect(document.activeElement).toBe(add);
   });
 
   it("does not promise unsupported VPN sign-in after creating an account", async () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
-    const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
+    const add = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
     await act(async () => add.click());
-    expect(host.textContent).toContain("Choose the person");
-    const profile = host.querySelector<HTMLDetailsElement>("details.account-profile-details");
+    expect(document.body.textContent).toContain("Choose the person");
+    const profile = document.querySelector<HTMLDetailsElement>("details.account-profile-details");
     expect(profile?.open).toBe(false);
     expect(profile?.querySelector("summary")?.textContent).toContain("Optional profile details");
-    const inputs = [...host.querySelectorAll<HTMLInputElement>(".account-modal input")];
+    const inputs = [...document.querySelectorAll<HTMLInputElement>(".account-modal input")];
     await act(async () => { setInput(inputs[0], "Taylor"); setInput(inputs[1], "taylor"); setInput(inputs[2], "correct-horse-battery"); });
-    await act(async () => { host.querySelector<HTMLFormElement>(".account-modal")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
+    await act(async () => { document.querySelector<HTMLFormElement>(".account-modal")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mocks.createAccount).toHaveBeenCalled();
-    expect(host.textContent).toContain("configured local account service");
-    expect(host.textContent).not.toContain("VPN-connected device");
+    expect(document.body.textContent).toContain("configured local account service");
+    expect(document.body.textContent).not.toContain("VPN-connected device");
   });
 
   it("returns an expired session to sign-in instead of showing a service outage", async () => {
@@ -106,8 +106,8 @@ describe("account creation guidance", () => {
 
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
 
-    expect(host.textContent).toContain("Sign in to manage users");
-    expect(host.textContent).not.toContain("Account service unavailable");
-    expect(host.textContent).not.toContain("Start the local account service");
+    expect(document.body.textContent).toContain("Sign in to manage users");
+    expect(document.body.textContent).not.toContain("Account service unavailable");
+    expect(document.body.textContent).not.toContain("Start the local account service");
   });
 });

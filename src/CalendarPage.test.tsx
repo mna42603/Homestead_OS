@@ -26,16 +26,16 @@ afterEach(async () => root.unmount());
 describe("Calendar event form", () => {
   it("keeps event essentials visible and places optional planning controls in a collapsed disclosure", async () => {
     await act(async () => root.render(<CalendarPage />));
-    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
+    const addEvent = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
     await act(async () => addEvent?.click());
 
-    const dialog = host.querySelector<HTMLElement>('.event-form[role="dialog"]');
+    const dialog = document.querySelector<HTMLElement>('.event-form[role="dialog"]');
     expect(dialog?.getAttribute("aria-modal")).toBe("true");
     expect(dialog?.getAttribute("aria-labelledby")).toBe("calendar-event-form-title");
     expect(document.getElementById("calendar-event-form-title")?.textContent).toBe("Add to calendar");
-    expect(host.textContent).toContain("Add the event, where it happens, and when it starts.");
-    expect(host.querySelector<HTMLInputElement>('input[required][aria-describedby="event-title-guidance"]')).toBeTruthy();
-    const advanced = host.querySelector<HTMLDetailsElement>("details.event-form-advanced");
+    expect(document.body.textContent).toContain("Add the event, where it happens, and when it starts.");
+    expect(document.querySelector<HTMLInputElement>('input[required][aria-describedby="event-title-guidance"]')).toBeTruthy();
+    const advanced = document.querySelector<HTMLDetailsElement>("details.event-form-advanced");
     expect(advanced?.open).toBe(false);
     expect(advanced?.querySelector("summary")?.textContent).toContain("More planning options");
     expect(advanced?.textContent).toContain("Visibility");
@@ -45,14 +45,14 @@ describe("Calendar event form", () => {
 
   it("dismisses the event form with Escape and returns focus to its trigger", async () => {
     await act(async () => root.render(<CalendarPage />));
-    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
+    const addEvent = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
     expect(addEvent).toBeTruthy();
 
     await act(async () => addEvent?.click());
-    expect(host.querySelector(".event-form")).toBeTruthy();
+    expect(document.querySelector(".event-form")).toBeTruthy();
 
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector(".event-form")).toBeNull();
+    expect(document.querySelector(".event-form")).toBeNull();
     expect(document.activeElement).toBe(addEvent);
   });
 
@@ -78,11 +78,11 @@ describe("Calendar event form", () => {
       location: "",
     });
     await act(async () => root.render(<CalendarPage />));
-    const eventButton = [...host.querySelectorAll<HTMLButtonElement>(".calendar-item.event")].find((button) => button.textContent?.includes("Restore calendar event focus"))!;
+    const eventButton = [...document.querySelectorAll<HTMLButtonElement>(".calendar-item.event")].find((button) => button.textContent?.includes("Restore calendar event focus"))!;
 
     await act(async () => eventButton.click());
-    const dialog = host.querySelector<HTMLElement>('[role="dialog"]')!;
-    const close = host.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')!;
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const close = document.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')!;
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     expect(dialog.getAttribute("aria-labelledby")).toBe("calendar-event-detail-title");
     expect(document.getElementById("calendar-event-detail-title")?.textContent).toBe("Restore calendar event focus");
@@ -92,7 +92,7 @@ describe("Calendar event form", () => {
 
     await act(async () => eventButton.click());
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
-    expect(host.querySelector(".record-detail")).toBeNull();
+    expect(document.querySelector(".record-detail")).toBeNull();
     expect(document.activeElement).toBe(eventButton);
   });
 });
