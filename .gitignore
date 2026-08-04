@@ -7,3 +7,6 @@ target/
 *.tsbuildinfo
 .env
 .tmp-edge-garden/
+
+playwright-report/
+test-results/

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Sparkles, X } from "lucide-react";
 import { useModalSurface } from "./components/AccessibleDialog";
 import { completeWalkthroughRelease, saveWalkthroughProgress, walkthroughStepFor, type WalkthroughRelease } from "./walkthrough";
@@ -15,7 +16,7 @@ export function Walkthrough({ release, onFinish }: Props) {
   const current = release.steps[step]!;
   const anchorAvailable = typeof document !== "undefined" && Boolean(document.querySelector(current.anchor));
   const go = (next: number) => { saveWalkthroughProgress(release, next); setStep(next); };
-  return <div className="modal-backdrop walkthrough-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) finish(); }}>
+  return createPortal(<div className="modal-backdrop walkthrough-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) finish(); }}>
     <section ref={dialogRef} className="modal walkthrough-card" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="walkthrough-title" onMouseDown={(event) => event.stopPropagation()}>
       <button type="button" className="modal-close" aria-label="Close What’s New" onClick={finish}><X /></button>
       <span className="eyebrow"><Sparkles /> What’s New · {release.version}</span>
@@ -29,5 +30,5 @@ export function Walkthrough({ release, onFinish }: Props) {
         {step < release.steps.length - 1 ? <button type="button" className="primary" onClick={() => go(step + 1)}>Next<ArrowRight /></button> : <button type="button" className="primary" onClick={finish}>Done</button>}
       </div>
     </section>
-  </div>;
+  </div>, document.body);
 }

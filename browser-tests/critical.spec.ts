@@ -1,0 +1,59 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const profile = { name: "Browser QA Homestead", postalCode: "78624", interests: ["garden", "livestock", "property"], practices: { animals: [], garden: [], property: [] } };
+const viewports = [
+  { name: "phone-320", width: 320, height: 800 }, { name: "phone-390", width: 390, height: 844 },
+  { name: "tablet-768", width: 768, height: 1024 }, { name: "tablet-landscape", width: 1024, height: 768 },
+  { name: "desktop-1366", width: 1366, height: 768 }, { name: "desktop-1440", width: 1440, height: 900 }, { name: "desktop-1920", width: 1920, height: 1080 },
+];
+
+async function fixture(page: Page) {
+  await page.addInitScript((value) => {
+    localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value));
+    localStorage.setItem("homestead.walkthrough.v1", JSON.stringify({ version: 1, completedReleaseIds: ["2026-08-create-and-feedback"], progress: null }));
+  }, profile);
+}
+async function overflow(page: Page) {
+  return page.evaluate(() => [...document.querySelectorAll<HTMLElement>("*")].map((element) => ({ tag: element.tagName, className: element.className, right: Math.ceil(element.getBoundingClientRect().right), width: window.innerWidth })).filter((item) => item.right > item.width + 1).slice(0, 12));
+}
+function consoleAudit(page: Page) {
+  const errors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+test.describe("critical production browser journeys", () => {
+  test("shell routes remain contained across the required viewport matrix", async ({ page }) => {
+    const errors = consoleAudit(page); await fixture(page);
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport); await page.goto("/#overview");
+      await expect(page.getByRole("heading", { name: /Welcome to Browser QA Homestead/ })).toBeVisible();
+      expect(await overflow(page)).toEqual([]);
+      await page.goto("/#tasks"); await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+      expect(await overflow(page)).toEqual([]);
+      await page.goBack(); await expect(page.getByRole("heading", { name: /Welcome to Browser QA Homestead/ })).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+
+  test("Overview Create distinguishes task and calendar event before mutation", async ({ page }) => {
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
+    const trigger = page.getByRole("button", { name: "Create task or event" }); await expect(trigger).toBeVisible(); await trigger.click();
+    const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("What do you want to create?");
+    await expect(dialog.getByRole("button", { name: /Task/ })).toBeVisible(); await expect(dialog.getByRole("button", { name: /Calendar event/ })).toBeVisible();
+    await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+
+  test("What’s New replays locally with keyboard controls and returns focus", async ({ page }) => {
+    const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
+    const trigger = page.getByRole("button", { name: "Open What’s New" }); await trigger.click();
+    const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("Create the right record");
+    await dialog.getByRole("button", { name: "Next" }).click(); await expect(dialog).toContainText("Tasks are for work");
+    await dialog.getByRole("button", { name: "Back" }).click(); await expect(dialog).toContainText("Create the right record");
+    await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
+    expect(errors).toEqual([]);
+  });
+});
