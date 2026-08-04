@@ -78,7 +78,7 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
   };
 }
 function readAll() {
-  const authoritative = productionDataPlatform.readCollection<CalendarEvent>("calendar");
+  const authoritative = productionDataPlatform.readSourceCollection<CalendarEvent>("calendar", key);
   if (authoritative) return authoritative.map(migrate);
   try {
     const value = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<CalendarEvent> & { id: string; title: string }>;

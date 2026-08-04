@@ -117,7 +117,7 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "identity", test: exact(["hearthland.authorization.v1"]) },
   { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1", "homestead.onboarding.location.v1", "homestead.onboarding.progress.v1"]) },
   { owner: "tasks", test: exact(["homestead.chores.v1"]) },
-  { owner: "calendar", test: exact(["hearthland.calendar.events.v1"]) },
+  { owner: "calendar", test: exact(["hearthland.calendar.events.v1", "hearthland.event-plans.v1"]) },
   { owner: "scheduling", test: exact(["hearthland.schedule.v2"]) },
   { owner: "audit", test: exact(["hearthland.audit.v1"]) },
   { owner: "garden", test: prefix("hearthland.garden.") },

@@ -40,6 +40,7 @@ import { controlClass } from "./controlSystem";
 import { useModalSurface } from "./components/AccessibleDialog";
 import { OperationalState } from "./OperationalState";
 import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
+import { createEventPlan } from "./eventPlans";
 import "./calendar.css";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -86,7 +87,10 @@ export function CalendarPage() {
     [participantFilter, setParticipantFilter] = useState(""),
     [showArchived, setShowArchived] = useState(false),
     [maintenanceOnly, setMaintenanceOnly] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [planMode, setPlanMode] = useState(false),
+    [planStageTitle, setPlanStageTitle] = useState(""),
+    [planStageOffsetDays, setPlanStageOffsetDays] = useState("-7");
   const addEventTriggerRef = useRef<HTMLButtonElement>(null);
   const formTriggerRef = useRef<HTMLElement | null>(null);
   const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -215,14 +219,13 @@ export function CalendarPage() {
     [week],
   );
   function openCreate(event: React.MouseEvent<HTMLButtonElement>) {
-    formTriggerRef.current = event.currentTarget;
-    setDraft(blank());
-    setMode("create");
-    setSelected(null);
-    setError("");
+    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(false); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setMode("create"); setSelected(null); setError("");
+  }
+  function openCreatePlan(event: React.MouseEvent<HTMLButtonElement>) {
+    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(true); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setMode("create"); setSelected(null); setError("");
   }
   function closeForm() {
-    setMode(null);
+    setMode(null); setPlanMode(false);
   }
   function openDisplay(item: Display, trigger: HTMLButtonElement) {
     if (item.kind === "task") {
@@ -306,7 +309,9 @@ export function CalendarPage() {
       linkedTaskIds: [],
       location: draft.location,
     };
-    if (mode === "edit" && selected) updateEvent(selected.id, input);
+    if (planMode && mode === "create") {
+      try { const offsetDays = Number(planStageOffsetDays); if (!Number.isInteger(offsetDays)) throw new Error("Preparation timing must be whole days."); createEventPlan({ title: input.title, attendeeSummary: input.description, internalNotes: "", startDate: input.startDate, startTime: input.startTime, allDay: input.allDay, location: input.location, visibility: input.visibility, participantIds: input.participantIds, stages: planStageTitle.trim() ? [{ id: crypto.randomUUID(), title: planStageTitle.trim(), instructions: "", kind: offsetDays < 0 ? "before" : offsetDays > 0 ? "after" : "day-of", offsetMinutes: offsetDays * 1440, time: "", assigneeIds: [], categoryId: input.categoryId, priority: "normal", visibility: input.visibility, estimatedMinutes: null, checklist: [], enabled: true }] : [] }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Event Plan could not be saved."); return; }
+    } else if (mode === "edit" && selected) updateEvent(selected.id, input);
     else createEvent(input);
     closeForm();
     setSelected(null);
@@ -336,6 +341,7 @@ export function CalendarPage() {
             view.
           </p>
         </div>
+        <div className="calendar-page-actions">
         <button
           ref={addEventTriggerRef}
           className={controlClass("primary")}
@@ -345,6 +351,8 @@ export function CalendarPage() {
           <CirclePlus />
           Create event
         </button>
+        <button className={controlClass("secondary")} type="button" onClick={openCreatePlan}>Plan event work</button>
+        </div>
       </section>
       {error && (
         <p className="form-error" role="alert">
@@ -638,10 +646,10 @@ export function CalendarPage() {
               <X />
             </button>
             <span className="eyebrow">
-              {mode === "edit" ? "Edit event" : "New event"}
+              {mode === "edit" ? "Edit event" : planMode ? "New Event Plan" : "New event"}
             </span>
             <h2 id="calendar-event-form-title">
-              {mode === "edit" ? "Update event" : "Add to calendar"}
+              {mode === "edit" ? "Update event" : planMode ? "Plan an event and its work" : "Add to calendar"}
             </h2>
             <div className="form-grid">
               <p className="task-form-intro wide">
@@ -663,6 +671,7 @@ export function CalendarPage() {
                   Use a clear name people will recognize in the shared calendar.
                 </small>
               </label>
+              {planMode && <section className="wide event-plan-stage"><h3>Preparation work <span className="task-field-optional">Optional</span></h3><p>Start with the event. Add one preparation Task now or leave it blank and add work later.</p><label>First preparation Task<input value={planStageTitle} onChange={(e) => setPlanStageTitle(e.target.value)} placeholder="Mow arrival path" /></label><label>Days before / after event<input type="number" value={planStageOffsetDays} onChange={(e) => setPlanStageOffsetDays(e.target.value)} /><small>Use a negative value before, 0 for day-of, or a positive value after. This Task stays no more visible than the event.</small></label></section>}
               <label className="wide">
                 Description{" "}
                 <span className="task-field-optional">Optional</span>

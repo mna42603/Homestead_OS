@@ -28,3 +28,5 @@
 
 /* Calendar day cards are content, not application-shell sticky bars. */
 .calendar-day header{height:auto;background:transparent;position:static;top:auto;z-index:auto}
+
+.calendar-page-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.event-plan-stage{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-soft,#f3f5f0)}.event-plan-stage h3{margin:0 0 4px}.event-plan-stage p{margin:0 0 10px;color:var(--muted,#5d6a62)}.event-plan-stage label{margin-top:8px}

@@ -95,4 +95,13 @@ describe("Calendar event form", () => {
     expect(document.querySelector(".record-detail")).toBeNull();
     expect(document.activeElement).toBe(eventButton);
   });
+  it("offers Event Plan creation without replacing the fast standalone event path", async () => {
+    await act(async () => root.render(<CalendarPage />));
+    const plan = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Plan event work")!;
+    await act(async () => plan.click());
+    expect(document.getElementById("calendar-event-form-title")?.textContent).toBe("Plan an event and its work");
+    expect(document.body.textContent).toContain("Preparation work");
+    expect(document.body.textContent).toContain("First preparation Task");
+    expect(document.body.textContent).toContain("no more visible than the event");
+  });
 });

@@ -5,7 +5,7 @@ import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { addDateOnly, currentTimeZone } from "./canonicalValues";
 
 export type RecurrenceRule = "none" | "daily" | "weekly" | "monthly" | "interval";
-export type ScheduleSource = "manual" | "livestock" | "garden" | "property" | "poultry";
+export type ScheduleSource = "manual" | "livestock" | "garden" | "property" | "poultry" | "events";
 export type ScheduleState = "open" | "awaiting_verification" | "completed" | "needs_rework" | "archived";
 export type ScheduleItem = {
   farmContextId: string;

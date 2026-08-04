@@ -121,6 +121,16 @@ test.describe("critical production browser journeys", () => {
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only calendar event"); await expect(title).toHaveValue("Browser-only calendar event");
     await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
+  test("Calendar Event Plan creates one scheduled event and visibility-bounded preparation work", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Event Plan authority uses the production fixture.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#calendar");
+    const walkthrough = page.getByRole("dialog", { name: /Create the right/ }); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByRole("button", { name: "Plan event work" }).click();
+    const dialog = page.getByRole("dialog", { name: "Plan an event and its work" }); await dialog.getByRole("textbox", { name: "Title" }).fill("Browser festival");
+    await dialog.getByLabel("First preparation Task").fill("Set up signs"); await dialog.getByLabel("Days before / after event").fill("0");
+    await dialog.getByRole("button", { name: "Save event" }).click(); await expect(dialog).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Browser festival/ })).toBeVisible(); await expect(page.getByRole("button", { name: /Set up signs/ })).toBeVisible(); expect(errors).toEqual([]);
+  });
   test("Calendar week-start setting persists and reorders only the displayed week", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Settings persistence uses the production authority fixture.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#setup/profile");
