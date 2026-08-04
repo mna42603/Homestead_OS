@@ -40,7 +40,7 @@ import { controlClass } from "./controlSystem";
 import { useModalSurface } from "./components/AccessibleDialog";
 import { OperationalState } from "./OperationalState";
 import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
-import { createEventPlan } from "./eventPlans";
+import { createEventPlan, createEventPlanTemplate, getEventPlan, recordEventPlanReview, useEventPlanAgain, type EventPlanRecurrence } from "./eventPlans";
 import "./calendar.css";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -90,7 +90,11 @@ export function CalendarPage() {
     [error, setError] = useState(""),
     [planMode, setPlanMode] = useState(false),
     [planStageTitle, setPlanStageTitle] = useState(""),
-    [planStageOffsetDays, setPlanStageOffsetDays] = useState("-7");
+    [planStageOffsetDays, setPlanStageOffsetDays] = useState("-7"),
+    [planRecurrence, setPlanRecurrence] = useState<EventPlanRecurrence>("none"),
+    [planIntervalMonths, setPlanIntervalMonths] = useState("1"),
+    [reuseDate, setReuseDate] = useState(""),
+    [planLesson, setPlanLesson] = useState("");
   const addEventTriggerRef = useRef<HTMLButtonElement>(null);
   const formTriggerRef = useRef<HTMLElement | null>(null);
   const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -219,10 +223,10 @@ export function CalendarPage() {
     [week],
   );
   function openCreate(event: React.MouseEvent<HTMLButtonElement>) {
-    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(false); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setMode("create"); setSelected(null); setError("");
+    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(false); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
   }
   function openCreatePlan(event: React.MouseEvent<HTMLButtonElement>) {
-    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(true); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setMode("create"); setSelected(null); setError("");
+    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(true); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
   }
   function closeForm() {
     setMode(null); setPlanMode(false);
@@ -235,6 +239,7 @@ export function CalendarPage() {
       return;
     }
     detailTriggerRef.current = trigger;
+    setReuseDate(item.date); setPlanLesson("");
     setSelected(item);
   }
   function closeDetails() {
@@ -310,7 +315,13 @@ export function CalendarPage() {
       location: draft.location,
     };
     if (planMode && mode === "create") {
-      try { const offsetDays = Number(planStageOffsetDays); if (!Number.isInteger(offsetDays)) throw new Error("Preparation timing must be whole days."); createEventPlan({ title: input.title, attendeeSummary: input.description, internalNotes: "", startDate: input.startDate, startTime: input.startTime, allDay: input.allDay, location: input.location, visibility: input.visibility, participantIds: input.participantIds, stages: planStageTitle.trim() ? [{ id: crypto.randomUUID(), title: planStageTitle.trim(), instructions: "", kind: offsetDays < 0 ? "before" : offsetDays > 0 ? "after" : "day-of", offsetMinutes: offsetDays * 1440, time: "", assigneeIds: [], categoryId: input.categoryId, priority: "normal", visibility: input.visibility, estimatedMinutes: null, checklist: [], enabled: true }] : [] }); } catch (reason) { setError(reason instanceof Error ? reason.message : "Event Plan could not be saved."); return; }
+      try {
+        const offsetDays = Number(planStageOffsetDays), intervalMonths = Number(planIntervalMonths);
+        if (!Number.isInteger(offsetDays)) throw new Error("Preparation timing must be whole days.");
+        if (planRecurrence === "custom" && (!Number.isInteger(intervalMonths) || intervalMonths < 1)) throw new Error("Choose a custom recurrence in whole months.");
+        const plan = createEventPlan({ title: input.title, attendeeSummary: input.description, internalNotes: "", startDate: input.startDate, startTime: input.startTime, allDay: input.allDay, location: input.location, visibility: input.visibility, participantIds: input.participantIds, stages: planStageTitle.trim() ? [{ id: crypto.randomUUID(), title: planStageTitle.trim(), instructions: "", kind: offsetDays < 0 ? "before" : offsetDays > 0 ? "after" : "day-of", offsetMinutes: offsetDays * 1440, time: "", assigneeIds: [], categoryId: input.categoryId, priority: "normal", visibility: input.visibility, estimatedMinutes: null, checklist: [], enabled: true }] : [] });
+        if (planRecurrence !== "none") createEventPlanTemplate(plan.id, { recurrence: planRecurrence, intervalMonths });
+      } catch (reason) { setError(reason instanceof Error ? reason.message : "Event Plan could not be saved."); return; }
     } else if (mode === "edit" && selected) updateEvent(selected.id, input);
     else createEvent(input);
     closeForm();
@@ -328,6 +339,17 @@ export function CalendarPage() {
     refresh();
   }
   const detail = selected?.kind === "event" ? getEvent(selected.id) : null;
+  const linkedPlan = detail?.source === "events" && detail.sourceRecordId ? getEventPlan(detail.sourceRecordId) : null;
+  function reuseLinkedPlan() {
+    if (!linkedPlan) return;
+    try { useEventPlanAgain(linkedPlan.id, reuseDate); setSelected(null); refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "The Event Plan could not be reused."); }
+  }
+  function savePlanLesson() {
+    if (!linkedPlan) return;
+    try { recordEventPlanReview(linkedPlan.id, planLesson); setPlanLesson(""); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "The Event Plan lesson could not be saved."); }
+  }
   useModalSurface(Boolean(detail && !mode), closeDetails, detailDialogRef, detailTriggerRef);
   useModalSurface(Boolean(mode), closeForm, eventFormRef, formTriggerRef);
   return (
@@ -565,6 +587,18 @@ export function CalendarPage() {
                   : detail.source}
               </dd>
             </dl>
+            {linkedPlan && <section className="event-plan-stage">
+              <h3>Reusable Event Plan</h3>
+              <p>{linkedPlan.templateId ? `This occurrence uses template version ${linkedPlan.templateVersion ?? 1}.` : "Use this completed plan again when the same kind of event comes around."} Completed preparation Tasks stay in their historical occurrence.</p>
+              <label>Use this plan again on
+                <input aria-label="Use this Event Plan again on" type="date" value={reuseDate} onChange={(event) => setReuseDate(event.target.value)} />
+              </label>
+              <button type="button" onClick={reuseLinkedPlan}>Use this plan again</button>
+              <label>What should change next time? <span className="task-field-optional">Optional</span>
+                <textarea aria-label="Event Plan lesson" value={planLesson} onChange={(event) => setPlanLesson(event.target.value)} placeholder="Record a lesson before proposing a template update." />
+              </label>
+              <button type="button" onClick={savePlanLesson}>Save plan lesson</button>
+            </section>}
             <div className="modal-actions">
               {detail.source === "property" && detail.sourceRecordId && (
                 <button onClick={() => openAsset(detail.sourceRecordId!)}>
@@ -671,7 +705,19 @@ export function CalendarPage() {
                   Use a clear name people will recognize in the shared calendar.
                 </small>
               </label>
-              {planMode && <section className="wide event-plan-stage"><h3>Preparation work <span className="task-field-optional">Optional</span></h3><p>Start with the event. Add one preparation Task now or leave it blank and add work later.</p><label>First preparation Task<input value={planStageTitle} onChange={(e) => setPlanStageTitle(e.target.value)} placeholder="Mow arrival path" /></label><label>Days before / after event<input type="number" value={planStageOffsetDays} onChange={(e) => setPlanStageOffsetDays(e.target.value)} /><small>Use a negative value before, 0 for day-of, or a positive value after. This Task stays no more visible than the event.</small></label></section>}
+              {planMode && <section className="wide event-plan-stage">
+  <h3>Preparation work <span className="task-field-optional">Optional</span></h3>
+  <p>Start with the event. Add one preparation Task now or leave it blank and add work later.</p>
+  <label>First preparation Task<input value={planStageTitle} onChange={(e) => setPlanStageTitle(e.target.value)} placeholder="Mow arrival path" /></label>
+  <label>Days before / after event<input type="number" value={planStageOffsetDays} onChange={(e) => setPlanStageOffsetDays(e.target.value)} /><small>Use a negative value before, 0 for day-of, or a positive value after. This Task stays no more visible than the event.</small></label>
+  <label>Repeat this plan <span className="task-field-optional">Optional</span>
+    <select aria-label="Repeat this Event Plan" value={planRecurrence} onChange={(e) => setPlanRecurrence(e.target.value as EventPlanRecurrence)}>
+      <option value="none">Do not repeat</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="semiannual">Every six months</option><option value="annual">Yearly</option><option value="custom">Custom months</option>
+    </select>
+    <small>Repeat settings create a reusable template. Future occurrences keep a visible template version.</small>
+  </label>
+  {planRecurrence === "custom" && <label>Repeat every number of months<input aria-label="Custom Event Plan recurrence months" type="number" min="1" value={planIntervalMonths} onChange={(e) => setPlanIntervalMonths(e.target.value)} /></label>}
+</section>}
               <label className="wide">
                 Description{" "}
                 <span className="task-field-optional">Optional</span>

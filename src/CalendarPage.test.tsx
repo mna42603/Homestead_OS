@@ -103,5 +103,8 @@ describe("Calendar event form", () => {
     expect(document.body.textContent).toContain("Preparation work");
     expect(document.body.textContent).toContain("First preparation Task");
     expect(document.body.textContent).toContain("no more visible than the event");
+    const repeat = document.querySelector<HTMLSelectElement>("select[aria-label=\"Repeat this Event Plan\"]");
+    expect(repeat?.value).toBe("none");
+    expect([...repeat!.options].map((option) => option.value)).toEqual(["none", "monthly", "quarterly", "semiannual", "annual", "custom"]);
   });
 });
