@@ -1,4 +1,4 @@
-export const controlRoles = ["primary", "secondary", "neutral", "destructive", "link", "icon"] as const;
+export const controlRoles = ["primary", "secondary", "neutral", "warning", "destructive", "link", "icon"] as const;
 export type ControlRole = typeof controlRoles[number];
 export const controlSizes = ["standard", "compact", "touch"] as const;
 export type ControlSize = typeof controlSizes[number];

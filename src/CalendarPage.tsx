@@ -389,6 +389,7 @@ export function CalendarPage() {
           Archived
         </label>
         <button
+          className={controlClass("secondary", "compact")}
           onClick={() => {
             setKindFilter("");
             setCategoryFilter("");
@@ -402,7 +403,8 @@ export function CalendarPage() {
       <section className="week-panel">
         <div className="calendar-toolbar">
           <button
-            onClick={() =>
+            className={controlClass("secondary", "compact")}
+          onClick={() =>
               setWeek((d) => {
                 const n = new Date(d);
                 n.setDate(n.getDate() - 7);
@@ -423,11 +425,15 @@ export function CalendarPage() {
               day: "numeric",
             })}
           </h2>
-          <button onClick={() => setWeek(startOfWeek(new Date()))}>
+          <button
+            className={controlClass("secondary", "compact")}
+            onClick={() => setWeek(startOfWeek(new Date()))}
+          >
             Today
           </button>
           <button
-            onClick={() =>
+            className={controlClass("secondary", "compact")}
+          onClick={() =>
               setWeek((d) => {
                 const n = new Date(d);
                 n.setDate(n.getDate() + 7);
