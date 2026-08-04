@@ -190,7 +190,7 @@ export function FeedbackExperience({ storage }: { storage: DemoStorageRuntime })
   };
 
   return <>
-    <button type="button" className="demo-feedback-button" onClick={open} data-feedback-id="demo.feedback.open" data-feedback-type="action">
+    <button type="button" className="demo-feedback-button" onClick={open} data-feedback-id="demo.feedback.open" data-feedback-type="action" data-walkthrough-anchor="send-feedback">
       <MessageSquarePlus aria-hidden="true" /> <span>Send feedback</span>
     </button>
 

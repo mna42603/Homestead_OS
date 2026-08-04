@@ -13,6 +13,7 @@ import {
   PawPrint,
   Search,
   Settings,
+  Sparkles,
   Tractor,
   WifiOff,
   X,
@@ -50,6 +51,8 @@ import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatfor
 import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
 import "./navigationSurfaces.css";
 import { useModalSurface } from "./components/AccessibleDialog";
+import { Walkthrough } from "./WalkthroughDialog";
+import { latestWalkthroughRelease, nextWalkthroughRelease, type WalkthroughRelease } from "./walkthrough";
 
 export type { Task as Chore } from "./taskDomain";
 
@@ -131,6 +134,7 @@ export function matchingNavigationDestinations(items: NavigationEligibility[], q
 export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
+  const [walkthroughRelease, setWalkthroughRelease] = useState<WalkthroughRelease | null>(null);
   const [chores, setChores] = useState(() => loadChores(initialChores));
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
@@ -173,6 +177,15 @@ export function App() {
     const timer = window.setTimeout(() => setShowStartup(false), 1600);
     return () => window.clearTimeout(timer);
   }, [firstStart]);
+  useEffect(() => {
+    if (showStartup || !hasHomesteadProfile()) return;
+    setWalkthroughRelease(nextWalkthroughRelease());
+  }, [showStartup, homestead]);
+  useEffect(() => {
+    const refreshHomestead = () => setHomestead(loadHomesteadProfile());
+    window.addEventListener("hearthland-homestead-change", refreshHomestead);
+    return () => window.removeEventListener("hearthland-homestead-change", refreshHomestead);
+  }, []);
   useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); window.addEventListener("hearthland-assets-change",refreshTasks); window.addEventListener("hearthland-land-change",refreshTasks); return()=>{window.removeEventListener("hearthland-task-change",refreshTasks);window.removeEventListener("hearthland-assets-change",refreshTasks);window.removeEventListener("hearthland-land-change",refreshTasks)}; }, []);
   useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
@@ -380,13 +393,14 @@ export function App() {
             <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.length ? matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>) : <p className="search-empty" role="status">No available destinations match “{searchQuery.trim()}”.</p>}</div>}</label>
             <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
+          <button type="button" className="whats-new-button" aria-label="Open What’s New" onClick={() => setWalkthroughRelease(latestWalkthroughRelease())}><Sparkles /> <span>What’s New</span></button>
           <div className="avatar">{avatar}</div>
         </header>
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
-            <SetupPage tab={setupTabForRoute(route)} />
+            <SetupPage tab={setupTabForRoute(route)} onReplayWalkthrough={() => setWalkthroughRelease(latestWalkthroughRelease())} />
           ) : scopedSettings ? (
             <ModuleSettingsPage {...scopedSettings} />
           ) : route === "tasks" ? (
@@ -415,7 +429,7 @@ export function App() {
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
                   aria-label="Create task or event"
-                  data-feedback-id="page.overview.primary-action"
+                  data-feedback-id="page.overview.primary-action" data-walkthrough-anchor="overview-create"
                   ref={composerTriggerRef}
                   onClick={() => setComposerMode("chooser")}
                 >
@@ -496,6 +510,8 @@ export function App() {
           )}
         </div>
       </main>
+
+      <Walkthrough release={walkthroughRelease} onFinish={() => setWalkthroughRelease(null)} />
 
       {composerMode && (
         <div className="modal-backdrop" onMouseDown={closeComposer}>
