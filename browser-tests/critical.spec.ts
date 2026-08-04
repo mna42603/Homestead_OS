@@ -74,6 +74,17 @@ test.describe("critical production browser journeys", () => {
     await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
+  test("What’s New records completion and explains unavailable anchors after navigation", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
+    const trigger = page.getByRole("button", { name: "Open What’s New" }); await trigger.click();
+    const dialog = page.getByRole("dialog"); await dialog.getByRole("button", { name: "Next" }).click();
+    await expect(dialog.getByRole("status")).toContainText("This control is not available in the current view");
+    await dialog.getByRole("button", { name: "Next" }).click(); await dialog.getByRole("button", { name: "Next" }).click();
+    await dialog.getByRole("button", { name: "Done" }).click(); await expect(dialog).toHaveCount(0);
+    await page.reload(); await expect(page.getByRole("dialog")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
   test("What’s New replays locally with keyboard controls and returns focus", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
