@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
+import { countRemaining, isPrimaryNavigationRouteActive, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
 import type { NavigationEligibility } from './navigationEligibility';
 import { parseChores } from './choreStorage';
 
@@ -43,6 +43,31 @@ describe('module Settings routes', () => {
   });
 });
 
+describe('primary navigation selection', () => {
+  const setup = { moduleId: 'module.setup', route: 'setup/profile' } as NavigationEligibility;
+  const livestock = { moduleId: 'module.livestock', route: 'livestock' } as NavigationEligibility;
+  const garden = { moduleId: 'module.garden', route: 'garden' } as NavigationEligibility;
+
+  it('uses one active-route rule for setup, record sub-routes, and module settings', () => {
+    expect(isPrimaryNavigationRouteActive(setup, 'setup/backup')).toBe(true);
+    expect(isPrimaryNavigationRouteActive(livestock, 'animal-profile')).toBe(true);
+    expect(isPrimaryNavigationRouteActive(garden, 'garden/settings/methods')).toBe(true);
+    expect(isPrimaryNavigationRouteActive(garden, 'property')).toBe(false);
+
+    const primary = [
+      { moduleId: 'module.shell', route: 'overview' }, { moduleId: 'module.setup', route: 'setup/profile' },
+      { moduleId: 'module.tasks', route: 'tasks' }, { moduleId: 'module.calendar', route: 'calendar' },
+      livestock, garden, { moduleId: 'module.property', route: 'property' }, { moduleId: 'module.weather', route: 'weather-history' },
+    ] as NavigationEligibility[];
+    [
+      ['overview', 'module.shell'], ['setup/backup', 'module.setup'], ['tasks', 'module.tasks'], ['calendar', 'module.calendar'],
+      ['animal-profile', 'module.livestock'], ['garden/settings/climate', 'module.garden'], ['property/settings/assets', 'module.property'], ['weather-history', 'module.weather'],
+    ].forEach(([route, moduleId]) => {
+      const selected = primary.filter((item) => isPrimaryNavigationRouteActive(item, route));
+      expect(selected.map((item) => item.moduleId)).toEqual([moduleId]);
+    });
+  });
+});
 describe('notification route synchronization', () => {
   it('closes a transient notification panel after navigation but preserves its state otherwise', () => {
     expect(notificationPanelOpenForRouteChange(true, true)).toBe(false);

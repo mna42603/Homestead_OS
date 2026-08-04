@@ -20,9 +20,21 @@ type RouteDefinition = Omit<NavigationEligibility, "allowed" | "reason"> & {
 };
 
 const everyClient: readonly NavigationClient[] = ["desktop", "responsive", "mobile", "native"];
+const moduleSettingsSections: Record<string, readonly string[]> = {
+  garden: ["getting-started", "areas", "methods", "climate"],
+  livestock: ["getting-started", "species", "tracking", "care"],
+  property: ["getting-started", "locations", "assets", "receipts"],
+};
+
+function canonicalModuleSettingsRoute(route: string) {
+  const match = /^(garden|livestock|property)\/settings(?:\/([a-z-]+))?$/.exec(route);
+  if (!match) return route;
+  const [, scope, section] = match;
+  return section && !moduleSettingsSections[scope].includes(section) ? `${scope}/settings` : route;
+}
 const routes: Record<string, RouteDefinition> = {
   "module.shell": { moduleId: "module.shell", route: "overview", label: "Overview", capabilityId: "capability.overview", section: "homestead", supportedClients: everyClient },
-  "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/land", "setup/weather", "setup/users", "setup/network", "setup/updates", "landmap", "weather-settings"], supportedClients: everyClient },
+  "module.setup": { moduleId: "module.setup", route: "setup/profile", label: "Homestead setup", capabilityId: "capability.homestead-profile", section: "homestead", aliases: ["setup", "setup/profile", "setup/land", "setup/weather", "setup/external", "setup/users", "setup/backup", "setup/network", "setup/updates", "landmap", "weather-settings"], supportedClients: everyClient },
   "module.tasks": { moduleId: "module.tasks", route: "tasks", label: "Tasks", capabilityId: "capability.task-lifecycle", section: "homestead", supportedClients: everyClient },
   "module.calendar": { moduleId: "module.calendar", route: "calendar", label: "Calendar", capabilityId: "capability.calendar-events", section: "homestead", supportedClients: everyClient },
   "module.livestock": { moduleId: "module.livestock", route: "livestock", label: "Livestock", capabilityId: "capability.livestock-records", section: "modules", aliases: ["poultry", "poultry-dashboard", "flocks"], routableAliases: ["animal-profile", "sales-ad"], supportedClients: everyClient },
@@ -48,13 +60,14 @@ export function navigationEligibility(account: UserAccount | null, storage: Pick
 
 export function navigationEligibilityForRoute(route: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop") {
   const moduleRoute = route.replace(/\/settings(?:\/[^/]+)?$/, "");
-  const definition = Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route) || item.routableAliases?.includes(route));
+  const definition = route === "setup" || route.startsWith("setup/") ? routes["module.setup"] : Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route) || item.routableAliases?.includes(route));
   return definition ? navigationEligibility(account, storage, client).find((item) => item.moduleId === definition.moduleId) ?? null : null;
 }
 
 export function canonicalNavigationRoute(route: string) {
-  // Setup sub-tabs are real routes, not aliases for the profile tab.
-  if (route.startsWith("setup/") || /^(garden|livestock|property)\/settings(?:\/[^/]+)?$/.test(route)) return route;
+  // Setup sub-tabs are real routes, not aliases for the profile tab; unknown hashes return to the readiness overview.
+  if (route.startsWith("setup/")) return routes["module.setup"].aliases?.includes(route) ? route : "setup/profile";
+  if (/^(garden|livestock|property)\/settings(?:\/[^/]+)?$/.test(route)) return canonicalModuleSettingsRoute(route);
   const moduleRoute = route.replace(/\/settings(?:\/[^/]+)?$/, "");
   const definition = Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route));
   return definition?.aliases?.includes(route) ? definition.route : route;

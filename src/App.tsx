@@ -82,6 +82,11 @@ function isSetupRoute(route: string) {
 }
 type ModuleSettingsRoute = { scope: SettingsWorkflowScope; section?: string };
 
+export function isPrimaryNavigationRouteActive(item: Pick<NavigationEligibility, "moduleId" | "route">, route: string) {
+  if (item.moduleId === "module.setup") return isSetupRoute(route);
+  if (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route)) return true;
+  return route === item.route || route.startsWith(item.route + "/");
+}
 export function moduleSettingsRoute(route: string): ModuleSettingsRoute | null {
   const match = /^(garden|livestock|property)\/settings(?:\/([a-z-]+))?$/.exec(route);
   return match ? { scope: match[1] as SettingsWorkflowScope, section: match[2] } : null;
@@ -311,13 +316,13 @@ export function App() {
           <p className="nav-label">Homestead</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "homestead").map((item) => {
             const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : CalendarDays;
-            const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route;
+            const active = isPrimaryNavigationRouteActive(item, route);
             return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}{item.moduleId === "module.tasks" && <b>{remaining}</b>}</a>;
           })}
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
             const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
-            const active = route === item.route || route.startsWith(item.route + "/") || (item.route === "livestock" && ["animal-profile", "sales-ad"].includes(route));
+            const active = isPrimaryNavigationRouteActive(item, route);
             return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
         </nav>
@@ -339,7 +344,7 @@ export function App() {
       <nav className="mobile-navigation" aria-label="Mobile navigation">
         {eligibleModules.filter((item) => item.allowed).map((item) => {
           const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : WifiOff;
-          const active = item.moduleId === "module.setup" ? isSetupRoute(route) : route === item.route || route.startsWith(item.route + "/") || (item.moduleId === "module.livestock" && ["animal-profile", "sales-ad"].includes(route));
+          const active = isPrimaryNavigationRouteActive(item, route);
           return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
       </nav>

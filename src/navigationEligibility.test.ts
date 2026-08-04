@@ -43,6 +43,9 @@ describe("navigation eligibility", () => {
     expect(navigationEligibilityForRoute("sales-ad", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(["poultry", "poultry-dashboard", "flocks"].map(canonicalNavigationRoute)).toEqual(["livestock", "livestock", "livestock"]);
     expect(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"].map(canonicalNavigationRoute)).toEqual(["setup/land", "setup/weather", "setup/users", "setup/backup", "setup/network"]);
+    expect(canonicalNavigationRoute("setup/not-a-section")).toBe("setup/profile");
+    expect(canonicalNavigationRoute("garden/settings/not-a-section")).toBe("garden/settings");
+    expect(navigationEligibilityForRoute("setup/backup", account, localStorage)?.moduleId).toBe("module.setup");
     expect(navigationEligibilityForRoute("poultry", account, localStorage)?.moduleId).toBe("module.livestock");
     expect(navigationEligibilityForRoute("weather-history", account, localStorage)?.moduleId).toBe("module.weather");
     expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.business")).toMatchObject({ allowed: false, reason: "unsupported" });
