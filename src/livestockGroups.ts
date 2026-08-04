@@ -23,6 +23,8 @@ export type GroupComposition = {
   count: number;
 };
 
+export type BulkIdentifierRange = { prefix: string; start: number; end: number; suffix: string; padding: number; color: string | null; type: "farm-ear-tag" | "official-tag" | "rfid" | "tattoo" | "registration-number" | "other"; issuingContext: string | null; skippedNumbers: number[] };
+export type BulkAcquisitionSnapshot = { acquisitionDate: string; origin: "purchased-farm" | "auction" | "rescue-transfer" | "other"; sourceSnapshot: string; breedState: "catalog" | "mixed" | "unknown" | "other"; localBreedDescription: string | null; birthSummary: string; identificationStage: "group-managed" | "provisional" | "fully-identified"; tagRange: BulkIdentifierRange | null; notes: string };
 export type LivestockGroup = {
   schemaVersion: 1;
   id: string;
@@ -40,6 +42,7 @@ export type LivestockGroup = {
   currentLocationId?: string | null;
   housingAssetIds?: string[];
   careRoutines: ModuleRoutineMetadata[];
+  bulkAcquisition?: BulkAcquisitionSnapshot;
   createdAt: string;
   updatedAt: string;
 };

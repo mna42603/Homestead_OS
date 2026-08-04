@@ -39,6 +39,7 @@ import {
 export type Animal = AnimalIdentity;
 
 import { controlClass } from "./controlSystem";
+import { bulkIdentificationQueue, createBulkAcquisition, markBulkIdentificationProgress } from "./livestockBulkIntake";
 
 const selectedPurposes = () => {
   const value = getCapabilityState("capability.production-purposes").value;
@@ -99,6 +100,18 @@ export function LivestockPage() {
   const [groupHatchEnd, setGroupHatchEnd] = useState("");
   const [groupRoutineTitle, setGroupRoutineTitle] = useState("");
   const [groupRoutineDate, setGroupRoutineDate] = useState("");
+  const [groupAcquisitionDate, setGroupAcquisitionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [groupOrigin, setGroupOrigin] = useState<"purchased-farm" | "auction" | "rescue-transfer" | "other">("purchased-farm");
+  const [groupBreedState, setGroupBreedState] = useState<"catalog" | "mixed" | "unknown" | "other">("unknown");
+  const [groupOtherBreed, setGroupOtherBreed] = useState("");
+  const [groupBirthSummary, setGroupBirthSummary] = useState("Unknown");
+  const [groupTagRangeEnabled, setGroupTagRangeEnabled] = useState(false);
+  const [groupTagPrefix, setGroupTagPrefix] = useState("");
+  const [groupTagStart, setGroupTagStart] = useState("");
+  const [groupTagEnd, setGroupTagEnd] = useState("");
+  const [groupTagPadding, setGroupTagPadding] = useState("0");
+  const [groupTagColor, setGroupTagColor] = useState("");
+  const [groupTagContext, setGroupTagContext] = useState("");
   const [actionGroupId, setActionGroupId] = useState<string | null>(null);
   const [groupAction, setGroupAction] = useState<"count" | "transfer" | "merge" | "split" | "promote">("count");
   const [countKind, setCountKind] = useState<Extract<CountAdjustmentKind, "birth" | "hatch" | "acquisition" | "mortality" | "sale" | "removal">>("acquisition");
@@ -152,53 +165,15 @@ export function LivestockPage() {
     setAnimals(loadAnimalRecords());
   }
 
+  function resetBulkGroup() {
+    setGroupName(""); setGroupCount("1"); setGroupFemaleCount("0"); setGroupMaleCount("0"); setGroupPurposeIds([]); setGroupSource(""); setGroupLocation(""); setGroupAgeMinimum(""); setGroupAgeMaximum(""); setGroupHatchStart(""); setGroupHatchEnd(""); setGroupRoutineTitle(""); setGroupRoutineDate(""); setGroupAcquisitionDate(new Date().toISOString().slice(0, 10)); setGroupOrigin("purchased-farm"); setGroupBreedState("unknown"); setGroupBreedId(""); setGroupOtherBreed(""); setGroupBirthSummary("Unknown"); setGroupTagRangeEnabled(false); setGroupTagPrefix(""); setGroupTagStart(""); setGroupTagEnd(""); setGroupTagPadding("0"); setGroupTagColor(""); setGroupTagContext(""); setGroupError("");
+  }
   function saveGroup() {
-    const count = Number(groupCount);
-    const female = Number(groupFemaleCount);
-    const male = Number(groupMaleCount);
-    const result = createLivestockGroup({
-      name: groupName,
-      groupType,
-      composition: [{ speciesId: groupSpeciesId, breedId: groupBreedId || null, count }],
-      sexDistribution: { female, male, unknown: count - female - male },
-      ageRange: {
-        minimum: groupAgeMinimum === "" ? null : Number(groupAgeMinimum),
-        maximum: groupAgeMaximum === "" ? null : Number(groupAgeMaximum),
-        unit: groupAgeUnit,
-      },
-      hatchRange: groupHatchStart || groupHatchEnd ? { start: groupHatchStart, end: groupHatchEnd } : null,
-      purposeIds: groupPurposeIds,
-      status: groupType === "treatment-cohort" ? "treatment" : groupType === "quarantine-cohort" ? "quarantine" : "active",
-      source: groupSource.trim(),
-      location: groupLocation.trim() || "Unassigned",
-      careRoutines: groupRoutineTitle.trim() && groupRoutineDate ? [{
-        id: crypto.randomUUID(),
-        title: groupRoutineTitle.trim(),
-        dueDate: groupRoutineDate,
-        recurrence: "none",
-        category: "care",
-        enabled: true,
-        outputType: "actionable",
-      }] : [],
-    }, { operationId: crypto.randomUUID() });
+    const count = Number(groupCount), female = Number(groupFemaleCount), male = Number(groupMaleCount);
+    const tagRange = groupTagRangeEnabled ? { prefix: groupTagPrefix, start: Number(groupTagStart), end: Number(groupTagEnd), suffix: "", padding: Number(groupTagPadding), color: groupTagColor || null, type: "farm-ear-tag" as const, issuingContext: groupTagContext || null, skippedNumbers: [] } : null;
+    const result = createBulkAcquisition({ operationId: crypto.randomUUID(), name: groupName, groupType, speciesId: groupSpeciesId, breedId: groupBreedState === "catalog" ? groupBreedId || null : null, quantity: count, sexDistribution: { female, male, unknown: count - female - male }, ageRange: { minimum: groupAgeMinimum === "" ? null : Number(groupAgeMinimum), maximum: groupAgeMaximum === "" ? null : Number(groupAgeMaximum), unit: groupAgeUnit }, purposeIds: groupPurposeIds, status: groupType === "treatment-cohort" ? "treatment" : groupType === "quarantine-cohort" ? "quarantine" : "active", location: groupLocation, acquisition: { acquisitionDate: groupAcquisitionDate, origin: groupOrigin, sourceSnapshot: groupSource, breedState: groupBreedState, localBreedDescription: groupOtherBreed || null, birthSummary: groupBirthSummary || "Unknown", identificationStage: "group-managed", tagRange, notes: "" } });
     if (!result.ok) { setGroupError(result.error); return; }
-    synchronizeLivestockRecord(result.value);
-    refreshGroups();
-    setAddingGroup(false);
-    setGroupName("");
-    setGroupCount("1");
-    setGroupFemaleCount("0");
-    setGroupMaleCount("0");
-    setGroupPurposeIds([]);
-    setGroupSource("");
-    setGroupLocation("");
-    setGroupAgeMinimum("");
-    setGroupAgeMaximum("");
-    setGroupHatchStart("");
-    setGroupHatchEnd("");
-    setGroupRoutineTitle("");
-    setGroupRoutineDate("");
-    setGroupError("");
+    synchronizeLivestockRecord(result.value); refreshGroups(); setAddingGroup(false); resetBulkGroup();
   }
 
   function openGroupAction(groupId: string) {
@@ -217,40 +192,19 @@ export function LivestockPage() {
 
   function applyGroupAction() {
     if (!selectedGroup) return;
-    const operationId = crypto.randomUUID();
-    const quantity = Number(actionQuantity);
-    const common = { operationId, speciesId: actionSpeciesId, breedId: actionBreedId || null, note: actionNote };
-    const result = groupAction === "count"
-      ? adjustLivestockCount({ ...common, groupId: selectedGroup.id, kind: countKind, quantity })
-      : groupAction === "promote"
-        ? promoteGroupMember({
-          ...common,
-          groupId: selectedGroup.id,
-          animal: {
-            name: promotedName,
-            purposeIds: selectedGroup.purposeIds,
-            tag: promotedTag,
-            age: "Not recorded",
-            sex: "Unknown",
-            location: selectedGroup.location,
-            weight: "Not recorded",
-            status: "Healthy",
-            careRoutines: selectedGroup.careRoutines,
-          },
-        })
-        : moveLivestockCount({
-          ...common,
-          fromGroupId: selectedGroup.id,
-          toGroupId: targetGroupId,
-          quantity: groupAction === "merge" ? currentGroupCount(selectedGroup.id, adjustments) : quantity,
-          kind: groupAction,
-        });
+    const operationId = crypto.randomUUID(), quantity = Number(actionQuantity), common = { operationId, speciesId: actionSpeciesId, breedId: actionBreedId || null, note: actionNote };
+    if (groupAction === "promote") {
+      const draft = createIndividualAnimal({ name: promotedName, speciesId: actionSpeciesId, breedId: actionBreedId || null, breedDetail: { kind: actionBreedId ? "catalog" : "unknown", description: null }, sex: "Unknown", birth: { precision: "unknown", exactDate: null, rangeStart: null, rangeEnd: null }, origin: selectedGroup.bulkAcquisition ? { kind: selectedGroup.bulkAcquisition.origin, acquisitionDate: selectedGroup.bulkAcquisition.acquisitionDate, sourceSnapshot: selectedGroup.bulkAcquisition.sourceSnapshot, birthReference: null, recordedAt: new Date().toISOString() } : { kind: "unknown", acquisitionDate: null, sourceSnapshot: "", birthReference: null, recordedAt: new Date().toISOString() }, identifiers: promotedTag.trim() ? [{ id: crypto.randomUUID(), type: "farm-ear-tag", value: promotedTag.trim(), color: null, issuingContext: selectedGroup.bulkAcquisition?.tagRange?.issuingContext ?? null, state: "active", effectiveFrom: null, effectiveTo: null }] : [], purposeIds: selectedGroup.purposeIds, location: selectedGroup.location }, animals);
+      if (!draft.ok) { setGroupError(draft.error); return; }
+      const { schemaVersion: _schemaVersion, trackingMode: _trackingMode, speciesId: _speciesId, breedId: _breedId, ...promoted } = draft.value;
+      const result = promoteGroupMember({ ...common, groupId: selectedGroup.id, animal: promoted });
+      if (!result.ok) { setGroupError(result.error); return; }
+      markBulkIdentificationProgress(selectedGroup.id); refreshGroups(); setActionGroupId(null); setGroupError(""); return;
+    }
+    const result = groupAction === "count" ? adjustLivestockCount({ ...common, groupId: selectedGroup.id, kind: countKind, quantity }) : moveLivestockCount({ ...common, fromGroupId: selectedGroup.id, toGroupId: targetGroupId, quantity: groupAction === "merge" ? currentGroupCount(selectedGroup.id, adjustments) : quantity, kind: groupAction });
     if (!result.ok) { setGroupError(result.error); return; }
-    refreshGroups();
-    setActionGroupId(null);
-    setGroupError("");
+    refreshGroups(); setActionGroupId(null); setGroupError("");
   }
-
   function resetIndividual() {
     setName(""); setBreedId(""); setBreedKind("unknown"); setLocalBreedDescription(""); setPurposeIds([]); setIndividualSex("Unknown"); setBirthPrecision("unknown"); setBirthExactDate(""); setBirthRangeStart(""); setBirthRangeEnd(""); setOriginKind("unknown"); setAcquisitionDate(""); setSourceSnapshot(""); setBirthReference(""); setIntakeLocation(""); setIntakeNotes(""); setIntakeIdentifiers([]); setRoutineTitle(""); setRoutineDate(""); setRoutineRepeat("none"); setIndividualError("");
   }
@@ -267,7 +221,7 @@ export function LivestockPage() {
   function addIntakeIdentifier() { setIntakeIdentifiers(current => [...current, { id: crypto.randomUUID(), type: "farm-ear-tag", value: "", color: null, issuingContext: null, state: "active", effectiveFrom: null, effectiveTo: null }]); }
 
   return <div className="livestock-page">
-    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="module-page-actions"><a className="module-settings-link" href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button aria-label="Add livestock group" className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button ref={addIndividualTriggerRef} aria-label="Add individual livestock record" className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); resetIndividual(); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="module-page-actions"><a className="module-settings-link" href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button aria-label="Add livestock group" className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); resetBulkGroup(); setAddingGroup(true); }}><Users />Add group</button><button ref={addIndividualTriggerRef} aria-label="Add individual livestock record" className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); resetIndividual(); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
     {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
     {migrationResult && (migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
@@ -282,12 +236,13 @@ export function LivestockPage() {
       {groups.map((group) => {
         const count = currentGroupCount(group.id, adjustments);
         const composition = currentGroupComposition(group.id, adjustments);
+        const intakeQueue = bulkIdentificationQueue(group);
         return <article className="group-row" key={group.id}>
           <span className="group-avatar"><Users /></span>
           <div><h3>{group.name}</h3><p>{group.groupType.replaceAll("-", " ")} · {group.location}</p></div>
           <div><small>Count</small><b>{count}</b></div>
           <div><small>Composition</small><b>{composition.map((item) => speciesDefinition(item.speciesId)?.label + " " + item.count).join(", ") || "Empty"}</b></div>
-          <div><small>Status / source</small><b>{group.status} · {group.source || "Not recorded"}</b></div>
+          <div><small>Status / source</small><b>{group.status} · {group.source || "Not recorded"}</b>{group.bulkAcquisition && <small>{group.bulkAcquisition.identificationStage.replaceAll("-", " ")} · {intakeQueue.length} identification follow-up{intakeQueue.length === 1 ? "" : "s"}</small>}</div>
           <button aria-label={`Record change for ${group.name}`} className={controlClass("secondary")} disabled={group.status === "merged" || group.status === "closed"} onClick={() => openGroupAction(group.id)}><ArrowRightLeft />Record change</button>
         </article>;
       })}
@@ -332,16 +287,16 @@ export function LivestockPage() {
         <label className="wide">Group name<input autoFocus value={groupName} onChange={(event) => setGroupName(event.target.value)} /></label>
         <label>Type<select value={groupType} onChange={(event) => setGroupType(event.target.value as LivestockGroupType)}><option value="herd">Herd</option><option value="flock">Flock</option><option value="breeding-group">Breeding group</option><option value="production-group">Production group</option><option value="treatment-cohort">Treatment cohort</option><option value="quarantine-cohort">Quarantine cohort</option></select></label>
         <label>Species<select value={groupSpeciesId} onChange={(event) => { setGroupSpeciesId(event.target.value); setGroupBreedId(""); }}>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
-        <label>Breed<select value={groupBreedId} onChange={(event) => setGroupBreedId(event.target.value)}><option value="">Mixed / not recorded</option>{groupBreeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
+        <label>Breed composition<select aria-label="Bulk breed composition" value={groupBreedState} onChange={(event) => { setGroupBreedState(event.target.value as typeof groupBreedState); setGroupBreedId(""); }}><option value="unknown">Unknown</option><option value="catalog">One saved breed</option><option value="mixed">Mixed breeds</option><option value="other">Other / unlisted</option></select></label>{groupBreedState === "catalog" && <label>Saved breed<select value={groupBreedId} onChange={(event) => setGroupBreedId(event.target.value)}><option value="">Choose breed</option>{groupBreeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>}{groupBreedState === "other" && <label>Local breed description<input aria-label="Bulk local breed description" value={groupOtherBreed} onChange={(event) => setGroupOtherBreed(event.target.value)} /></label>}
         <label>Opening count<input type="number" min="1" step="1" value={groupCount} onChange={(event) => setGroupCount(event.target.value)} /></label>
         <label>Female count<input type="number" min="0" step="1" value={groupFemaleCount} onChange={(event) => setGroupFemaleCount(event.target.value)} /></label>
         <label>Male count<input type="number" min="0" step="1" value={groupMaleCount} onChange={(event) => setGroupMaleCount(event.target.value)} /></label>
-        <label>Source<input value={groupSource} onChange={(event) => setGroupSource(event.target.value)} placeholder="Opening inventory, purchase…" /></label>
-        <label>Location<input value={groupLocation} onChange={(event) => setGroupLocation(event.target.value)} /></label>
+        <label>Acquisition date<input type="date" value={groupAcquisitionDate} onChange={(event) => setGroupAcquisitionDate(event.target.value)} /></label><label>Origin<select aria-label="Bulk acquisition origin" value={groupOrigin} onChange={(event) => setGroupOrigin(event.target.value as typeof groupOrigin)}><option value="purchased-farm">Purchased from another farm</option><option value="auction">Auction</option><option value="rescue-transfer">Rescue or transfer</option><option value="other">Other origin</option></select></label><label>Source snapshot<input value={groupSource} onChange={(event) => setGroupSource(event.target.value)} placeholder="Farm, seller, auction, or transfer point" /></label><label>Birth or age summary<input aria-label="Bulk birth or age summary" value={groupBirthSummary} onChange={(event) => setGroupBirthSummary(event.target.value)} placeholder="Estimated 2023-2025, year/season, or unknown" /></label><label>Location<input value={groupLocation} onChange={(event) => setGroupLocation(event.target.value)} /></label>
         <label>Youngest age<input type="number" min="0" value={groupAgeMinimum} onChange={(event) => setGroupAgeMinimum(event.target.value)} /></label>
         <label>Oldest age<input type="number" min="0" value={groupAgeMaximum} onChange={(event) => setGroupAgeMaximum(event.target.value)} /></label>
         <label>Age unit<select value={groupAgeUnit} onChange={(event) => setGroupAgeUnit(event.target.value as typeof groupAgeUnit)}><option value="days">Days</option><option value="weeks">Weeks</option><option value="months">Months</option><option value="years">Years</option></select></label>
         {speciesDefinition(groupSpeciesId)?.poultry && <><label>Earliest hatch date<input type="date" value={groupHatchStart} onChange={(event) => setGroupHatchStart(event.target.value)} /></label><label>Latest hatch date<input type="date" value={groupHatchEnd} onChange={(event) => setGroupHatchEnd(event.target.value)} /></label></>}
+        <details className="wide livestock-editor-advanced"><summary>Tag range and staged identification (optional)</summary><p>A range is evidence and a preview, not proof that every animal is individually identified. It will not create individual records automatically.</p><label><input type="checkbox" checked={groupTagRangeEnabled} onChange={(event) => setGroupTagRangeEnabled(event.target.checked)} /> Record a known tag range</label>{groupTagRangeEnabled && <div className="form-grid"><label>Prefix<input aria-label="Bulk tag prefix" value={groupTagPrefix} onChange={(event) => setGroupTagPrefix(event.target.value)} placeholder="e.g. S-" /></label><label>First number<input aria-label="Bulk tag range start" type="number" min="0" value={groupTagStart} onChange={(event) => setGroupTagStart(event.target.value)} /></label><label>Last number<input aria-label="Bulk tag range end" type="number" min="0" value={groupTagEnd} onChange={(event) => setGroupTagEnd(event.target.value)} /></label><label>Padding<input aria-label="Bulk tag padding" type="number" min="0" max="12" value={groupTagPadding} onChange={(event) => setGroupTagPadding(event.target.value)} /></label><label>Color<input aria-label="Bulk tag color" value={groupTagColor} onChange={(event) => setGroupTagColor(event.target.value)} /></label><label>Issuing context<input aria-label="Bulk tag issuing context" value={groupTagContext} onChange={(event) => setGroupTagContext(event.target.value)} placeholder="e.g. farm name" /></label></div>} {groupTagRangeEnabled && <small>{Number.isInteger(Number(groupTagStart)) && Number.isInteger(Number(groupTagEnd)) && Number(groupTagEnd) >= Number(groupTagStart) ? `${Number(groupTagEnd) - Number(groupTagStart) + 1} identifiers will be previewed and checked before save.` : "Enter a valid tag range to preview it."}</small>}</details>
         <label>First care reminder<input value={groupRoutineTitle} onChange={(event) => setGroupRoutineTitle(event.target.value)} placeholder="Optional" /></label>
         <label>Care date<input type="date" value={groupRoutineDate} onChange={(event) => setGroupRoutineDate(event.target.value)} /></label>
       </div>
