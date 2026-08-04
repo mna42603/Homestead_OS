@@ -214,7 +214,20 @@ test.describe("critical production browser journeys", () => {
     for (const factor of [1.25, 1.5]) { await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: factor, mobile: false }); await expect(page.evaluate(() => devicePixelRatio)).resolves.toBeCloseTo(factor); expect(await overflow(page)).toEqual([]); }
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 }); await expect(page.evaluate(() => visualViewport?.scale ?? 1)).resolves.toBeGreaterThanOrEqual(1.9); await expect(page.locator(".app-shell-header")).toBeVisible(); await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 }); await cdp.send("Emulation.setDeviceMetricsOverride", { width: 195, height: 422, deviceScaleFactor: 1, mobile: false }); await expect(page.evaluate(() => innerWidth)).resolves.toBe(195); expect(await overflow(page)).toEqual([]); const create = page.getByRole("button", { name: "Create task or event" }); await expect(create).toBeVisible(); await create.click(); const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("What do you want to create?"); await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(create).toBeFocused(); await cdp.send("Emulation.clearDeviceMetricsOverride"); expect(errors).toEqual([]);
   });
-  test("retains the bounded #297 visual acceptance set", async ({ page }, testInfo) => {
+  test("retains the final #325 primary-route visual UAT pack", async ({ page }, testInfo) => {
+    test.skip(!["production", "demo"].includes(testInfo.project.name), "Primary-route visual pack covers production and browser-local demo; hosted demo has its dedicated composition gate.");
+    await fixture(page);
+    const routes = ["overview", "setup/profile", "tasks", "calendar", "livestock", "garden", "property", "weather-history"];
+    const viewports = [{ name: "phone", width: 390, height: 844 }, { name: "tablet", width: 768, height: 1024 }, { name: "desktop", width: 1366, height: 768 }];
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      for (const route of routes) {
+        await page.goto(`/#${route}`);
+        await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
+      }
+    }
+  });  test("retains the bounded #297 visual acceptance set", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Visual baselines are production-preview evidence.");
     await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
     await expect(page).toHaveScreenshot("phone-shell.png"); await page.getByRole("button", { name: "Create task or event" }).click(); await expect(page).toHaveScreenshot("phone-create-chooser.png"); await page.keyboard.press("Escape");
