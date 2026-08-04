@@ -160,12 +160,19 @@ test.describe("critical production browser journeys", () => {
     const search = page.getByRole("textbox", { name: "Search" }); await search.fill("garden");
     const results = page.getByRole("region", { name: "Search results" }); await expect(results).toBeVisible(); await expect(results.getByRole("link", { name: "Garden" })).toBeVisible();
     await search.press("Escape"); await expect(results).toHaveCount(0); await expect(search).toHaveValue("");
+    await search.fill("no-browser-match"); await expect(page.getByRole("status")).toContainText("No available destinations match"); await search.press("Escape"); await expect(results).toHaveCount(0);
     const notifications = page.getByRole("button", { name: "Notifications" }); await notifications.click();
     const panel = page.getByRole("region", { name: "Notifications and service health" }); await expect(panel).toBeVisible();
     await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
-  test("mobile navigation leaves the final Overview content reachable above its fixed bar", async ({ page }, testInfo) => {
+  test("Homestead Setup keeps mobile sections keyboard-reachable and route-synchronized", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#setup/profile");
+    const navigation = page.getByRole("navigation", { name: "Homestead setup sections" }); const weather = navigation.getByRole("link", { name: "Weather" }); await weather.focus(); await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#setup\/weather$/); await expect(weather).toHaveAttribute("aria-current", "page"); await expect(page.getByRole("heading", { name: "Weather & units" })).toBeVisible(); expect(await overflow(page)).toEqual([]);
+    const updates = navigation.getByRole("link", { name: "Updates & support" }); await updates.click(); await expect(page).toHaveURL(/#setup\/updates$/); await expect(updates).toHaveAttribute("aria-current", "page"); expect(errors).toEqual([]);
+  });  test("mobile navigation leaves the final Overview content reachable above its fixed bar", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 320, height: 800 }); await page.goto("/#overview");
     const finalContent = page.locator(".privacy-note"); const mobileNavigation = page.getByRole("navigation", { name: "Mobile navigation" });
