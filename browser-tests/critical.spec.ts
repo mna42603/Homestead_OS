@@ -83,6 +83,14 @@ test.describe("critical production browser journeys", () => {
     expect(finalBox).not.toBeNull(); expect(navigationBox).not.toBeNull(); expect(finalBox!.y + finalBox!.height).toBeLessThanOrEqual(navigationBox!.y);
     expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
   });
+  test("Garden Settings preserves deep links and keyboard tab navigation on phone", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden/settings/areas");
+    const tabs = page.getByRole("tablist", { name: "Garden settings sections" }); const areas = tabs.getByRole("tab", { name: "Growing areas" });
+    await expect(areas).toHaveAttribute("aria-selected", "true"); await areas.focus(); await page.keyboard.press("ArrowRight");
+    const methods = tabs.getByRole("tab", { name: "Methods & environments" }); await expect(methods).toHaveAttribute("aria-selected", "true"); await expect(methods).toBeFocused(); await expect(page).toHaveURL(/#garden\/settings\/methods$/);
+    await page.reload(); await expect(methods).toHaveAttribute("aria-selected", "true"); expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy(); expect(errors).toEqual([]);
+  });
   test("What’s New records completion and explains unavailable anchors after navigation", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
