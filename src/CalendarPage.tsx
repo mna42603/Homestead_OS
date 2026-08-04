@@ -38,6 +38,7 @@ import {
 import { loadAnimalRecords } from "./livestockDomain";
 import { controlClass } from "./controlSystem";
 import { useModalSurface } from "./components/AccessibleDialog";
+import { OperationalState } from "./OperationalState";
 import "./calendar.css";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 function startOfWeek(d: Date) {
@@ -193,6 +194,8 @@ export function CalendarPage() {
       (!participantFilter || x.participantIds.includes(participantFilter)) &&
       (!maintenanceOnly || x.maintenance),
   );
+  const hasCalendarFilters = Boolean(kindFilter || categoryFilter || participantFilter || maintenanceOnly || showArchived);
+  const clearCalendarFilters = () => { setKindFilter(""); setCategoryFilter(""); setParticipantFilter(""); setMaintenanceOnly(false); setShowArchived(false); };
   const days = useMemo(
     () =>
       Array.from({ length: 7 }, (_, i) => {
@@ -391,16 +394,12 @@ export function CalendarPage() {
         </label>
         <button
           className={controlClass("secondary", "compact")}
-          onClick={() => {
-            setKindFilter("");
-            setCategoryFilter("");
-            setParticipantFilter("");
-            setMaintenanceOnly(false);
-          }}
+          onClick={clearCalendarFilters}
         >
           Clear
         </button>
       </div>
+      {shown.length === 0 && <OperationalState kind={hasCalendarFilters ? "filtered" : "empty"} title={hasCalendarFilters ? "No scheduled items match these filters" : "Nothing is scheduled for this view"} detail={hasCalendarFilters ? "Your scheduled work and events are retained. Clear filters to review them." : "Create an event when something needs a time; tasks with due dates appear here automatically."} action={hasCalendarFilters ? { label: "Clear filters", onClick: clearCalendarFilters } : { label: "Create event", onClick: () => addEventTriggerRef.current?.click() }} />}
       <section className="week-panel">
         <div className="calendar-toolbar">
           <button
