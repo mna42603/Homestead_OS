@@ -141,7 +141,18 @@ test.describe("critical production browser journeys", () => {
     const trigger = page.getByRole("button", { name: "Create task" }); await trigger.click(); const form = page.getByRole("dialog", { name: /Plan the work/ }); await form.getByRole("textbox", { name: "Title" }).fill("Browser lifecycle task"); await form.getByRole("button", { name: "Save task" }).click(); await expect(form).toHaveCount(0);
     const open = page.getByRole("button", { name: /Browser lifecycle task/ }); await expect(open).toBeVisible(); await open.click(); const details = page.getByRole("dialog", { name: "Browser lifecycle task" }); await expect(details).toContainText("Manual task"); await details.getByRole("button", { name: "Close task details" }).click(); await expect(open).toBeFocused();
     const complete = page.getByRole("button", { name: "Complete task" }); await complete.click(); const completedDetails = page.getByRole("dialog", { name: "Browser lifecycle task" }); await expect(completedDetails).toContainText("Completed by"); await completedDetails.getByRole("button", { name: "Close task details" }).click(); await expect(open).toHaveCount(0); await page.getByRole("button", { name: "completed" }).click(); await expect(page.getByRole("button", { name: /Browser lifecycle task/ })).toBeVisible(); await expect(page.getByRole("button", { name: "Reopen task" })).toBeVisible(); expect(errors).toEqual([]);
-  });  test("Notifications mark overdue work read and close after route activation", async ({ page }, testInfo) => {
+  });
+  test("Tasks distinguish saved-empty work from a filtered zero-result view on phone", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#tasks");
+    const walkthrough = page.getByRole("dialog", { name: /Create the right/ }); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const empty = page.locator('[data-state="empty"]'); await expect(empty).toContainText("No active tasks yet");
+    await page.locator(".task-filterbar select").first().selectOption({ index: 1 });
+    const filtered = page.locator('[data-state="filtered"]'); await expect(filtered).toContainText("No tasks match these filters");
+    await filtered.getByRole("button", { name: "Clear filters" }).click();
+    await expect(empty).toContainText("No active tasks yet"); expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
+  });
+  test("Notifications mark overdue work read and close after route activation", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#tasks");
     const walkthrough = page.getByRole("dialog", { name: /Create the right/ }); await walkthrough.getByRole("button", { name: "Skip" }).click(); await page.getByRole("button", { name: "Create task" }).click();
