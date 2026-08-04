@@ -73,6 +73,14 @@ test.describe("critical production browser journeys", () => {
     await expect(dialog).toContainText("What is scheduled?"); const eventTitle = dialog.getByRole("textbox", { name: "Event title" }); await eventTitle.fill("Browser-only event"); await dialog.getByRole("button", { name: "Close quick create" }).click();
     await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
+  test("Calendar direct event creation enters, cancels, and restores focus", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#calendar");
+    const trigger = page.getByRole("button", { name: "Create event" }); await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Add to calendar" }); await expect(dialog).toBeVisible();
+    const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only calendar event"); await expect(title).toHaveValue("Browser-only calendar event");
+    await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });
   test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Archive,
   CalendarDays,
@@ -486,7 +487,7 @@ export function CalendarPage() {
           ))}
         </div>
       </section>
-      {detail && !mode && (
+      {detail && !mode && createPortal(
         <div className="modal-backdrop" onMouseDown={closeDetails}>
           <section
             role="dialog"
@@ -609,9 +610,8 @@ export function CalendarPage() {
               </button>
             </div>
           </section>
-        </div>
-      )}
-      {mode && (
+        </div>, document.body)}
+      {mode && createPortal(
         <div className="modal-backdrop" onMouseDown={closeForm}>
           <form
             role="dialog"
@@ -825,8 +825,7 @@ export function CalendarPage() {
               <button className={controlClass("primary")}>Save event</button>
             </div>
           </form>
-        </div>
-      )}
+        </div>, document.body)}
     </section>
   );
 }
