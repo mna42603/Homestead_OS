@@ -44,6 +44,13 @@ async function managerFixture(page: Page) {
     localStorage.setItem("hearthland.context.registry.v1", JSON.stringify(registry)); localStorage.setItem("hearthland.identity.v1", JSON.stringify(identity)); localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value)); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account));
   }, { farmContextId, now, ownerId, value: profile });
 }
+async function propertyExpenseFixture(page: Page) {
+  await managerFixture(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("hearthland.assets.v1", JSON.stringify([{ id: "asset:browser-tractor", homesteadId: "local", assetTypeId: "utility-tractor", name: "Browser fixture tractor", source: { owner: "property", recordId: null } }]));
+    localStorage.setItem("hearthland.expenses.v1", JSON.stringify([{ id: "expense:browser-repair", homesteadId: "local", expenseDate: "2026-08-04", vendor: "Browser fixture cooperative", description: "Pump repair", subtotalCents: 12500, taxCents: 0, feesCents: 0, discountsCents: 0, totalCents: 12500, currency: "USD", paymentMethod: "", paymentAccount: "", receiptId: null, allocations: [{ id: "allocation:browser-repair", assetId: "asset:browser-tractor", relatedAssetIds: [], maintenancePlanId: null, maintenanceHistoryId: null, taskId: null, completionId: null, receiptLineItemId: null, vendorId: null, vendorReference: "Browser fixture cooperative", costClassification: "service-labor", linkHistory: [], propertyLocation: "", project: "", operationalCategoryId: "repair", accountingCategoryId: "", amountCents: 12500, businessUsePercent: 100 }], reviewClassification: "repair", notes: "", confirmed: true, createdAt: "2026-08-04T00:00:00.000Z", updatedAt: "2026-08-04T00:00:00.000Z" }]));
+  });
+}
 async function overflow(page: Page) {
   return page.evaluate(() => [...document.querySelectorAll<HTMLElement>("*")].map((element) => ({ tag: element.tagName, className: element.className, right: Math.ceil(element.getBoundingClientRect().right), width: window.innerWidth })).filter((item) => item.right > item.width + 1).slice(0, 12));
 }
@@ -126,7 +133,14 @@ test.describe("critical production browser journeys", () => {
     const trigger = page.locator("button[aria-label=\"Add asset\"]"); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add a farm asset" }); await expect(dialog).toBeVisible();
     await dialog.getByRole("combobox", { name: "Category" }).selectOption({ index: 0 }); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
-  test("Accounts dialog supports manager setup and cancellation with focus restoration", async ({ page }, testInfo) => {
+  test("Property expense links save through the synthetic authority and restore focus", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await propertyExpenseFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#property");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const trigger = page.getByRole("button", { name: "Links" }); await expect(trigger).toBeVisible(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Edit expense links" }); await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole("combobox", { name: "Primary asset" })).toHaveValue("asset:browser-tractor"); await dialog.getByRole("textbox", { name: "Reason" }).fill("Browser fixture correction"); await dialog.getByRole("button", { name: "Save links" }).click();
+    await expect(dialog).toHaveCount(0); await expect(page.getByRole("status")).toContainText("Expense links updated with correction history."); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });  test("Accounts dialog supports manager setup and cancellation with focus restoration", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#setup/users");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
