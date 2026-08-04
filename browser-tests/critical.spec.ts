@@ -26,7 +26,7 @@ async function managerFixture(page: Page) {
   await page.route("**/api/auth/me", route => route.fulfill({ json: account }));
   await page.route("**/api/data/migrations/browser", async route => {
     const request = route.request(), body = request.postDataJSON() as { runId: string; items: Array<{ records: Array<Record<string, unknown>> }> };
-    body.items.flatMap(item => item.records).forEach((write) => records.push({ ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }));
+    body.items.flatMap(item => item.records).forEach((write) => { const record = { ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }; const index = records.findIndex(item => item.id === record.id); if (index >= 0) records[index] = record; else records.push(record); });
     await route.fulfill({ json: { runId: body.runId, imported: records.length, skipped: 0 } });
   });
   await page.route("**/api/data/transactions", async route => {
@@ -39,11 +39,12 @@ async function managerFixture(page: Page) {
     route.fulfill({ json: { items: records.filter(record => !owner || record.owner === owner), nextCursor: null, limit: 500 } });
   });
   await page.addInitScript(({ farmContextId, now, ownerId, value }) => {
+    if (sessionStorage.getItem("browser-manager-fixture-initialized")) return;
     localStorage.clear(); sessionStorage.clear();
     const registry = { schemaVersion: 1, productMode: "single-farm-v1", installation: { id: "installation:browser-qa", label: "Browser fixture", createdAt: now }, households: [{ id: "household:browser-qa", installationId: "installation:browser-qa", name: "Browser household", status: "active", createdAt: now }], farms: [{ id: farmContextId, householdId: "household:browser-qa", name: "Browser farm", status: "active", createdAt: now, archivedAt: null }], properties: [{ id: "property:browser-qa", farmContextId, name: "Browser property", status: "active", createdAt: now, archivedAt: null }], memberships: [{ id: "membership:browser-qa", participantId: ownerId, farmContextId, roles: ["owner"], status: "active", createdAt: now, archivedAt: null }], activeFarmContextId: farmContextId, migratedLegacyAliases: ["local"], updatedAt: now };
     const account = { id: ownerId, username: "browser-owner", display_name: "Browser QA Owner", role: "owner", birth_date: null, sex: null, color: "#557a5a", permissions: { "*": "manage" }, active: true, created_at: now, updated_at: now };
     const identity = { schemaVersion: 1, farmContextId, accounts: { [ownerId]: { id: ownerId, status: "active", createdAt: now, updatedAt: now, username: account.username, role: account.role, permissions: account.permissions, displayName: account.display_name } }, participants: { [ownerId]: { id: ownerId, accountId: ownerId, farmContextId, displayName: account.display_name, color: account.color, type: "owner", status: "active", updatedAt: now, inactiveLabel: account.display_name } }, profiles: {}, migratedLegacyKeys: ["hearthland.participants.cache.v1", "hearthland.auth.account.v1"], updatedAt: now };
-    localStorage.setItem("hearthland.context.registry.v1", JSON.stringify(registry)); localStorage.setItem("hearthland.identity.v1", JSON.stringify(identity)); localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value)); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account));
+    localStorage.setItem("hearthland.context.registry.v1", JSON.stringify(registry)); localStorage.setItem("hearthland.identity.v1", JSON.stringify(identity)); localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value)); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account)); sessionStorage.setItem("browser-manager-fixture-initialized", "true");
   }, { farmContextId, now, ownerId, value: profile });
 }
 async function propertyExpenseFixture(page: Page) {
@@ -120,6 +121,16 @@ test.describe("critical production browser journeys", () => {
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only calendar event"); await expect(title).toHaveValue("Browser-only calendar event");
     await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
+  test("Calendar week-start setting persists and reorders only the displayed week", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Settings persistence uses the production authority fixture.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#setup/profile");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const weekStart = page.getByLabel("First day of Calendar week"); await expect(weekStart).toHaveValue("monday"); await weekStart.selectOption("sunday");
+    const save = page.getByRole("button", { name: "Save settings" }); await save.click(); await expect(page.locator(".setup-save span").filter({ hasText: "Settings saved to the shared authority." })).toHaveCount(1);
+    await page.goto("/#calendar"); const firstDay = page.locator(".week-board .calendar-day").first(); await expect(firstDay).toContainText("Sun");
+    await page.reload(); const persisted = await page.evaluate(async () => (await (await fetch("/api/data/records?owner=settings&limit=500")).json()).items); const calendarPreferenceRecords = persisted.filter((record: { id: string }) => record.id.includes("hearthland.settings.v1")); expect(calendarPreferenceRecords).toHaveLength(1); expect(calendarPreferenceRecords).toEqual(expect.arrayContaining([expect.objectContaining({ payload: expect.objectContaining({ capabilities: expect.objectContaining({ "capability.calendar-week-start": expect.objectContaining({ value: "sunday" }) }) }) })])); await expect(page.locator(".week-board .calendar-day").first()).toContainText("Sun"); await page.goto("/#setup/profile"); await expect(page.getByLabel("First day of Calendar week")).toHaveValue("sunday"); expect(errors).toEqual([]);
+  });
+
   test("Calendar creates, opens, and closes a standalone event with focus restoration", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#calendar");
@@ -223,7 +234,7 @@ test.describe("critical production browser journeys", () => {
       await page.setViewportSize(viewport);
       for (const route of routes) {
         await page.goto(`/#${route}`);
-        await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true, maxDiffPixels: 20 });
+        await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true, maxDiffPixels: 100 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
       }
     }

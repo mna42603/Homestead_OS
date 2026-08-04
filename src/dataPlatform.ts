@@ -135,7 +135,7 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
 
 const ignored = (key: string) =>
   key.includes(".cache.") ||
-  ["hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1"].includes(key) ||
+  ["hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1", "homestead.walkthrough.v1"].includes(key) ||
   key.startsWith("homestead.demo.") ||
   key.startsWith("hearthland.demo.") ||
   key.startsWith("hearthland.auth.");

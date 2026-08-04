@@ -68,6 +68,7 @@ describe("SQLite data platform migration", () => {
     localStorage.setItem("homestead.onboarding.progress.v1", JSON.stringify({ version: 1, completed: [true, false, false], currentStep: 1 }));
     localStorage.setItem("hearthland.weather.forecast.v1", JSON.stringify({ provider: "open_meteo", fetchedAt: "2026-01-01T00:00:00Z" }));
     localStorage.setItem("homestead.onboarding.migration.v1", "complete");
+    localStorage.setItem("homestead.walkthrough.v1", JSON.stringify({ version: 1, completedReleaseIds: ["2026-08-create-and-feedback"] }));
 
     const plan = await planBrowserMigration(localStorage, "farm:home");
 

@@ -103,7 +103,9 @@ export function CalendarPage() {
       setWeek((current) => startOfCalendarWeek(current, next));
     };
     window.addEventListener("hearthland-settings-change", refreshWeekStart);
-    return () => window.removeEventListener("hearthland-settings-change", refreshWeekStart);
+    window.addEventListener("hearthland-data-platform-ready", refreshWeekStart);
+    refreshWeekStart();
+    return () => { window.removeEventListener("hearthland-settings-change", refreshWeekStart); window.removeEventListener("hearthland-data-platform-ready", refreshWeekStart); };
   }, []);
   useEffect(() => {
     void visibleParticipants().then((r) => {

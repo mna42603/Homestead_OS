@@ -27,10 +27,11 @@ Accepted ref: `7fd8f2b` plus the visual-UAT evidence commit. Environment: Window
 
 ## Validation
 
-- `npm test`: network boundary passed; 165 files / 520 tests passed.
+- `npm test`: network boundary passed; 166 files / 522 tests passed.
 - `npm run typecheck`: passed.
-- `npm run test:browser`: production, browser-local demo, and hosted-demo builds; 30 browser tests passed / 54 intentional project-scoped skips.
+- `npm run test:browser`: production, browser-local demo, and hosted-demo builds; 33 browser tests passed / 57 intentional project-scoped skips.
 - #325 visual pack generation: production and demo 48 snapshots passed; hosted-demo intentionally skipped by this editable-route pack and covered by its composition test.
+- The primary full-page visual pack permits at most 100 differing pixels. This is a bounded cross-run Chromium anti-aliasing allowance: an unchanged demo Weather capture varied by at most 78 pixels (0.01% of the image), while intentional Settings layout changes were recorded as new snapshots.
 - `git diff --check`: passed.
 
 ## Known environment limitation
