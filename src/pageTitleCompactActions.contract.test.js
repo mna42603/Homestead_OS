@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 const sources = [
   ["GardenPage.tsx", "Add growing area"],
   ["PropertyPage.tsx", "Add asset"],
-  ["TodoPage.tsx", "Add task"],
-  ["CalendarPage.tsx", "Add event"],
+  ["TodoPage.tsx", "Create task"],
+  ["CalendarPage.tsx", "Create event"],
 ];
 
 describe("compact page-title actions", () => {

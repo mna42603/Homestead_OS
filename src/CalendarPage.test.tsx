@@ -26,7 +26,7 @@ afterEach(async () => root.unmount());
 describe("Calendar event form", () => {
   it("keeps event essentials visible and places optional planning controls in a collapsed disclosure", async () => {
     await act(async () => root.render(<CalendarPage />));
-    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add event"));
+    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
     await act(async () => addEvent?.click());
 
     const dialog = host.querySelector<HTMLElement>('.event-form[role="dialog"]');
@@ -45,7 +45,7 @@ describe("Calendar event form", () => {
 
   it("dismisses the event form with Escape and returns focus to its trigger", async () => {
     await act(async () => root.render(<CalendarPage />));
-    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add event"));
+    const addEvent = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Create event"));
     expect(addEvent).toBeTruthy();
 
     await act(async () => addEvent?.click());

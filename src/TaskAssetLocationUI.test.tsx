@@ -36,7 +36,7 @@ describe("Task linked work UI", () => {
 
   it("labels the task form and dismisses it with Escape back to its trigger", async () => {
     await act(async () => root.render(<TodoPage />));
-    const addTask = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add task"))!;
+    const addTask = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Create task"))!;
 
     await act(async () => addTask.click());
     const dialog = host.querySelector<HTMLElement>('.task-form[role="dialog"]')!;
