@@ -1,0 +1,68 @@
+import { activeFarmContextId, assertContextAccess } from "./contextModel";
+import { checkPolicy } from "./authorizationPolicy";
+import { getIdentityParticipant, loadIdentity, type IdentityParticipantType } from "./identityModel";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+
+export const HOMESCHOOL_PROFILES_STORAGE_KEY = "hearthland.homeschool.profiles.v1";
+export type LearnerState = "active" | "graduated";
+export type HomeschoolRole = "owner" | "adult" | "learner" | "authorized-helper";
+export type HomeschoolAction = "view" | "update" | "manage";
+export type HomeschoolActor = { id: string; participantId?: string; role?: HomeschoolRole };
+export type HouseholdEducationProfile = { id: string; farmContextId: string; goals: string; preferences: string; createdAt: string; updatedAt: string };
+export type LearnerProfile = { id: string; participantId: string; farmContextId: string; gradeReference: string; subjectLevels: Record<string, string>; interests: string[]; accommodations: string; independence: string; scheduleConstraints: string; state: LearnerState; createdAt: string; updatedAt: string };
+export type HomeschoolAuditEntry = { id: string; actorId: string; learnerProfileId: string | null; action: "household-created" | "household-updated" | "learner-created" | "learner-updated" | "learner-state-updated"; changedAt: string; detail: string };
+export type HomeschoolProfilesDocument = { schemaVersion: 1; farmContextId: string; household: HouseholdEducationProfile | null; learners: Record<string, LearnerProfile>; audit: HomeschoolAuditEntry[]; migratedLegacyKeys: string[]; updatedAt: string };
+export class HomeschoolProfileError extends Error { constructor(readonly code: "forbidden" | "invalid-document" | "invalid-value" | "not-found", message: string) { super(message); this.name = "HomeschoolProfileError"; } }
+
+const stamp = () => new Date().toISOString();
+const id = (prefix: string) => `${prefix}:${crypto.randomUUID()}`;
+const record = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+const clean = (value: string) => value.trim();
+const list = (values: string[]) => [...new Set(values.map(clean).filter(Boolean))];
+const states: LearnerState[] = ["active", "graduated"];
+const defaults = (farmContextId: string): HomeschoolProfilesDocument => ({ schemaVersion: 1, farmContextId, household: null, learners: {}, audit: [], migratedLegacyKeys: [], updatedAt: stamp() });
+function normalize(value: unknown, farmContextId: string): HomeschoolProfilesDocument {
+  if (!record(value) || value.schemaVersion !== 1 || value.farmContextId !== farmContextId || !record(value.learners) || !Array.isArray(value.audit) || !Array.isArray(value.migratedLegacyKeys)) throw new HomeschoolProfileError("invalid-document", "The saved Homeschool profiles are invalid and were not replaced.");
+  const household = value.household;
+  if (household !== null && (!record(household) || typeof household.id !== "string" || household.farmContextId !== farmContextId || typeof household.goals !== "string" || typeof household.preferences !== "string")) throw new HomeschoolProfileError("invalid-document", "The saved household education profile is invalid and was not replaced.");
+  const learners: Record<string, LearnerProfile> = {};
+  for (const [profileId, profile] of Object.entries(value.learners)) {
+    if (!record(profile) || profile.id !== profileId || typeof profile.participantId !== "string" || profile.farmContextId !== farmContextId || typeof profile.gradeReference !== "string" || !record(profile.subjectLevels) || !Array.isArray(profile.interests) || !profile.interests.every(item => typeof item === "string") || typeof profile.accommodations !== "string" || typeof profile.independence !== "string" || typeof profile.scheduleConstraints !== "string" || !states.includes(profile.state as LearnerState)) throw new HomeschoolProfileError("invalid-document", "A saved learner profile is invalid and was not replaced.");
+    learners[profileId] = { ...profile, subjectLevels: Object.fromEntries(Object.entries(profile.subjectLevels).filter(([, level]) => typeof level === "string")), interests: list(profile.interests as string[]) } as LearnerProfile;
+  }
+  return { schemaVersion: 1, farmContextId, household: household as HouseholdEducationProfile | null, learners, audit: value.audit as HomeschoolAuditEntry[], migratedLegacyKeys: [...new Set(value.migratedLegacyKeys.filter((item): item is string => typeof item === "string"))], updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" };
+}
+function write(storage: Pick<Storage, "getItem" | "setItem">, document: HomeschoolProfilesDocument) {
+  document.updatedAt = stamp();
+  if (!(typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("homeschool", HOMESCHOOL_PROFILES_STORAGE_KEY, "homeschool-profiles", document))) storage.setItem(HOMESCHOOL_PROFILES_STORAGE_KEY, JSON.stringify(document));
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-homeschool-change"));
+  return document;
+}
+export function initializeHomeschoolProfiles(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const farmContextId = activeFarmContextId(storage), authoritative = typeof localStorage !== "undefined" && storage === localStorage ? productionDataPlatform.readDocument<HomeschoolProfilesDocument>("homeschool", HOMESCHOOL_PROFILES_STORAGE_KEY) : null, raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(HOMESCHOOL_PROFILES_STORAGE_KEY);
+  return raw === null ? write(storage, defaults(farmContextId)) : normalize(JSON.parse(raw) as unknown, farmContextId);
+}
+export const loadHomeschoolProfiles = (storage: Pick<Storage, "getItem" | "setItem"> = localStorage) => initializeHomeschoolProfiles(storage);
+function participantFor(actor: HomeschoolActor, storage: Pick<Storage, "getItem" | "setItem">) { const document = loadIdentity(storage); return document.participants[actor.participantId ?? actor.id] ?? Object.values(document.participants).find(item => item.accountId === actor.id) ?? null; }
+function actorRole(actor: HomeschoolActor, storage: Pick<Storage, "getItem" | "setItem">): HomeschoolRole | null { const participant = participantFor(actor, storage); return participant?.type === "owner" ? "owner" : participant?.type === "adult" ? "adult" : participant?.type === "dependent" ? "learner" : actor.role === "authorized-helper" ? "authorized-helper" : null; }
+export function canAccessHomeschool(actor: HomeschoolActor, action: HomeschoolAction, profile: LearnerProfile | null = null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const role = actorRole(actor, storage), participant = participantFor(actor, storage);
+  if (role === "owner" || role === "adult") return true;
+  if (role === "learner") return action === "view" && Boolean(profile && participant?.id === profile.participantId);
+  if (role === "authorized-helper") return checkPolicy({ subjectId: actor.id, action: action === "view" ? "view" : action === "update" ? "update" : "manage", moduleId: "homeschool", recordType: profile ? "learner-profile" : "household-education-profile", recordId: profile?.id }, storage).allowed;
+  return false;
+}
+function requireAccess(actor: HomeschoolActor, action: HomeschoolAction, profile: LearnerProfile | null, storage: Pick<Storage, "getItem" | "setItem">) { if (!canAccessHomeschool(actor, action, profile, storage)) throw new HomeschoolProfileError("forbidden", "Your participant permissions do not allow this education profile action."); }
+function audit(document: HomeschoolProfilesDocument, actorId: string, learnerProfileId: string | null, action: HomeschoolAuditEntry["action"], detail: string) { document.audit.push({ id: id("homeschool-audit"), actorId, learnerProfileId, action, changedAt: stamp(), detail }); }
+export function visibleHomeschoolProfiles(actor: HomeschoolActor, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { const document = loadHomeschoolProfiles(storage), learners = Object.values(document.learners).filter(profile => canAccessHomeschool(actor, "view", profile, storage)); return { household: canAccessHomeschool(actor, "view", null, storage) ? document.household : null, learners, audit: document.audit.filter(entry => entry.learnerProfileId === null || learners.some(profile => profile.id === entry.learnerProfileId)) }; }
+export function saveHouseholdEducationProfile(input: { actor: HomeschoolActor; goals: string; preferences: string }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const document = loadHomeschoolProfiles(storage), current = document.household; requireAccess(input.actor, current ? "update" : "manage", null, storage); const at = stamp(); document.household = { id: current?.id ?? id("education-profile"), farmContextId: document.farmContextId, goals: clean(input.goals), preferences: clean(input.preferences), createdAt: current?.createdAt ?? at, updatedAt: at }; audit(document, input.actor.id, null, current ? "household-updated" : "household-created", "Updated the private household education profile."); return write(storage, document).household!;
+}
+export function createLearnerProfile(input: { actor: HomeschoolActor; participantId: string; gradeReference?: string; subjectLevels?: Record<string, string>; interests?: string[]; accommodations?: string; independence?: string; scheduleConstraints?: string }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const document = loadHomeschoolProfiles(storage); requireAccess(input.actor, "manage", null, storage); const participant = getIdentityParticipant(input.participantId, storage); assertContextAccess(participant.farmContextId, document.farmContextId); if (Object.values(document.learners).some(profile => profile.participantId === participant.id)) throw new HomeschoolProfileError("invalid-value", "This participant already has a learner profile."); const at = stamp(), profile: LearnerProfile = { id: id("learner-profile"), participantId: participant.id, farmContextId: document.farmContextId, gradeReference: clean(input.gradeReference ?? ""), subjectLevels: Object.fromEntries(Object.entries(input.subjectLevels ?? {}).map(([subject, level]) => [clean(subject), clean(level)]).filter(([subject, level]) => subject && level)), interests: list(input.interests ?? []), accommodations: clean(input.accommodations ?? ""), independence: clean(input.independence ?? ""), scheduleConstraints: clean(input.scheduleConstraints ?? ""), state: "active", createdAt: at, updatedAt: at }; document.learners[profile.id] = profile; audit(document, input.actor.id, profile.id, "learner-created", "Created a learner profile linked to the existing participant identity."); return write(storage, document).learners[profile.id];
+}
+export function updateLearnerProfile(input: { actor: HomeschoolActor; learnerProfileId: string; gradeReference?: string; subjectLevels?: Record<string, string>; interests?: string[]; accommodations?: string; independence?: string; scheduleConstraints?: string }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const document = loadHomeschoolProfiles(storage), current = document.learners[input.learnerProfileId]; if (!current) throw new HomeschoolProfileError("not-found", "The learner profile was not found."); requireAccess(input.actor, "update", current, storage); const next: LearnerProfile = { ...current, ...(input.gradeReference === undefined ? {} : { gradeReference: clean(input.gradeReference) }), ...(input.subjectLevels === undefined ? {} : { subjectLevels: Object.fromEntries(Object.entries(input.subjectLevels).map(([subject, level]) => [clean(subject), clean(level)]).filter(([subject, level]) => subject && level)) }), ...(input.interests === undefined ? {} : { interests: list(input.interests) }), ...(input.accommodations === undefined ? {} : { accommodations: clean(input.accommodations) }), ...(input.independence === undefined ? {} : { independence: clean(input.independence) }), ...(input.scheduleConstraints === undefined ? {} : { scheduleConstraints: clean(input.scheduleConstraints) }), updatedAt: stamp() }; document.learners[current.id] = next; audit(document, input.actor.id, current.id, "learner-updated", "Updated private learner profile preferences."); return write(storage, document).learners[current.id];
+}
+export function setLearnerProfileState(input: { actor: HomeschoolActor; learnerProfileId: string; state: LearnerState }, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { const document = loadHomeschoolProfiles(storage), current = document.learners[input.learnerProfileId]; if (!current) throw new HomeschoolProfileError("not-found", "The learner profile was not found."); if (!states.includes(input.state)) throw new HomeschoolProfileError("invalid-value", "The learner state is invalid."); requireAccess(input.actor, "manage", current, storage); document.learners[current.id] = { ...current, state: input.state, updatedAt: stamp() }; audit(document, input.actor.id, current.id, "learner-state-updated", `Marked learner profile ${input.state}.`); return write(storage, document).learners[current.id]; }
+export function identityRoleForHomeschool(type: IdentityParticipantType): HomeschoolRole | null { return type === "owner" ? "owner" : type === "adult" ? "adult" : type === "dependent" ? "learner" : null; }

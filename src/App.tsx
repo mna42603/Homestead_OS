@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
   Bell,
+  BookOpen,
   CalendarDays,
   Check,
   ChevronRight,
@@ -34,6 +35,7 @@ import { CalendarPage } from "./CalendarPage";
 import { MaintenanceOverview } from "./MaintenanceOverview";
 import { WeatherCard } from "./WeatherCard";
 import { WeatherHistoryPage } from "./WeatherHistoryPage";
+import { HomeschoolPage } from "./HomeschoolPage";
 import { PropertyPage } from "./PropertyPage";
 import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
@@ -352,7 +354,7 @@ export function App() {
           })}
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
-            const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.weather" ? WifiOff : Home;
+            const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.homeschool" ? BookOpen : item.moduleId === "module.weather" ? WifiOff : Home;
             const active = isPrimaryNavigationRouteActive(item, route);
             return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
@@ -374,7 +376,7 @@ export function App() {
       )}
       <nav className="mobile-navigation" aria-label="Mobile navigation">
         {eligibleModules.filter((item) => item.allowed).map((item) => {
-          const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : WifiOff;
+          const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.homeschool" ? BookOpen : WifiOff;
           const active = isPrimaryNavigationRouteActive(item, route);
           return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
@@ -417,7 +419,9 @@ export function App() {
           ) : route === "property" ? (
             <>{shouldRenderStandaloneAssetWorkspace(account) && <AssetWorkspace />}<PropertyPage /></>
           ) : route === "garden" ? (
-            <GardenPage />          ) : route === "weather-history" ? (
+            <GardenPage />          ) : route === "homeschool" ? (
+            <HomeschoolPage />
+          ) : route === "weather-history" ? (
             <WeatherHistoryPage />
           ) : (
             <>

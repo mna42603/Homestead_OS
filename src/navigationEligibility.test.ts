@@ -51,6 +51,13 @@ describe("navigation eligibility", () => {
     expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.business")).toMatchObject({ allowed: false, reason: "unsupported" });
   });
 
+  it("exposes the real Homeschool route only when its opt-in module and capability are enabled", () => {
+    initializeSettingsAuthority(localStorage);
+    expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.homeschool")).toMatchObject({ allowed: false, reason: "disabled" });
+    updateSettingsConfiguration({ modules: { "module.homeschool": true }, capabilities: { "capability.homeschool-planning": { enabled: true, value: true } } }, localStorage);
+    expect(navigationEligibilityForRoute("homeschool", account, localStorage)).toMatchObject({ allowed: true, route: "homeschool" });
+  });
+
   it("combines module, capability, and participant checks for navigation and creation", () => {
     initializeSettingsAuthority(localStorage);
     updateSettingsConfiguration({ capabilities: { "capability.growing-areas": { enabled: false, value: true } } }, localStorage);

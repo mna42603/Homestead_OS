@@ -17,6 +17,7 @@ import "./gardenModalLayout.css";
 import "./mobileInteractionContracts.css";
 import "./gardenModalViewport.css";
 import "./modulePageActions.css";
+import "./homeschoolProfiles.css";
 
 installRandomUuidCompatibility();
 
