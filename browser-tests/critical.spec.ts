@@ -63,6 +63,17 @@ test.describe("critical production browser journeys", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
+    const search = page.getByRole("textbox", { name: "Search" }); await search.fill("garden");
+    const results = page.getByRole("region", { name: "Search results" }); await expect(results).toBeVisible(); await expect(results.getByRole("link", { name: "Garden" })).toBeVisible();
+    await search.press("Escape"); await expect(results).toHaveCount(0); await expect(search).toHaveValue("");
+    const notifications = page.getByRole("button", { name: "Notifications" }); await notifications.click();
+    const panel = page.getByRole("region", { name: "Notifications and service health" }); await expect(panel).toBeVisible();
+    await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
   test("What’s New replays locally with keyboard controls and returns focus", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
