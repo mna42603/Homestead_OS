@@ -19,6 +19,10 @@ Current coverage:
 
 Artifacts are retained on failure under `test-results/` and `playwright-report/`; both are intentionally ignored. Playwright starts preview servers from the freshly built artifacts.
 
+The bounded committed visual set in `browser-tests/critical.spec.ts-snapshots/` supplements interaction assertions with: phone shell, phone Create chooser, phone What’s New card, tablet Garden Settings, desktop onboarding form, and phone Livestock setup-incomplete state. It is produced and compared by the `retains the bounded #297 visual acceptance set` production browser test.
+
+Final recorded environment and gates (2026-08-04): Node `v24.13.1`; Playwright `1.62.1` Chromium. `npm run test:browser` passed with **28 passed / 50 intentionally project-scoped skips** after rebuilding production, browser-local demo, and hosted-demo. `npm test` passed with **165 files / 519 tests**, including the network-boundary check. `npm run typecheck` and `git diff --check` passed. The Playwright specs are intentionally excluded from Vitest and run only through `npm run test:browser`.
+
 Known bounded limitations:
 
 - The authority-aware fixture is deliberately scoped to manager-only browser journeys and mocks only documented local endpoints; it does not attempt real persistence or data-mutation coverage.
