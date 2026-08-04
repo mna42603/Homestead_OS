@@ -10,6 +10,7 @@ Current coverage:
 - Primary navigation Enter activation, canonical hash, active state, focus, Back, and Forward for Tasks, Calendar, Livestock, Garden, Property, and Weather.
 - Overview Task-or-Event chooser, both creation forms without mutation on cancel, and focus return.
 - Calendar direct event create/cancel/focus return at 768x1024.
+- Manager-authorized direct Task creation (with actual current-date default), Property Add asset dialog, and Accounts Add account dialog. These use a deterministic mocked local data-service context, identity, and owner account; no real local service or data is used.
 - Mobile Search and Notifications open/dismissal, responsive containment, and final-content clearance above the fixed mobile navigation.
 - Garden Settings deep-link/tab keyboard/history behavior plus growing-area dialog, field-help Escape dismissal, cancel, and focus return at 390x844.
 - What's New replay, missing-anchor fallback, completion persistence, reload, and focus return.
@@ -20,5 +21,5 @@ Artifacts are retained on failure under `test-results/` and `playwright-report/`
 
 Known bounded limitations:
 
-- The current production fixture is intentionally authority-neutral, so manager-only Tasks and account-management dialogs require a dedicated validated identity authority fixture before browser execution. Their portal/lifecycle behavior remains covered by focused unit/lifecycle checks; this is not represented as completed browser coverage.
+- The authority-aware fixture is deliberately scoped to manager-only browser journeys and mocks only documented local endpoints; it does not attempt real persistence or data-mutation coverage.
 - Browser zoom and OS display-scale emulation require a supported platform-level runner. The current Chromium suite covers the explicit viewport matrix; 200% text zoom and Windows 125%/150% scale remain tracked browser-acceptance work.
