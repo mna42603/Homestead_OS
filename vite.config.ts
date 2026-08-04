@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
 function buildId() {
@@ -33,6 +33,7 @@ export default defineConfig(({ command, mode }) => {
       }] : []),
     ],
     define: { __APP_BUILD_ID__: JSON.stringify(buildId()) },
+    test: { exclude: ["browser-tests/**", "**/node_modules/**", "**/dist/**", "**/dist-demo/**", "**/dist-demo-hosted/**"] },
     server: {
       proxy: {
         "/api": "http://127.0.0.1:4173",
