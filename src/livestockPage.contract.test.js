@@ -15,8 +15,10 @@ describe("animal record row keyboard activation", () => {
 });
 describe("animal quick-create fast path", () => {
   it("keeps breed, purpose, and care setup behind optional details", () => {
-    expect(page).toContain('details className="livestock-editor-advanced"');
-    expect(page).toContain("Add details (optional)");
-    expect(page).toContain("Breed, purposes, and the first care reminder are optional.");
+    expect(page).toContain('details className="livestock-editor-advanced"');    expect(page).toContain("Add identity, origin, and care details (optional)");
+    expect(page).toContain("Unknown details stay visibly unknown");
+    expect(page).toContain("Save and add another");
+    expect(page).toContain("Add identifier");
+    expect(page).toContain("Birth date precision");
   });
 });
