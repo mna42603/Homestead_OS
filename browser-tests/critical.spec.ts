@@ -20,6 +20,8 @@ async function managerFixture(page: Page) {
   await page.route("**/api/data/context", route => route.fulfill({ json: { installationId: "installation:browser-qa", farmContextId } }));
   const account = { id: ownerId, username: "browser-owner", display_name: "Browser QA Owner", role: "owner", birth_date: null, sex: null, color: "#557a5a", permissions: { "*": "manage" }, active: true, created_at: now, updated_at: now };
   await page.route("**/api/users", route => route.fulfill({ json: [account] }));
+  await page.route("**/api/auth/bootstrap-status", route => route.fulfill({ json: { needs_owner: false } }));
+  await page.route("**/api/auth/me", route => route.fulfill({ json: account }));
   await page.route("**/api/data/migrations/browser", async route => {
     const request = route.request(), body = request.postDataJSON() as { runId: string; items: Array<{ records: Array<Record<string, unknown>> }> };
     body.items.flatMap(item => item.records).forEach((write) => records.push({ ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }));
@@ -118,6 +120,13 @@ test.describe("critical production browser journeys", () => {
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
     const trigger = page.locator("button[aria-label=\"Add asset\"]"); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add a farm asset" }); await expect(dialog).toBeVisible();
     await dialog.getByRole("combobox", { name: "Category" }).selectOption({ index: 0 }); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });
+  test("Accounts dialog supports manager setup and cancellation with focus restoration", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#setup/users");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const trigger = page.getByRole("button", { name: "Add account" }); await expect(trigger).toBeVisible(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add a person" }); await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Parent" }).click(); await expect(dialog).toContainText("Manages family, work, and most setup areas."); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
