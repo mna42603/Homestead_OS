@@ -39,6 +39,20 @@ test.describe("critical production browser journeys", () => {
     expect(errors).toEqual([]);
   });
 
+  test("primary navigation keeps hash, active state, keyboard activation, and route focus synchronized", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 1366, height: 768 }); await page.goto("/#overview");
+    const navigation = page.getByRole("navigation", { name: "Main navigation" });
+    for (const [label, route] of [["Tasks", "tasks"], ["Calendar", "calendar"], ["Livestock", "livestock"], ["Garden", "garden"], ["Property", "property"], ["Weather", "weather-history"]] as const) {
+      const link = navigation.getByRole("link", { name: new RegExp(`^${label}`) });
+      await link.focus(); await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(new RegExp(`#${route}$`));
+      await expect(link).toHaveAttribute("aria-current", "page");
+      expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
+    }
+    await page.goBack(); await expect(page).toHaveURL(/#property$/); await page.goForward(); await expect(page).toHaveURL(/#weather-history$/);
+    expect(errors).toEqual([]);
+  });
   test("Overview Create distinguishes task and calendar event before mutation", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
