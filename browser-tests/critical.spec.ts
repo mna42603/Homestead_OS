@@ -71,7 +71,7 @@ test.describe("critical production browser journeys", () => {
       await page.setViewportSize(viewport); await page.goto("/#overview");
       await expect(page.getByRole("heading", { name: /Welcome to Browser QA Homestead/ })).toBeVisible();
       expect(await overflow(page)).toEqual([]);
-      await page.goto("/#tasks"); await expect(page.getByRole("heading", { name: "Tasks" })).toBeVisible();
+      await page.goto("/#tasks"); await expect(page.getByRole("heading", { name: "Tasks", exact: true })).toBeVisible();
       expect(await overflow(page)).toEqual([]);
       await page.goBack(); await expect(page.getByRole("heading", { name: /Welcome to Browser QA Homestead/ })).toBeVisible();
     }

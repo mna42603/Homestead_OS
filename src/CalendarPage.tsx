@@ -399,7 +399,7 @@ export function CalendarPage() {
           Clear
         </button>
       </div>
-      {shown.length === 0 && <OperationalState kind={hasCalendarFilters ? "filtered" : "empty"} title={hasCalendarFilters ? "No scheduled items match these filters" : "Nothing is scheduled for this view"} detail={hasCalendarFilters ? "Your scheduled work and events are retained. Clear filters to review them." : "Create an event when something needs a time; tasks with due dates appear here automatically."} action={hasCalendarFilters ? { label: "Clear filters", onClick: clearCalendarFilters } : { label: "Create event", onClick: () => addEventTriggerRef.current?.click() }} />}
+      {shown.length === 0 && <OperationalState kind={hasCalendarFilters ? "filtered" : "empty"} title={hasCalendarFilters ? "No scheduled items match these filters" : "Nothing is scheduled for this view"} detail={hasCalendarFilters ? "Your scheduled work and events are retained. Clear filters to review them." : "Use the Create event action above when something needs a time; tasks with due dates appear here automatically."} action={hasCalendarFilters ? { label: "Clear filters", onClick: clearCalendarFilters } : undefined} />}
       <section className="week-panel">
         <div className="calendar-toolbar">
           <button
