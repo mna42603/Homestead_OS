@@ -37,5 +37,6 @@ test("browser-local demo disclosure and reset controls are actionable without mu
   const reset = page.getByRole("button", { name: "Reset" }); await reset.click();
   const resetDialog = page.getByRole("dialog", { name: "Reset this browser-local demo?" }); await expect(resetDialog).toBeVisible();
   await expect(resetDialog.getByRole("button", { name: "Reset demo data" })).toBeDisabled(); await resetDialog.getByRole("button", { name: "Cancel" }).click(); await expect(resetDialog).toHaveCount(0); await expect(reset).toBeFocused();
+  const feedback = page.getByRole("button", { name: "Send feedback" }); await feedback.click(); const feedbackDialog = page.getByRole("dialog", { name: "Tell us exactly where something needs work" }); await expect(feedbackDialog).toContainText("explicitly confirm before anything is sent"); await feedbackDialog.getByRole("button", { name: "Cancel" }).click(); await expect(feedbackDialog).toHaveCount(0); await expect(feedback).toBeFocused();
   expect(errors).toEqual([]);
 });
