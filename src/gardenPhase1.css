@@ -18,3 +18,5 @@
 .garden-location-head b{font-size:13px}.garden-location-head small{font-size:11px;line-height:1.35}.garden-location-head>a,.garden-map-missing>a{font-size:12px}
 .garden-location-controls label{font-size:12px}.garden-location-controls input,.garden-location-controls select{min-height:44px;font-size:14px}.garden-location-controls button{font-size:12px}
 .garden-map-canvas>span{font-size:11px}.garden-map-missing b{font-size:12px}.garden-map-missing p{font-size:11px;line-height:1.35}
+/* Garden creation keeps descriptive organization separate from required physical facts. */
+.garden-optional-details{padding:0 12px 12px;border:1px solid #d8e2d5;border-radius:10px;background:#fbfcfa}.garden-optional-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#315347;font-weight:800}.garden-optional-details>p{margin:0 0 10px;color:#65766e;font-size:12px;line-height:1.4}.garden-optional-details>label{display:block;margin-top:10px}.garden-optional-details:not([open]){padding-bottom:0}.garden-optional-details:not([open])>p,.garden-optional-details:not([open])>label{display:none}

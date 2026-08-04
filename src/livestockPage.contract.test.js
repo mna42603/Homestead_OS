@@ -13,3 +13,10 @@ describe("animal record row keyboard activation", () => {
     expect(page).toContain('sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile";');
   });
 });
+describe("animal quick-create fast path", () => {
+  it("keeps breed, purpose, and care setup behind optional details", () => {
+    expect(page).toContain('details className="livestock-editor-advanced"');
+    expect(page).toContain("Add details (optional)");
+    expect(page).toContain("Breed, purposes, and the first care reminder are optional.");
+  });
+});

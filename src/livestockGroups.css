@@ -6,3 +6,5 @@
 /* Livestock group readability alignment. */
 .livestock-actions>a{font-size:12px}.livestock-actions>button:not(.primary),.group-row>button{min-height:44px}
 .group-row p{font-size:11px;line-height:1.35}.group-row small{font-size:10px}.group-row b{font-size:12px}.housing-move-form label{font-size:12px}
+/* Animal quick-create collects only identity; care and classification remain available on demand. */
+.livestock-editor-advanced{display:grid;gap:10px;margin-top:14px;padding:0 13px 13px;border:1px solid var(--line,#d6d9d2);border-radius:10px;background:var(--surface,#fff)}.livestock-editor-advanced summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:#315347;font-weight:800}.livestock-editor-advanced>p{margin:0;color:#65766e;font-size:12px;line-height:1.4}.livestock-editor-advanced:not([open]){display:block;padding-bottom:0}.livestock-editor-advanced:not([open])>p,.livestock-editor-advanced:not([open])>label,.livestock-editor-advanced:not([open])>fieldset{display:none}

@@ -39,4 +39,19 @@ describe("Property asset editor", () => {
     expect(host.querySelector(".asset-modal")).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  it("keeps optional asset details out of the truthful first-save path", async () => {
+    await act(async () => root.render(<PropertyPage />));
+    const trigger = [...host.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes("Add asset"))!;
+
+    await act(async () => trigger.click());
+    const dialog = host.querySelector<HTMLFormElement>(".asset-modal")!;
+    const details = dialog.querySelector<HTMLDetailsElement>(".asset-editor-advanced")!;
+
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary")?.textContent).toContain("Add details");
+    expect(details.textContent).toContain("Location, ownership, lifecycle");
+    expect(dialog.querySelector('input[placeholder="e.g. Ford 8N"]')?.hasAttribute("required")).toBe(true);
+    expect(dialog.querySelector("select[required]")).not.toBeNull();
+  });
 });
