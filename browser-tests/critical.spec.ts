@@ -14,6 +14,29 @@ async function fixture(page: Page) {
     localStorage.setItem("homestead.walkthrough.v1", JSON.stringify({ version: 1, completedReleaseIds: ["2026-08-create-and-feedback"], progress: null }));
   }, profile);
 }
+async function managerFixture(page: Page) {
+  const farmContextId = "farm:browser-qa", now = "2026-08-04T00:00:00.000Z", ownerId = "browser-qa-owner";
+  const records: Array<Record<string, unknown>> = [];
+  await page.route("**/api/data/context", route => route.fulfill({ json: { installationId: "installation:browser-qa", farmContextId } }));
+  const account = { id: ownerId, username: "browser-owner", display_name: "Browser QA Owner", role: "owner", birth_date: null, sex: null, color: "#557a5a", permissions: { "*": "manage" }, active: true, created_at: now, updated_at: now };
+  await page.route("**/api/users", route => route.fulfill({ json: [account] }));
+  await page.route("**/api/data/migrations/browser", async route => {
+    const request = route.request(), body = request.postDataJSON() as { runId: string; items: Array<{ records: Array<Record<string, unknown>> }> };
+    body.items.flatMap(item => item.records).forEach((write) => records.push({ ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }));
+    await route.fulfill({ json: { runId: body.runId, imported: records.length, skipped: 0 } });
+  });
+  await page.route("**/api/data/records?*", route => {
+    const owner = new URL(route.request().url()).searchParams.get("owner");
+    route.fulfill({ json: { items: records.filter(record => !owner || record.owner === owner), nextCursor: null, limit: 500 } });
+  });
+  await page.addInitScript(({ farmContextId, now, ownerId, value }) => {
+    localStorage.clear(); sessionStorage.clear();
+    const registry = { schemaVersion: 1, productMode: "single-farm-v1", installation: { id: "installation:browser-qa", label: "Browser fixture", createdAt: now }, households: [{ id: "household:browser-qa", installationId: "installation:browser-qa", name: "Browser household", status: "active", createdAt: now }], farms: [{ id: farmContextId, householdId: "household:browser-qa", name: "Browser farm", status: "active", createdAt: now, archivedAt: null }], properties: [{ id: "property:browser-qa", farmContextId, name: "Browser property", status: "active", createdAt: now, archivedAt: null }], memberships: [{ id: "membership:browser-qa", participantId: ownerId, farmContextId, roles: ["owner"], status: "active", createdAt: now, archivedAt: null }], activeFarmContextId: farmContextId, migratedLegacyAliases: ["local"], updatedAt: now };
+    const account = { id: ownerId, username: "browser-owner", display_name: "Browser QA Owner", role: "owner", birth_date: null, sex: null, color: "#557a5a", permissions: { "*": "manage" }, active: true, created_at: now, updated_at: now };
+    const identity = { schemaVersion: 1, farmContextId, accounts: { [ownerId]: { id: ownerId, status: "active", createdAt: now, updatedAt: now, username: account.username, role: account.role, permissions: account.permissions, displayName: account.display_name } }, participants: { [ownerId]: { id: ownerId, accountId: ownerId, farmContextId, displayName: account.display_name, color: account.color, type: "owner", status: "active", updatedAt: now, inactiveLabel: account.display_name } }, profiles: {}, migratedLegacyKeys: ["hearthland.participants.cache.v1", "hearthland.auth.account.v1"], updatedAt: now };
+    localStorage.setItem("hearthland.context.registry.v1", JSON.stringify(registry)); localStorage.setItem("hearthland.identity.v1", JSON.stringify(identity)); localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value)); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account));
+  }, { farmContextId, now, ownerId, value: profile });
+}
 async function overflow(page: Page) {
   return page.evaluate(() => [...document.querySelectorAll<HTMLElement>("*")].map((element) => ({ tag: element.tagName, className: element.className, right: Math.ceil(element.getBoundingClientRect().right), width: window.innerWidth })).filter((item) => item.right > item.width + 1).slice(0, 12));
 }
@@ -80,6 +103,14 @@ test.describe("critical production browser journeys", () => {
     const dialog = page.getByRole("dialog", { name: "Add to calendar" }); await expect(dialog).toBeVisible();
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only calendar event"); await expect(title).toHaveValue("Browser-only calendar event");
     await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });
+  test("Tasks direct creation defaults to Today and cancels with focus restoration", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#tasks");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click(); await expect(walkthrough).toHaveCount(0);
+    const trigger = page.getByRole("button", { name: "Create task" }); await expect(trigger).toBeVisible(); await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Plan the work" }); await expect(dialog.getByLabel("Due date")).toHaveValue(new Date().toISOString().slice(0, 10));
+    const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only task"); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
