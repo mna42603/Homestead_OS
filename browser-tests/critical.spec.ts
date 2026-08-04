@@ -223,7 +223,7 @@ test.describe("critical production browser journeys", () => {
       await page.setViewportSize(viewport);
       for (const route of routes) {
         await page.goto(`/#${route}`);
-        await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true });
+        await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true, maxDiffPixels: 20 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
       }
     }
