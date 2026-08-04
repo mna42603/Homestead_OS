@@ -179,7 +179,8 @@ test.describe("critical production browser journeys", () => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
     const search = page.getByRole("textbox", { name: "Search" }); await search.fill("garden");
-    const results = page.getByRole("region", { name: "Search results" }); await expect(results).toBeVisible(); await expect(results.getByRole("link", { name: "Garden" })).toBeVisible();
+    const results = page.getByRole("region", { name: "Search results" }); const garden = results.getByRole("link", { name: "Garden" }); await expect(results).toBeVisible(); await expect(garden).toBeVisible(); await garden.click(); await expect(page).toHaveURL(/#garden$/); await expect(results).toHaveCount(0);
+    await page.goto("/#overview"); await search.fill("garden"); await expect(results).toBeVisible(); const whatsNew = page.getByRole("button", { name: /Open What/ }); await whatsNew.click(); const walkthrough = page.getByRole("dialog"); await expect(walkthrough).toBeVisible(); await expect(results).toHaveCount(1); await page.keyboard.press("Escape"); await expect(walkthrough).toHaveCount(0); await expect(results).toBeVisible();
     await search.press("Escape"); await expect(results).toHaveCount(0); await expect(search).toHaveValue("");
     await search.fill("no-browser-match"); await expect(page.getByRole("status")).toContainText("No available destinations match"); await search.press("Escape"); await expect(results).toHaveCount(0);
     const notifications = page.getByRole("button", { name: "Notifications" }); await notifications.click();
