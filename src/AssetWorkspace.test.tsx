@@ -28,6 +28,6 @@ describe("asset workspace", () => {
   it("does not expose inventory or manager/financial controls to an unassigned workforce user", async () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner)); createAsset(input("Restricted tractor")); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(employee));
     await act(async () => root.render(<AssetWorkspace />));
-    expect(host.textContent).not.toContain("Restricted tractor"); expect(host.textContent).not.toContain("Dealer"); expect(host.textContent).not.toContain("Add asset"); expect(host.textContent).toContain("No assets match these filters");
+    expect(host.textContent).not.toContain("Restricted tractor"); expect(host.textContent).not.toContain("Dealer"); expect(host.textContent).not.toContain("Add asset"); expect(host.textContent).toContain("No assets are assigned to you yet.");
   });
 });
