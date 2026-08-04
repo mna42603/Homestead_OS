@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { AlertTriangle, Download, Info, RotateCcw, X } from "lucide-react";
 import { DEMO_BUILD_VERSION, DEMO_DISCLOSURE_VERSION } from "./demoRegistry";
 import type { DemoStorageRuntime } from "./demoStorage";
@@ -117,7 +118,7 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
     </aside>}
     {children}
     <FeedbackExperience storage={storage} />
-    {(!acknowledged || detailsOpen) && <div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
+    {(!acknowledged || detailsOpen) && createPortal(<div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
       <section ref={disclosureDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" tabIndex={-1} data-feedback-id="demo.disclosure-dialog">
         <p className="eyebrow">DEMO / PREVIEW</p>
         <h1 id="demo-disclosure-title">Know what this preview is before you begin</h1>
@@ -128,8 +129,8 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
           {!acknowledged && <button type="button" className="primary-button" onClick={() => { storage.acknowledge(); setAcknowledged(true); setDetailsOpen(false); }}>I understand — enter the demo</button>}
         </div>
       </section>
-    </div>}
-    {resetOpen && <div className="modal-backdrop" role="presentation">
+    </div>, document.body)}
+    {resetOpen && createPortal(<div className="modal-backdrop" role="presentation">
       <section ref={resetDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title" tabIndex={-1} data-feedback-id="demo.reset-dialog">
         <p className="eyebrow">DESTRUCTIVE ACTION</p><h2 id="demo-reset-title">Reset this browser-local demo?</h2>
         <p>Reset restores the original synthetic starter records and permanently removes changes made in this browser.</p>
@@ -140,6 +141,6 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
           <button type="button" className="danger-button" disabled={!resetConfirmed} onClick={performReset}>Reset demo data</button>
         </div>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }

@@ -28,3 +28,14 @@ test("every built composition boots locally without product console errors", asy
   expect(external).toEqual([]);
   expect(errors).toEqual([]);
 });
+test("browser-local demo disclosure and reset controls are actionable without mutating data on cancel", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "demo", "Demo-local disclosure behavior is covered only by the browser-local demo composition.");
+  const errors: string[] = []; page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); }); page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  const disclosure = page.getByRole("dialog", { name: "Know what this preview is before you begin" }); await expect(disclosure).toBeVisible();
+  await disclosure.getByRole("button", { name: /I understand/ }).click(); await expect(disclosure).toHaveCount(0);
+  const reset = page.getByRole("button", { name: "Reset" }); await reset.click();
+  const resetDialog = page.getByRole("dialog", { name: "Reset this browser-local demo?" }); await expect(resetDialog).toBeVisible();
+  await expect(resetDialog.getByRole("button", { name: "Reset demo data" })).toBeDisabled(); await resetDialog.getByRole("button", { name: "Cancel" }).click(); await expect(resetDialog).toHaveCount(0); await expect(reset).toBeFocused();
+  expect(errors).toEqual([]);
+});
