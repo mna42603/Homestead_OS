@@ -36,3 +36,24 @@
     font-size: 0;
   }
 }
+/* Module titles with actions become a deliberate full-width action row on phones. */
+@media (max-width: 620px) {
+  .page-title:has(> .module-page-actions) {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .page-title:has(> .module-page-actions) > .module-page-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .page-title > .module-page-actions > .module-settings-link,
+  .page-title > .module-page-actions > button {
+    justify-content: center;
+    min-width: 0;
+    width: 100% !important;
+  }
+}
