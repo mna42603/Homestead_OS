@@ -126,7 +126,14 @@ test.describe("critical production browser journeys", () => {
     const dialog = page.getByRole("dialog", { name: "Plan the work" }); await expect(dialog.getByLabel("Due date")).toHaveValue(new Date().toISOString().slice(0, 10));
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only task"); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
-  test("Property Add asset dialog is interactive and restores focus on cancel", async ({ page }, testInfo) => {
+  test("Tasks create, open, complete, and preserve an auditable lifecycle", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#tasks");
+    const walkthrough = page.getByRole("dialog", { name: /Create the right/ }); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const trigger = page.getByRole("button", { name: "Create task" }); await trigger.click(); const form = page.getByRole("dialog", { name: /Plan the work/ }); await form.getByRole("textbox", { name: "Title" }).fill("Browser lifecycle task"); await form.getByRole("button", { name: "Save task" }).click(); await expect(form).toHaveCount(0);
+    const open = page.getByRole("button", { name: /Browser lifecycle task/ }); await expect(open).toBeVisible(); await open.click(); const details = page.getByRole("dialog", { name: "Browser lifecycle task" }); await expect(details).toContainText("Manual task"); await details.getByRole("button", { name: "Close task details" }).click(); await expect(open).toBeFocused();
+    const complete = page.getByRole("button", { name: "Complete task" }); await complete.click(); const completedDetails = page.getByRole("dialog", { name: "Browser lifecycle task" }); await expect(completedDetails).toContainText("Completed by"); await completedDetails.getByRole("button", { name: "Close task details" }).click(); await expect(open).toHaveCount(0); await page.getByRole("button", { name: "completed" }).click(); await expect(page.getByRole("button", { name: /Browser lifecycle task/ })).toBeVisible(); await expect(page.getByRole("button", { name: "Reopen task" })).toBeVisible(); expect(errors).toEqual([]);
+  });  test("Property Add asset dialog is interactive and restores focus on cancel", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#property");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
