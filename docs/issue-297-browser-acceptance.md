@@ -22,4 +22,4 @@ Artifacts are retained on failure under `test-results/` and `playwright-report/`
 Known bounded limitations:
 
 - The authority-aware fixture is deliberately scoped to manager-only browser journeys and mocks only documented local endpoints; it does not attempt real persistence or data-mutation coverage.
-- Browser zoom and OS display-scale emulation require a supported platform-level runner. The current Chromium suite covers the explicit viewport matrix; 200% text zoom and Windows 125%/150% scale remain tracked browser-acceptance work.
+- Chromium DevTools emulates 125% and 150% device-pixel-ratio metrics plus 200% page scale. The suite also exercises the effective 195px CSS viewport produced by 200% scale: it verifies no horizontal overflow and activates the Overview Create action with a real pointer. Native Windows display settings remain outside this headless runner, so platform-level visual review is retained for final UAT.

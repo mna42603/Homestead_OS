@@ -188,7 +188,12 @@ test.describe("critical production browser journeys", () => {
     await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
-  test("Homestead Setup keeps mobile sections keyboard-reachable and route-synchronized", async ({ page }, testInfo) => {
+  test("phone shell remains operable at 200% page scale and 125/150 display metrics", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview"); const cdp = await page.context().newCDPSession(page);
+    for (const factor of [1.25, 1.5]) { await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: factor, mobile: false }); await expect(page.evaluate(() => devicePixelRatio)).resolves.toBeCloseTo(factor); expect(await overflow(page)).toEqual([]); }
+    await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 }); await expect(page.evaluate(() => visualViewport?.scale ?? 1)).resolves.toBeGreaterThanOrEqual(1.9); await expect(page.locator(".app-shell-header")).toBeVisible(); await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 }); await cdp.send("Emulation.setDeviceMetricsOverride", { width: 195, height: 422, deviceScaleFactor: 1, mobile: false }); await expect(page.evaluate(() => innerWidth)).resolves.toBe(195); expect(await overflow(page)).toEqual([]); const create = page.getByRole("button", { name: "Create task or event" }); await expect(create).toBeVisible(); await create.click(); const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("What do you want to create?"); await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(create).toBeFocused(); await cdp.send("Emulation.clearDeviceMetricsOverride"); expect(errors).toEqual([]);
+  });  test("Homestead Setup keeps mobile sections keyboard-reachable and route-synchronized", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#setup/profile");
     const navigation = page.getByRole("navigation", { name: "Homestead setup sections" }); const weather = navigation.getByRole("link", { name: "Weather" }); await weather.focus(); await page.keyboard.press("Enter");
