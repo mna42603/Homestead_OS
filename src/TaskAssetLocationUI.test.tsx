@@ -60,4 +60,15 @@ describe("Task linked work UI", () => {
     expect(document.body.textContent).toContain("Start with the work and when it needs attention."); expect(document.body.textContent).toContain("Required"); const advanced = document.querySelector<HTMLDetailsElement>("details.task-form-advanced"); expect(advanced?.open).toBe(false); expect(advanced?.querySelector("summary")?.textContent).toContain("More planning options"); expect(document.body.textContent).toContain("Primary asset"); expect(document.body.textContent).toContain("Related assets"); expect(document.body.textContent).toContain("Location override"); expect(document.body.textContent).toContain("Required equipment");
     expect([...document.querySelectorAll(".task-form .form-grid input,.task-form .form-grid select,.task-form .form-grid textarea")].every((control) => Boolean(control.closest("label") || control.getAttribute("aria-label")))).toBe(true);
   });
-});
+
+  it("distinguishes an empty task list from a filter with no matches", async () => {
+    await act(async () => root.render(<TodoPage />));
+    expect(document.querySelector('[data-state="empty"]')?.textContent).toContain("No active tasks yet");
+    expect(document.querySelector('[data-state="empty"]')?.textContent).toContain("Create task");
+    const category = document.querySelector<HTMLSelectElement>(".task-filterbar select")!;
+    await act(async () => { category.value = "maintenance"; category.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(document.querySelector('[data-state="filtered"]')?.textContent).toContain("No tasks match these filters");
+    const clear = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Clear filters")!;
+    await act(async () => clear.click());
+    expect(document.querySelector('[data-state="empty"]')?.textContent).toContain("No active tasks yet");
+  });});
