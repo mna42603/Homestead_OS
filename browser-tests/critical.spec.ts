@@ -9,9 +9,11 @@ const viewports = [
 
 async function fixture(page: Page) {
   await page.addInitScript((value) => {
+    if (sessionStorage.getItem("browser-fixture-initialized")) return;
     localStorage.clear(); sessionStorage.clear();
     localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value));
     localStorage.setItem("homestead.walkthrough.v1", JSON.stringify({ version: 1, completedReleaseIds: ["2026-08-create-and-feedback"], progress: null }));
+    sessionStorage.setItem("browser-fixture-initialized", "true");
   }, profile);
 }
 async function managerFixture(page: Page) {
@@ -191,6 +193,11 @@ test.describe("critical production browser journeys", () => {
     const navigation = page.getByRole("navigation", { name: "Homestead setup sections" }); const weather = navigation.getByRole("link", { name: "Weather" }); await weather.focus(); await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#setup\/weather$/); await expect(weather).toHaveAttribute("aria-current", "page"); await expect(page.getByRole("heading", { name: "Weather & units" })).toBeVisible(); expect(await overflow(page)).toEqual([]);
     const updates = navigation.getByRole("link", { name: "Updates & support" }); await updates.click(); await expect(page).toHaveURL(/#setup\/updates$/); await expect(updates).toHaveAttribute("aria-current", "page"); expect(errors).toEqual([]);
+  });  test("Homestead onboarding saves the minimum profile and survives reload on phone", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#setup/profile");
+    const name = page.getByRole("textbox", { name: "Homestead name" }); const postal = page.getByRole("textbox", { name: "ZIP / postal code" }); await name.fill("Browser setup homestead"); await postal.fill("78624"); const save = page.getByRole("button", { name: "Save setup" }); await save.scrollIntoViewIfNeeded(); await save.click(); await expect(page.getByText("Homestead setup saved locally and shared with enabled modules.")).toBeVisible();
+    await page.reload(); await expect(page.getByRole("textbox", { name: "Homestead name" })).toHaveValue("Browser setup homestead"); await expect(page.getByRole("textbox", { name: "ZIP / postal code" })).toHaveValue("78624"); expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
   });  test("mobile navigation leaves the final Overview content reachable above its fixed bar", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 320, height: 800 }); await page.goto("/#overview");
