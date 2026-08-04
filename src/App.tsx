@@ -22,7 +22,7 @@ import { taskWorkLabel } from "./taskAssetLocation";
 import { createTask } from "./taskRepository";
 import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { ensureTaskSchedule } from "./taskScheduleSync";
-import { listEvents, type CalendarEvent } from "./eventRepository";
+import { createEvent, listEvents, type CalendarEvent } from "./eventRepository";
 import type { Task as Chore } from "./taskDomain";
 import { LivestockPage } from "./LivestockPage";
 import { SalesAdBuilder } from "./SalesAdBuilder";
@@ -140,8 +140,12 @@ export function App() {
   const composerDialogRef = useRef<HTMLFormElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousRouteRef = useRef<string | null>(null);
-  const [composerOpen, setComposerOpen] = useState(false);
+  const [composerMode, setComposerMode] = useState<"chooser" | "task" | "event" | null>(null);
   const [newChore, setNewChore] = useState("");
+  const [newEventTitle, setNewEventTitle] = useState("");
+  const [newEventDate, setNewEventDate] = useState(() => dateOnlyFromLocalDate());
+  const [newEventTime, setNewEventTime] = useState("");
+  const [newEventAllDay, setNewEventAllDay] = useState(true);
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
@@ -206,7 +210,7 @@ export function App() {
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
-  useModalSurface(composerOpen, closeComposer, composerDialogRef, composerTriggerRef);
+  useModalSurface(Boolean(composerMode), closeComposer, composerDialogRef, composerTriggerRef);
   useEffect(() => {
     if (!notificationsOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -243,7 +247,7 @@ export function App() {
       if (next !== raw) window.history.replaceState(null, "", "#" + next);
       setMenuOpen(false);
       setSearchQuery("");
-      setComposerOpen(false);
+      setComposerMode(null);
       setNotificationsOpen((open) => notificationPanelOpenForRouteChange(open, true));
       setRoute(next);
     };
@@ -284,13 +288,26 @@ export function App() {
     closeComposer();
   }
 
+  function addQuickEvent(event: React.FormEvent) {
+    event.preventDefault();
+    const title = newEventTitle.trim();
+    if (!title || !newEventDate) return;
+    createEvent({ title, description: "", categoryId: "general", startDate: newEventDate, startTime: newEventAllDay ? "" : newEventTime, endDate: "", endTime: "", allDay: newEventAllDay, participantIds: [], visibility: "household", recurrence: "none", reminderMinutes: null, source: "manual", sourceRecordId: null, sourceRoutineId: null, generated: false, linkedTaskIds: [], location: "" });
+    setCalendarEvents(listEvents());
+    setNewEventTitle("");
+    setNewEventDate(dateOnlyFromLocalDate());
+    setNewEventTime("");
+    setNewEventAllDay(true);
+    closeComposer();
+  }
+
   function closeMenu() {
     setMenuOpen(false);
     window.requestAnimationFrame(() => menuButtonRef.current?.focus());
   }
 
   function closeComposer() {
-    setComposerOpen(false);
+    setComposerMode(null);
   }
 
   return (
@@ -397,13 +414,13 @@ export function App() {
                 </div>
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
-                  aria-label="Add task"
+                  aria-label="Create task or event"
                   data-feedback-id="page.overview.primary-action"
                   ref={composerTriggerRef}
-                  onClick={() => setComposerOpen(true)}
+                  onClick={() => setComposerMode("chooser")}
                 >
                   <CirclePlus />
-                  Add a task
+                  Create
                 </button>}
               </section>
               {appRuntime.isDemo ? <DemoStoryPanel remaining={remaining} /> : <WeatherCard />}
@@ -480,50 +497,21 @@ export function App() {
         </div>
       </main>
 
-      {composerOpen && (
-        <div
-          className="modal-backdrop"
-          onMouseDown={closeComposer}
-        >
-          <form
-            ref={composerDialogRef}
-            className="modal"
-            tabIndex={-1}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="quick-task-composer-title"
-            onSubmit={addChore}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              className="modal-close"
-              aria-label="Close quick task composer"
-              onClick={closeComposer}
-            >
-              <X />
-            </button>
-            <span className="eyebrow">New task</span>
-            <h2 id="quick-task-composer-title">What needs doing?</h2>
-            <p>Add a quick chore. You can fill in more details later.</p>
-            <label>
-              Task name
-              <input
-                autoFocus
-                value={newChore}
-                onChange={(e) => setNewChore(e.target.value)}
-                placeholder="e.g. Check pasture fence"
-                maxLength={120}
-              />
-            </label>
-            <div className="modal-actions">
-              <button type="button" onClick={closeComposer}>
-                Cancel
-              </button>
-              <button className="primary" type="submit">
-                Add task
-              </button>
-            </div>
+      {composerMode && (
+        <div className="modal-backdrop" onMouseDown={closeComposer}>
+          <form ref={composerDialogRef} className="modal quick-create-dialog" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={composerMode === "chooser" ? "quick-create-choice-title" : composerMode === "task" ? "quick-task-composer-title" : "quick-event-composer-title"} onSubmit={composerMode === "task" ? addChore : composerMode === "event" ? addQuickEvent : (event) => event.preventDefault()} onMouseDown={(event) => event.stopPropagation()}>
+            <button type="button" className="modal-close" aria-label="Close quick create" onClick={closeComposer}><X /></button>
+            {composerMode === "chooser" ? <>
+              <span className="eyebrow">Quick create</span><h2 id="quick-create-choice-title">What do you want to create?</h2><p>Choose the record that matches your intent. You can add optional detail after the first truthful entry.</p>
+              <div className="quick-create-choices"><button type="button" className="control control-primary control-standard" onClick={() => setComposerMode("task")}><Check />Task<span>Work that needs to be completed</span></button><button type="button" className="control control-secondary control-standard" onClick={() => setComposerMode("event")}><CalendarDays />Calendar event<span>Something scheduled to happen</span></button></div>
+              <div className="modal-actions"><button type="button" onClick={closeComposer}>Cancel</button></div>
+            </> : composerMode === "task" ? <>
+              <span className="eyebrow">New task</span><h2 id="quick-task-composer-title">What needs doing?</h2><p>Title is required. If you do not choose a date, this task is due Today.</p><label>Task name<input autoFocus required value={newChore} onChange={(event) => setNewChore(event.target.value)} placeholder="e.g. Check pasture fence" maxLength={120} /></label>
+              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit">Create task</button></div>
+            </> : <>
+              <span className="eyebrow">New calendar event</span><h2 id="quick-event-composer-title">What is scheduled?</h2><label>Event title<input autoFocus required value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} placeholder="e.g. Farrier visit" maxLength={120} /></label><label>Date<input required type="date" value={newEventDate} onChange={(event) => setNewEventDate(event.target.value)} /></label><label><input type="checkbox" checked={newEventAllDay} onChange={(event) => setNewEventAllDay(event.target.checked)} /> All day</label>{!newEventAllDay && <label>Time<input type="time" value={newEventTime} onChange={(event) => setNewEventTime(event.target.value)} /></label>}
+              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit">Create event</button></div>
+            </>}
           </form>
         </div>
       )}

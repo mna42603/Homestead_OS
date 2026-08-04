@@ -13,6 +13,6 @@ describe("notification panel keyboard dismissal", () => {
     expect(app).toContain('id="global-search-results"');
     expect(app).toContain('aria-controls="notification-panel"');
     expect(app).toContain('id="notification-panel"');
-    expect(app).toMatch(/setMenuOpen\(false\);[\s\S]*setSearchQuery\(""\);[\s\S]*setComposerOpen\(false\);/);
+    expect(app).toMatch(/setMenuOpen\(false\);[\s\S]*setSearchQuery\(""\);[\s\S]*setComposerMode\(null\);/);
   });
 });
