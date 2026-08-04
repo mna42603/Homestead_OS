@@ -161,7 +161,16 @@ test.describe("critical production browser journeys", () => {
     const trigger = page.getByRole("button", { name: "Links" }); await expect(trigger).toBeVisible(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Edit expense links" }); await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("combobox", { name: "Primary asset" })).toHaveValue("asset:browser-tractor"); await dialog.getByRole("textbox", { name: "Reason" }).fill("Browser fixture correction"); await dialog.getByRole("button", { name: "Save links" }).click();
     await expect(dialog).toHaveCount(0); await expect(page.getByRole("status")).toContainText("Expense links updated with correction history."); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
-  });  test("Accounts dialog supports manager setup and cancellation with focus restoration", async ({ page }, testInfo) => {
+  });
+  test("Property asset workspace opens its linked Tasks route and preserves the selected asset", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await propertyExpenseFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#property");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    const asset = page.getByRole("button", { name: /Browser fixture tractor/ }); await expect(asset).toBeVisible(); await asset.click();
+    const detail = page.locator(".asset-detail"); await expect(detail).toContainText("Browser fixture tractor"); const tasks = detail.getByRole("link", { name: /Tasks Open Tasks/ }); await expect(tasks).toBeVisible(); await tasks.click();
+    await expect(page).toHaveURL(/#tasks$/); await page.goBack(); await expect(page).toHaveURL(/#property$/); await expect(detail).toContainText("Browser fixture tractor"); expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
+  });
+  test("Accounts dialog supports manager setup and cancellation with focus restoration", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#setup/users");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
