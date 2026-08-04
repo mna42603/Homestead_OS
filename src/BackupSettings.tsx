@@ -6,6 +6,7 @@ import "./backupSettings.css";
 import { RestorePanel } from "./RestorePanel";
 import { BackupOperationsPanel } from "./BackupOperationsPanel";
 import { RemoteBackupPanel } from "./RemoteBackupPanel";
+import { OperationalState } from "./OperationalState";
 
 const kindLabels: Record<BackupDestinationKind, string> = {
   folder: "Local folder", "removable-drive": "Removable drive",
@@ -118,7 +119,7 @@ export function BackupSettings() {
         <span className={"destination-state " + item.status}>{item.status === "available" ? <CheckCircle2/> : <HardDrive/>}</span>
         <div><b>{item.label}</b><small>{kindLabels[item.kind]} · {item.path}</small><small>{bytes(item.availableBytes)}{item.lastError ? " · " + item.lastError : ""}</small></div>
         <button className={controlClass("secondary")} onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
-      </article>) : <p>No backup destinations configured.</p>}
+      </article>) : <OperationalState kind="setup" title="Add a backup destination" detail="Choose a mounted local folder or removable drive, then Homestead OS will test it before it can receive a backup." />}
     </section>
     <RestorePanel destinations={destinations} />
     <BackupOperationsPanel destinations={destinations} />
@@ -129,7 +130,7 @@ export function BackupSettings() {
         <span className={"run-state " + run.status}>{run.status === "complete" ? <CheckCircle2/> : run.status === "failed" || run.status === "interrupted" ? <Ban/> : <LoaderCircle/>}</span>
         <div><b>{run.status} · {run.kind}</b><small>{new Date(run.createdAt).toLocaleString()} · {run.progressPercent}%</small><small>{run.archivePath ?? run.errorMessage ?? "Archive not finalized"}</small></div>
         <small>{run.manifest ? run.manifest.entries.length + " entries · schema " + run.manifest.dataSchemaVersion : ""}</small>
-      </article>) : <p>No backup attempts recorded.</p>}
+      </article>) : <OperationalState kind="empty" title="No backup attempts recorded" detail="After a tested destination is available, create and verify the first encrypted backup from this page." />}
     </section>
     <section className="backup-policy"><h2>Attachment and secret policy</h2><p>Active attachment files are required and included. Missing files stop the backup. Password verifiers remain encrypted; login sessions and provider credentials are excluded. Cloud-sync folders are treated only as mounted folders—Homestead OS does not contact or assume a cloud vendor.</p></section>
   </div>;
