@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
   Bell,
@@ -513,7 +514,7 @@ export function App() {
 
       <Walkthrough release={walkthroughRelease} onFinish={() => setWalkthroughRelease(null)} />
 
-      {composerMode && (
+      {composerMode && createPortal(
         <div className="modal-backdrop" onMouseDown={closeComposer}>
           <form ref={composerDialogRef} className="modal quick-create-dialog" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={composerMode === "chooser" ? "quick-create-choice-title" : composerMode === "task" ? "quick-task-composer-title" : "quick-event-composer-title"} onSubmit={composerMode === "task" ? addChore : composerMode === "event" ? addQuickEvent : (event) => event.preventDefault()} onMouseDown={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" aria-label="Close quick create" onClick={closeComposer}><X /></button>
@@ -530,7 +531,7 @@ export function App() {
             </>}
           </form>
         </div>
-      )}
+      , document.body)}
     </div>
     </>
   );

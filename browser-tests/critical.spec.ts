@@ -63,6 +63,16 @@ test.describe("critical production browser journeys", () => {
     expect(errors).toEqual([]);
   });
 
+  test("Overview Create opens both Task and Calendar Event paths without mutation on cancel", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
+    const trigger = page.getByRole("button", { name: "Create task or event" }); await trigger.click();
+    let dialog = page.getByRole("dialog"); await dialog.getByRole("button", { name: "Task" }).click();
+    await expect(dialog).toContainText("What needs doing?"); const taskName = dialog.getByRole("textbox", { name: "Task name" }); await taskName.fill("Browser-only task"); await dialog.getByRole("button", { name: "Back" }).click();
+    await expect(dialog).toContainText("What do you want to create?"); await dialog.getByRole("button", { name: "Calendar event" }).click();
+    await expect(dialog).toContainText("What is scheduled?"); const eventTitle = dialog.getByRole("textbox", { name: "Event title" }); await eventTitle.fill("Browser-only event"); await dialog.getByRole("button", { name: "Close quick create" }).click();
+    await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });
   test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
