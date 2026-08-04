@@ -25,7 +25,8 @@ function consoleAudit(page: Page) {
 }
 
 test.describe("critical production browser journeys", () => {
-  test("shell routes remain contained across the required viewport matrix", async ({ page }) => {
+  test("shell routes remain contained across the required viewport matrix", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page);
     for (const viewport of viewports) {
       await page.setViewportSize(viewport); await page.goto("/#overview");
@@ -38,7 +39,8 @@ test.describe("critical production browser journeys", () => {
     expect(errors).toEqual([]);
   });
 
-  test("Overview Create distinguishes task and calendar event before mutation", async ({ page }) => {
+  test("Overview Create distinguishes task and calendar event before mutation", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
     const trigger = page.getByRole("button", { name: "Create task or event" }); await expect(trigger).toBeVisible(); await trigger.click();
     const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("What do you want to create?");
@@ -47,7 +49,8 @@ test.describe("critical production browser journeys", () => {
     expect(errors).toEqual([]);
   });
 
-  test("What’s New replays locally with keyboard controls and returns focus", async ({ page }) => {
+  test("What’s New replays locally with keyboard controls and returns focus", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
     const trigger = page.getByRole("button", { name: "Open What’s New" }); await trigger.click();
     const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("Create the right record");
