@@ -74,6 +74,15 @@ test.describe("critical production browser journeys", () => {
     await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
     expect(errors).toEqual([]);
   });
+  test("mobile navigation leaves the final Overview content reachable above its fixed bar", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 320, height: 800 }); await page.goto("/#overview");
+    const finalContent = page.locator(".privacy-note"); const mobileNavigation = page.getByRole("navigation", { name: "Mobile navigation" });
+    await finalContent.scrollIntoViewIfNeeded(); await expect(finalContent).toBeVisible(); await expect(mobileNavigation).toBeVisible();
+    const finalBox = await finalContent.boundingBox(); const navigationBox = await mobileNavigation.boundingBox();
+    expect(finalBox).not.toBeNull(); expect(navigationBox).not.toBeNull(); expect(finalBox!.y + finalBox!.height).toBeLessThanOrEqual(navigationBox!.y);
+    expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
+  });
   test("What’s New records completion and explains unavailable anchors after navigation", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.goto("/#overview");
