@@ -67,6 +67,7 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.task-lifecycle", moduleId: "module.tasks", name: "Task lifecycle", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.workforce-management", moduleId: "module.tasks", name: "Workforce assignment", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.calendar-events", moduleId: "module.calendar", name: "Calendar events", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.calendar-week-start", moduleId: "module.calendar", name: "First day of Calendar week", kind: "string", defaultEnabled: true, defaultValue: "monday", allowedValues: ["saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday"] },
   { id: "capability.livestock-records", moduleId: "module.livestock", name: "Livestock records", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.poultry-records", moduleId: "module.livestock", name: "Poultry identity fields", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.enabled-species", moduleId: "module.livestock", name: "Enabled species", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: speciesIds },

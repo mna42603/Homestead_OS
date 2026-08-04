@@ -39,13 +39,10 @@ import { loadAnimalRecords } from "./livestockDomain";
 import { controlClass } from "./controlSystem";
 import { useModalSurface } from "./components/AccessibleDialog";
 import { OperationalState } from "./OperationalState";
+import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
 import "./calendar.css";
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-function startOfWeek(d: Date) {
-  const n = new Date(d);
-  n.setDate(n.getDate() - ((n.getDay() + 6) % 7));
-  return n;
-}
+
 const blank = () => ({
   title: "",
   description: "",
@@ -76,7 +73,8 @@ type Display = {
   maintenance: boolean;
 };
 export function CalendarPage() {
-  const [week, setWeek] = useState(() => startOfWeek(new Date())),
+  const [weekStart, setWeekStart] = useState(() => configuredCalendarWeekStart()),
+    [week, setWeek] = useState(() => startOfCalendarWeek(new Date(), configuredCalendarWeekStart())),
     [events, setEvents] = useState<CalendarEvent[]>([]),
     [participants, setParticipants] = useState<Participant[]>([]),
     [available, setAvailable] = useState(true),
@@ -98,6 +96,15 @@ export function CalendarPage() {
     setEvents(listEvents(showArchived));
   }
   useEffect(refresh, [showArchived]);
+  useEffect(() => {
+    const refreshWeekStart = () => {
+      const next = configuredCalendarWeekStart();
+      setWeekStart(next);
+      setWeek((current) => startOfCalendarWeek(current, next));
+    };
+    window.addEventListener("hearthland-settings-change", refreshWeekStart);
+    return () => window.removeEventListener("hearthland-settings-change", refreshWeekStart);
+  }, []);
   useEffect(() => {
     void visibleParticipants().then((r) => {
       setParticipants(r.members);
@@ -427,7 +434,7 @@ export function CalendarPage() {
           </h2>
           <button
             className={controlClass("secondary", "compact")}
-            onClick={() => setWeek(startOfWeek(new Date()))}
+            onClick={() => setWeek(startOfCalendarWeek(new Date(), weekStart))}
           >
             Today
           </button>
