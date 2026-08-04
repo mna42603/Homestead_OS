@@ -10,7 +10,7 @@ Current coverage:
 - Primary navigation Enter activation, canonical hash, active state, focus, Back, and Forward for Tasks, Calendar, Livestock, Garden, Property, and Weather.
 - Overview Task-or-Event chooser, both creation forms without mutation on cancel, and focus return.
 - Calendar direct event create/cancel/focus return at 768x1024.
-- Manager-authorized direct Task creation (with actual current-date default), Property Add asset dialog, and Accounts Add account dialog. These use a deterministic mocked local data-service context, identity, and owner account; no real local service or data is used.
+- Manager-authorized direct Task creation (with actual current-date default), Property Add asset dialog, Accounts Add account dialog, and Livestock species setup followed by individual-animal editor cancellation with trigger-focus restoration. These use a deterministic mocked local data-service context, identity, and owner account; no real local service or data is used.
 - Mobile Search and Notifications open/dismissal, responsive containment, and final-content clearance above the fixed mobile navigation.
 - Garden Settings deep-link/tab keyboard/history behavior plus growing-area dialog, field-help Escape dismissal, cancel, and focus return at 390x844.
 - What's New replay, missing-anchor fallback, completion persistence, reload, and focus return.

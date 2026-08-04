@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users, X } from "lucide-react";
 import { AccessibleDialog } from "./components/AccessibleDialog";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
@@ -54,6 +54,7 @@ export function LivestockPage() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   const [adding, setAdding] = useState(false);
+  const addIndividualTriggerRef = useRef<HTMLButtonElement>(null);
   const [name, setName] = useState("");
   const [speciesId, setSpeciesId] = useState(species[0]?.id ?? "");
   const [breedId, setBreedId] = useState("");
@@ -276,7 +277,7 @@ export function LivestockPage() {
   }
 
   return <div className="livestock-page">
-    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="module-page-actions"><a className="module-settings-link" href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button aria-label="Add livestock group" className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button aria-label="Add individual livestock record" className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="module-page-actions"><a className="module-settings-link" href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button aria-label="Add livestock group" className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); setAddingGroup(true); }}><Users />Add group</button><button ref={addIndividualTriggerRef} aria-label="Add individual livestock record" className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
     {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
     {migrationResult && (migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
@@ -317,7 +318,7 @@ export function LivestockPage() {
         <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
       </button>)}
     </section>
-    {adding && <AccessibleDialog titleId="livestock-animal-editor-title" onClose={() => setAdding(false)} className="garden-modal"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setAdding(false)}><X /></button><span className="eyebrow">Livestock setup</span><h2 id="livestock-animal-editor-title">Add an animal</h2>
+    {adding && <AccessibleDialog titleId="livestock-animal-editor-title" onClose={() => setAdding(false)} openerRef={addIndividualTriggerRef} className="garden-modal"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setAdding(false)}><X /></button><span className="eyebrow">Livestock setup</span><h2 id="livestock-animal-editor-title">Add an animal</h2>
       <label>Name<input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Dolly" /></label>
       <label>Species<select value={speciesId} onChange={(event) => { setSpeciesId(event.target.value); setBreedId(""); }} required>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label><details className="livestock-editor-advanced"><summary>Add details (optional)</summary><p>Breed, purposes, and the first care reminder are optional. Add them now only when they are known.</p>
       <label>Breed<select value={breedId} onChange={(event) => setBreedId(event.target.value)}><option value="">Not recorded</option>{breeds.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>

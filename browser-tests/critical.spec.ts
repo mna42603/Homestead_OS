@@ -27,7 +27,12 @@ async function managerFixture(page: Page) {
     body.items.flatMap(item => item.records).forEach((write) => records.push({ ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }));
     await route.fulfill({ json: { runId: body.runId, imported: records.length, skipped: 0 } });
   });
-  await page.route("**/api/data/records?*", route => {
+  await page.route("**/api/data/transactions", async route => {
+    const body = route.request().postDataJSON() as { operationId: string; writes: Array<Record<string, unknown>> };
+    const saved = body.writes.map((write) => ({ ...write, farmContextId, recordVersion: 1, status: write.status ?? "active", createdAt: now, updatedAt: now, deletedAt: null }));
+    saved.forEach((record) => { const index = records.findIndex(item => item.id === record.id); if (index >= 0) records[index] = record; else records.push(record); });
+    await route.fulfill({ json: { operationId: body.operationId, records: saved, replayed: false } });
+  });  await page.route("**/api/data/records?*", route => {
     const owner = new URL(route.request().url()).searchParams.get("owner");
     route.fulfill({ json: { items: records.filter(record => !owner || record.owner === owner), nextCursor: null, limit: 500 } });
   });
@@ -127,6 +132,13 @@ test.describe("critical production browser journeys", () => {
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
     const trigger = page.getByRole("button", { name: "Add account" }); await expect(trigger).toBeVisible(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add a person" }); await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Parent" }).click(); await expect(dialog).toContainText("Manages family, work, and most setup areas."); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+  });
+  test("Livestock species setup enables the individual-record editor and safe cancel", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#livestock/settings");
+    const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByRole("button", { name: "Choose species" }).click(); const cattle = page.getByRole("checkbox", { name: "Cattle" }); await cattle.check(); await page.getByRole("button", { name: "Save settings" }).click(); await expect(page.getByText("Settings saved to the shared authority.")).toBeVisible();
+    await page.goto("/#livestock"); const trigger = page.locator("button[aria-label=\"Add individual livestock record\"]"); await expect(trigger).toBeEnabled(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add an animal" }); await expect(dialog).toBeVisible(); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");

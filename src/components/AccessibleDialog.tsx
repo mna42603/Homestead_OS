@@ -7,6 +7,7 @@ type AccessibleDialogProps = {
   children: ReactNode;
   className?: string;
   closeOnBackdrop?: boolean;
+  openerRef?: RefObject<HTMLElement | null>;
 };
 
 const focusableSelector = [
@@ -108,9 +109,10 @@ export function AccessibleDialog({
   children,
   className = "",
   closeOnBackdrop = true,
+  openerRef,
 }: AccessibleDialogProps) {
   const dialogRef = useRef<HTMLElement>(null);
-  useModalSurface(true, onClose, dialogRef);
+  useModalSurface(true, onClose, dialogRef, openerRef);
 
   return createPortal(
     <div className="modal-backdrop feedback-dialog-backdrop" onMouseDown={(event) => { if (closeOnBackdrop && event.target === event.currentTarget) onClose(); }}>
