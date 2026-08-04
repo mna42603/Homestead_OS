@@ -1,13 +1,24 @@
 # #297 browser acceptance harness
 
-Run `npm.cmd run test:browser` to build the production composition, serve it locally, and execute the Chromium browser checks.
+Run `npm run test:browser` to build production, browser-local demo, and hosted-demo compositions, serve each locally, and execute Chromium browser checks.
 
-The suite uses a synthetic browser-local homestead fixture and clears browser storage before each journey. It never connects to production services, credentials, or user data. Console errors and uncaught page errors fail a journey.
+The production fixture clears browser storage before every journey and supplies only a synthetic homestead profile. No production service, credential, or user record is used. Browser-local demo exercises its own disclosure/reset lifecycle. Hosted-demo is intentionally tested as the truthful access-locked composition. Application console errors, page errors, unexpected failed HTTP responses, and external-origin requests fail the applicable checks; the only exception is the documented hosted preview access probe.
 
-Current matrix coverage:
+Current coverage:
 
-- Overview and Tasks at 320×800, 390×844, 768×1024, 1024×768, 1366×768, 1440×900, and 1920×1080.
-- Overview Task-or-Event chooser at 390×844 with Escape and focus-return assertions.
-- What’s New replay at production preview with Back, Next, Escape, and focus-return assertions.
+- Responsive production shell containment and Back navigation across 320x800, 390x844, 768x1024, 1024x768, 1366x768, 1440x900, and 1920x1080.
+- Primary navigation Enter activation, canonical hash, active state, focus, Back, and Forward for Tasks, Calendar, Livestock, Garden, Property, and Weather.
+- Overview Task-or-Event chooser, both creation forms without mutation on cancel, and focus return.
+- Calendar direct event create/cancel/focus return at 768x1024.
+- Mobile Search and Notifications open/dismissal, responsive containment, and final-content clearance above the fixed mobile navigation.
+- Garden Settings deep-link/tab keyboard/history behavior plus growing-area dialog, field-help Escape dismissal, cancel, and focus return at 390x844.
+- What's New replay, missing-anchor fallback, completion persistence, reload, and focus return.
+- Browser-local demo disclosure acknowledgement, destructive-reset confirmation gating/cancel, and distinct consent-gated feedback cancellation.
+- Production, browser-local demo, and hosted-demo boot/console/network composition checks.
 
-Artifacts are retained on failure under `test-results/` and `playwright-report/`; both are intentionally ignored. The production preview server is started by Playwright after a fresh build. Demo and hosted-demo projects, zoom/scaling coverage, and the remaining module journeys are being added in subsequent #297 commits.
+Artifacts are retained on failure under `test-results/` and `playwright-report/`; both are intentionally ignored. Playwright starts preview servers from the freshly built artifacts.
+
+Known bounded limitations:
+
+- The current production fixture is intentionally authority-neutral, so manager-only Tasks and account-management dialogs require a dedicated validated identity authority fixture before browser execution. Their portal/lifecycle behavior remains covered by focused unit/lifecycle checks; this is not represented as completed browser coverage.
+- Browser zoom and OS display-scale emulation require a supported platform-level runner. The current Chromium suite covers the explicit viewport matrix; 200% text zoom and Windows 125%/150% scale remain tracked browser-acceptance work.
