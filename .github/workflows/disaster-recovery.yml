@@ -22,7 +22,9 @@ permissions:
 jobs:
   windows-recovery-drill:
     name: Windows recovery candidate
-    runs-on: [self-hosted, Windows, X64, homestead-os]
+    # Owner-approved on 2026-08-08: no repository-scoped runner is registered,
+    # so preserve the required Windows recovery coverage on hosted Windows.
+    runs-on: windows-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6

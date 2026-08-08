@@ -6,6 +6,15 @@ Routine Homestead OS continuous-integration work must run on a repository-scoped
 
 GitHub-hosted runners such as `ubuntu-latest`, `windows-latest`, and `macos-latest` are not approved as the default for routine builds, tests, formatting, analysis, or packaging. Adding one later requires explicit repository-owner approval and a documented reason.
 
+### Owner-approved hosted Windows exception (2026-08-08)
+
+No repository-scoped `homestead-os` runner was registered when the Windows
+recovery and V1 validation queues were blocked. The repository owner explicitly
+approved moving those jobs to `windows-latest` so required Windows coverage can
+run and pull requests are not left indefinitely queued. This is a direct runner
+selection, not an automatic fallback; restore the self-hosted labels only after
+the repository-scoped runner has been registered, secured, and verified.
+
 ## Required runner labels
 
 Workflows should target an explicit label set such as:
