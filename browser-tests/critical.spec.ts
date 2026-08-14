@@ -16,6 +16,10 @@ async function fixture(page: Page) {
     sessionStorage.setItem("browser-fixture-initialized", "true");
   }, profile);
 }
+async function visualFixture(page: Page) {
+  await page.clock.install({ time: new Date("2026-08-04T12:00:00.000Z") });
+  await fixture(page);
+}
 async function managerFixture(page: Page) {
   const farmContextId = "farm:browser-qa", now = "2026-08-04T00:00:00.000Z", ownerId = "browser-qa-owner";
   const records: Array<Record<string, unknown>> = [];
@@ -249,7 +253,7 @@ test.describe("critical production browser journeys", () => {
   });
   test("retains the final #325 primary-route visual UAT pack", async ({ page }, testInfo) => {
     test.skip(!["production", "demo"].includes(testInfo.project.name), "Primary-route visual pack covers production and browser-local demo; hosted demo has its dedicated composition gate.");
-    await fixture(page);
+    await visualFixture(page);
     const routes = ["overview", "setup/profile", "tasks", "calendar", "livestock", "garden", "property", "weather-history"];
     const viewports = [{ name: "phone", width: 390, height: 844 }, { name: "tablet", width: 768, height: 1024 }, { name: "desktop", width: 1366, height: 768 }];
     for (const viewport of viewports) {
@@ -262,7 +266,7 @@ test.describe("critical production browser journeys", () => {
     }
   });  test("retains the bounded #297 visual acceptance set", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Visual baselines are production-preview evidence.");
-    await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
+    await visualFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
     await expect(page).toHaveScreenshot("phone-shell.png"); await page.getByRole("button", { name: "Create task or event" }).click(); await expect(page).toHaveScreenshot("phone-create-chooser.png"); await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /Open What/ }).click(); await expect(page).toHaveScreenshot("phone-walkthrough.png"); await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#garden/settings/areas"); await expect(page).toHaveScreenshot("tablet-garden-settings.png");
