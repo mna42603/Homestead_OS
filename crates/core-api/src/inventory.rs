@@ -153,9 +153,90 @@ pub(crate) async fn validate_transaction(
             }
         }
     }
+    validate_ledger_balances(transaction, farm, writes).await?;
     Ok(())
 }
 
+async fn validate_ledger_balances(
+    transaction: &mut Transaction<'_, Sqlite>,
+    farm: &str,
+    writes: &[WriteRecord],
+) -> auth::ApiResult<()> {
+    let historical: Vec<String> = sqlx::query_scalar(
+        "SELECT payload_json FROM data_records WHERE farm_context_id = ? AND owner = 'inventory' AND record_type = 'inventory-transaction' AND status = 'active'",
+    )
+    .bind(farm)
+    .fetch_all(&mut **transaction)
+    .await
+    .map_err(auth::internal_error)?;
+    let mut balances = HashMap::<String, f64>::new();
+    for raw in historical {
+        let payload: Value = serde_json::from_str(&raw).map_err(auth::internal_error)?;
+        apply_balance(
+            &mut balances,
+            object(&payload, "Stored inventory transaction")
+                .map_err(|message| auth::api_error(StatusCode::CONFLICT, message))?,
+        )?;
+    }
+    for write in writes
+        .iter()
+        .filter(|write| write.owner == "inventory" && write.record_type == STOCK_TRANSACTION)
+    {
+        apply_balance(
+            &mut balances,
+            object(&write.payload, "Inventory transaction")
+                .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?,
+        )?;
+    }
+    Ok(())
+}
+
+fn apply_balance(
+    balances: &mut HashMap<String, f64>,
+    payload: &serde_json::Map<String, Value>,
+) -> auth::ApiResult<()> {
+    let item_id = reference(payload, "itemId", "inventory:item:")
+        .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
+    let amount = payload
+        .get("quantity")
+        .and_then(Value::as_object)
+        .and_then(|quantity| quantity.get("normalized"))
+        .and_then(Value::as_f64)
+        .ok_or_else(|| {
+            auth::api_error(
+                StatusCode::BAD_REQUEST,
+                "Inventory transaction quantity is invalid.",
+            )
+        })?;
+    let direction = required_text(payload, "direction")
+        .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
+    let delta = if direction == "increase" {
+        amount
+    } else {
+        -amount
+    };
+    apply_bucket(balances, format!("item:{item_id}"), delta)?;
+    if let Some(Value::String(lot_id)) = payload.get("lotId") {
+        apply_bucket(balances, format!("lot:{lot_id}"), delta)?;
+    }
+    Ok(())
+}
+
+fn apply_bucket(
+    balances: &mut HashMap<String, f64>,
+    bucket: String,
+    delta: f64,
+) -> auth::ApiResult<()> {
+    let next = balances.get(&bucket).copied().unwrap_or(0.0) + delta;
+    if next < -0.000_001 {
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "This transaction would make inventory negative. Record an opening balance, correct the earlier transaction, or count the stock first.",
+        ));
+    }
+    balances.insert(bucket, if next.abs() < 0.000_001 { 0.0 } else { next });
+    Ok(())
+}
 fn references<'a>(
     record_type: &str,
     payload: &'a serde_json::Map<String, Value>,
@@ -361,6 +442,31 @@ mod tests {
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
+    #[tokio::test]
+    async fn rejects_a_transaction_that_would_make_stock_negative() {
+        let database = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database");
+        sqlx::migrate!("../../migrations")
+            .run(&database)
+            .await
+            .expect("migrations");
+        let mut database_transaction = database.begin().await.expect("transaction");
+        let mut consumption = stock_transaction("inventory:item:feed");
+        consumption.id = "inventory:transaction:feed-consumption".to_owned();
+        consumption.payload["kind"] = json!("consumption");
+        consumption.payload["direction"] = json!("decrease");
+        let error = validate_transaction(
+            &mut database_transaction,
+            "farm:default",
+            &[item(), consumption],
+        )
+        .await
+        .expect_err("stock cannot fall below zero");
+        assert_eq!(error.0, StatusCode::CONFLICT);
+    }
     #[tokio::test]
     async fn accepts_linked_item_and_opening_balance_in_one_operation() {
         let database = SqlitePoolOptions::new()
