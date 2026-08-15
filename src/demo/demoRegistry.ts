@@ -141,6 +141,18 @@ export const demoRoutes: DemoRoute[] = [
     conversionStatus: "not-yet-supported",
   },
   {
+    route: "inventory",
+    pageId: "page.inventory",
+    moduleId: "module.inventory",
+    capabilityId: "capability.inventory-ledger",
+    state: "explanatory",
+    pageTitle: "Inventory",
+    actions: ["view-explanation"],
+    unavailableIntegrations: ["local-api", "household-inventory-records"],
+    feedbackTargets: [...commonTargets("page.inventory"), "inventory.demo-unavailable"],
+    exportRecordTypes: [],
+    conversionStatus: "not-applicable",
+  },  {
     route: "weather-history",
     pageId: "page.weather-history",
     moduleId: "module.weather",

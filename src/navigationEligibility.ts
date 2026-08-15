@@ -41,6 +41,7 @@ const routes: Record<string, RouteDefinition> = {
   "module.garden": { moduleId: "module.garden", route: "garden", label: "Garden", capabilityId: "capability.growing-areas", section: "modules", supportedClients: everyClient },
   "module.property": { moduleId: "module.property", route: "property", label: "Property", capabilityId: "capability.property-assets", section: "modules", supportedClients: everyClient },
   "module.weather": { moduleId: "module.weather", route: "weather-history", label: "Weather", capabilityId: "capability.weather-history", section: "modules", supportedClients: everyClient },
+  "module.inventory": { moduleId: "module.inventory", route: "inventory", label: "Inventory", capabilityId: "capability.inventory-ledger", section: "modules", supportedClients: everyClient },
   // Farm business remains unavailable until its real route ships. Homeschool now has an opt-in local route.
   "module.business": { moduleId: "module.business", route: "business", label: "Farm business", capabilityId: "capability.business-records", section: "modules", supportedClients: [] },
   "module.homeschool": { moduleId: "module.homeschool", route: "homeschool", label: "Homeschool", capabilityId: "capability.homeschool-planning", section: "modules", supportedClients: everyClient },

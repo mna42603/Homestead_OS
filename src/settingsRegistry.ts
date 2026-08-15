@@ -54,6 +54,7 @@ export const moduleRegistry = freeze<ModuleDefinition>([
   { id: "module.garden", name: "Garden", defaultEnabled: true, required: false },
   { id: "module.property", name: "Property and assets", defaultEnabled: true, required: false },
   { id: "module.weather", name: "Weather", defaultEnabled: true, required: false },
+  { id: "module.inventory", name: "Inventory", defaultEnabled: true, required: false },
   { id: "module.business", name: "Farm business", defaultEnabled: false, required: false },
   { id: "module.homeschool", name: "Homeschool", defaultEnabled: false, required: false },
 ]);
@@ -84,6 +85,7 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.property-assets", moduleId: "module.property", name: "Property assets", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.land-map", moduleId: "module.property", name: "Land map", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.weather-history", moduleId: "module.weather", name: "Weather history", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.inventory-ledger", moduleId: "module.inventory", name: "Inventory ledger", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.weather-integration", moduleId: "module.weather", name: "Weather integration", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.weather-provider", moduleId: "module.weather", name: "Weather provider", kind: "string", defaultEnabled: true, defaultValue: "nws", allowedValues: ["open_meteo", "open_meteo_noaa", "open_meteo_ecmwf", "nws", "visual_crossing", "home_assistant", "mqtt", "personal_station"] },
   { id: "capability.basemap-provider", moduleId: "module.property", name: "Basemap provider", kind: "string", defaultEnabled: true, defaultValue: "openstreetmap", allowedValues: ["openstreetmap", "custom"] },

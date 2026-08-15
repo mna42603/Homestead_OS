@@ -12,6 +12,7 @@ import {
   Leaf,
   Home,
   Menu,
+  Package,
   PawPrint,
   Search,
   Settings,
@@ -39,6 +40,7 @@ import { HomeschoolPage } from "./HomeschoolPage";
 import { PropertyPage } from "./PropertyPage";
 import { AssetWorkspace } from "./AssetWorkspace";
 import { GardenPage } from "./GardenPage";
+import { InventoryPage } from "./InventoryPage";
 import { SetupPage, type SetupTab } from "./SetupPage";
 import { SettingsWorkflows, type SettingsWorkflowScope } from "./SettingsWorkflows";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
@@ -69,6 +71,7 @@ const modules = [
   { icon: PawPrint, name: "Livestock", route: "livestock", stat: "View local records", color: "sage" },
   { icon: Leaf, name: "Garden", route: "garden", stat: "View local plans", color: "terracotta" },
   { icon: Tractor, name: "Property", route: "property", stat: "View local assets", color: "blue" },
+  { icon: Package, name: "Inventory", route: "inventory", stat: "Track shared supplies", color: "sage" },
 ];
 
 const siteFonts:Record<HomesteadProfile["brandFont"],{body:string;heading:string}>={hearthland:{body:"DM Sans, sans-serif",heading:"Newsreader, Georgia, serif"},modern:{body:"system-ui, sans-serif",heading:"system-ui, sans-serif"},classic:{body:"Georgia, serif",heading:"Georgia, serif"},friendly:{body:"Trebuchet MS, sans-serif",heading:"Trebuchet MS, sans-serif"},clean:{body:"Arial, Helvetica, sans-serif",heading:"Arial, Helvetica, sans-serif"}};
@@ -354,7 +357,7 @@ export function App() {
           })}
           <p className="nav-label">Modules</p>
           {eligibleModules.filter((item) => item.allowed && item.section === "modules").map((item) => {
-            const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.homeschool" ? BookOpen : item.moduleId === "module.weather" ? WifiOff : Home;
+            const Icon = item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.inventory" ? Package : item.moduleId === "module.homeschool" ? BookOpen : item.moduleId === "module.weather" ? WifiOff : Home;
             const active = isPrimaryNavigationRouteActive(item, route);
             return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId} onClick={() => setMenuOpen(false)}><Icon />{item.label}</a>;
           })}
@@ -376,7 +379,7 @@ export function App() {
       )}
       <nav className="mobile-navigation" aria-label="Mobile navigation">
         {eligibleModules.filter((item) => item.allowed).map((item) => {
-          const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.homeschool" ? BookOpen : WifiOff;
+          const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.inventory" ? Package : item.moduleId === "module.homeschool" ? BookOpen : WifiOff;
           const active = isPrimaryNavigationRouteActive(item, route);
           return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
@@ -419,7 +422,8 @@ export function App() {
           ) : route === "property" ? (
             <>{shouldRenderStandaloneAssetWorkspace(account) && <AssetWorkspace />}<PropertyPage /></>
           ) : route === "garden" ? (
-            <GardenPage />          ) : route === "homeschool" ? (
+            <GardenPage />          ) : route === "inventory" ? (
+            <InventoryPage />          ) : route === "homeschool" ? (
             <HomeschoolPage />
           ) : route === "weather-history" ? (
             <WeatherHistoryPage />
