@@ -22,6 +22,7 @@ mod documents;
 #[allow(dead_code)]
 mod entitlement;
 mod entitlement_activation;
+mod inventory;
 mod remote_backup;
 mod restore;
 mod security_events;

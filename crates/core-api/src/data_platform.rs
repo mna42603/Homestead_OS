@@ -173,17 +173,17 @@ struct AttachmentView {
 
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct WriteRecord {
-    id: String,
-    owner: String,
-    record_type: String,
-    schema_version: i64,
-    expected_version: Option<i64>,
-    status: Option<String>,
-    payload: Value,
-    source_owner: Option<String>,
-    source_record_id: Option<String>,
-    source_routine_id: Option<String>,
+pub(crate) struct WriteRecord {
+    pub(crate) id: String,
+    pub(crate) owner: String,
+    pub(crate) record_type: String,
+    pub(crate) schema_version: i64,
+    pub(crate) expected_version: Option<i64>,
+    pub(crate) status: Option<String>,
+    pub(crate) payload: Value,
+    pub(crate) source_owner: Option<String>,
+    pub(crate) source_record_id: Option<String>,
+    pub(crate) source_routine_id: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -499,6 +499,10 @@ fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()>
             "Record payloads cannot contain credentials or secrets; store them through the credential boundary instead.",
         ));
     }
+    if value.owner == "inventory" {
+        crate::inventory::validate_write(value)
+            .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
+    }
     if level(user, &value.owner) < 2 {
         return Err(auth::api_error(
             StatusCode::FORBIDDEN,
@@ -729,6 +733,7 @@ async fn apply_transaction(
         return Ok((result, false));
     }
     let mut transaction = state.database.begin().await.map_err(auth::internal_error)?;
+    crate::inventory::validate_transaction(&mut transaction, farm, &request.writes).await?;
     let mut records = Vec::with_capacity(request.writes.len());
     for write in &request.writes {
         let existing = sqlx::query_as::<_, (i64, String, String)>(
