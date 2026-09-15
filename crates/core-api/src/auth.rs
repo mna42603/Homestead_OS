@@ -169,6 +169,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/auth/users/{id}/recover", post(recover_owner_account))
         .route("/api/users", get(list_users).post(create_user))
         .route("/api/users/{id}", delete(deactivate_user))
+        .layer(tower_http::set_header::SetResponseHeaderLayer::overriding(
+            axum::http::header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("no-store"),
+        ))
 }
 
 async fn bootstrap_status(State(state): State<AppState>) -> ApiResult<Json<BootstrapStatus>> {

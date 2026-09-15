@@ -101,6 +101,60 @@ pub(super) async fn revoke(
     Ok(StatusCode::NO_CONTENT)
 }
 
+pub(super) async fn recover(
+    State(state): State<AppState>,
+    Json(request): Json<KeyRecoveryRequest>,
+) -> ApiResult<StatusCode> {
+    validate_password(&request.new_password)?;
+    let attempt_key = hash_username(&format!("recovery:{}", request.username.trim()));
+    let locked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM auth_login_attempts WHERE username_hash=? AND locked_until > strftime('%Y-%m-%dT%H:%M:%fZ','now'))")
+        .bind(&attempt_key).fetch_one(&state.database).await.map_err(internal_error)?;
+    if locked {
+        return Err(api_error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Recovery is temporarily unavailable. Try again later.",
+        ));
+    }
+    let key = request.recovery_key.trim().to_ascii_lowercase();
+    let mut transaction = state.database.begin().await.map_err(internal_error)?;
+    // Consumption, password change and session revocation are atomic. Failed
+    // transactions leave the key usable; concurrent attempts cannot reuse it.
+    let user_id: Option<String> = sqlx::query_scalar("DELETE FROM owner_recovery_keys WHERE key_hash=?
+        AND user_id IN (SELECT id FROM users WHERE username=? AND active=1 AND role='owner') RETURNING user_id")
+        .bind(hash_token(&key)).bind(request.username.trim()).fetch_optional(&mut *transaction).await.map_err(internal_error)?;
+    let Some(user_id) = user_id else {
+        transaction.rollback().await.map_err(internal_error)?;
+        record_failed_login(&state, &attempt_key).await?;
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "Username or recovery key is incorrect or no longer available.",
+        ));
+    };
+    sqlx::query("UPDATE users SET password_hash=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
+        .bind(hash_password(&request.new_password)?).bind(&user_id).execute(&mut *transaction).await.map_err(internal_error)?;
+    sqlx::query("DELETE FROM user_sessions WHERE user_id=?")
+        .bind(&user_id)
+        .execute(&mut *transaction)
+        .await
+        .map_err(internal_error)?;
+    sqlx::query("DELETE FROM auth_login_attempts WHERE username_hash IN (?,?)")
+        .bind(attempt_key)
+        .bind(hash_username(&request.username))
+        .execute(&mut *transaction)
+        .await
+        .map_err(internal_error)?;
+    transaction.commit().await.map_err(internal_error)?;
+    security_events::record(
+        &state,
+        "auth.owner.recovered-with-key",
+        "warning",
+        Some(&user_id),
+        "success",
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -185,6 +239,43 @@ mod tests {
 
     fn recovery(key: &str) -> Value {
         json!({"username":"owner","recovery_key":key,"new_password":"recovered-password"})
+    }
+
+    #[tokio::test]
+    async fn password_rotation_rolls_back_when_session_revocation_fails() {
+        let (state, token) = fixture().await;
+        let _key = key(&state, &token).await;
+        request(
+            &state,
+            "POST",
+            "/api/auth/login",
+            None,
+            json!({"username":"owner","password":"original-password"}),
+        )
+        .await;
+        sqlx::query("CREATE TRIGGER fixture_revoke_failure BEFORE DELETE ON user_sessions BEGIN SELECT RAISE(ABORT,'synthetic revocation failure'); END")
+            .execute(&state.database).await.unwrap();
+        assert_eq!(request(&state,"POST","/api/auth/password",Some(&token),json!({"current_password":"original-password","new_password":"replacement-password"})).await.0,StatusCode::INTERNAL_SERVER_ERROR);
+        let hash: String = sqlx::query_scalar("SELECT password_hash FROM users")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert!(verify_password("original-password", &hash).is_ok());
+        let keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM owner_recovery_keys")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(keys, 1);
+        sqlx::query("DROP TRIGGER fixture_revoke_failure")
+            .execute(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(request(&state,"POST","/api/auth/password",Some(&token),json!({"current_password":"original-password","new_password":"replacement-password"})).await.0,StatusCode::NO_CONTENT);
+        let sessions: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_sessions")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(sessions, 1);
     }
 
     #[tokio::test]
@@ -525,58 +616,4 @@ mod tests {
             StatusCode::UNAUTHORIZED
         );
     }
-}
-
-pub(super) async fn recover(
-    State(state): State<AppState>,
-    Json(request): Json<KeyRecoveryRequest>,
-) -> ApiResult<StatusCode> {
-    validate_password(&request.new_password)?;
-    let attempt_key = hash_username(&format!("recovery:{}", request.username.trim()));
-    let locked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM auth_login_attempts WHERE username_hash=? AND locked_until > strftime('%Y-%m-%dT%H:%M:%fZ','now'))")
-        .bind(&attempt_key).fetch_one(&state.database).await.map_err(internal_error)?;
-    if locked {
-        return Err(api_error(
-            StatusCode::TOO_MANY_REQUESTS,
-            "Recovery is temporarily unavailable. Try again later.",
-        ));
-    }
-    let key = request.recovery_key.trim().to_ascii_lowercase();
-    let mut transaction = state.database.begin().await.map_err(internal_error)?;
-    // Consumption, password change and session revocation are atomic. Failed
-    // transactions leave the key usable; concurrent attempts cannot reuse it.
-    let user_id: Option<String> = sqlx::query_scalar("DELETE FROM owner_recovery_keys WHERE key_hash=?
-        AND user_id IN (SELECT id FROM users WHERE username=? AND active=1 AND role='owner') RETURNING user_id")
-        .bind(hash_token(&key)).bind(request.username.trim()).fetch_optional(&mut *transaction).await.map_err(internal_error)?;
-    let Some(user_id) = user_id else {
-        transaction.rollback().await.map_err(internal_error)?;
-        record_failed_login(&state, &attempt_key).await?;
-        return Err(api_error(
-            StatusCode::UNAUTHORIZED,
-            "Username or recovery key is incorrect or no longer available.",
-        ));
-    };
-    sqlx::query("UPDATE users SET password_hash=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
-        .bind(hash_password(&request.new_password)?).bind(&user_id).execute(&mut *transaction).await.map_err(internal_error)?;
-    sqlx::query("DELETE FROM user_sessions WHERE user_id=?")
-        .bind(&user_id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(internal_error)?;
-    sqlx::query("DELETE FROM auth_login_attempts WHERE username_hash IN (?,?)")
-        .bind(attempt_key)
-        .bind(hash_username(&request.username))
-        .execute(&mut *transaction)
-        .await
-        .map_err(internal_error)?;
-    transaction.commit().await.map_err(internal_error)?;
-    security_events::record(
-        &state,
-        "auth.owner.recovered-with-key",
-        "warning",
-        Some(&user_id),
-        "success",
-    )
-    .await;
-    Ok(StatusCode::NO_CONTENT)
 }

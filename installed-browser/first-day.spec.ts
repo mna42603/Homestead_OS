@@ -45,7 +45,7 @@ test("first owner saves setup, completes work, and recovers access through the i
   await page.getByRole("button",{name:"Save setup",exact:true}).click(); await flush(page);
   await page.reload();
   await expect(page.getByLabel("Homestead name",{exact:true})).toHaveValue("Synthetic Restart Homestead");
-  await page.getByRole("button",{name:/Remove logo/}).click();
+  await page.getByRole("button",{name:"Remove",exact:true}).click();
   await page.getByRole("button",{name:"Save setup",exact:true}).click(); await flush(page);
   await page.goto("/#tasks"); await dismissWalkthrough(page);
   await page.getByRole("button",{name:"Create task",exact:true}).click();

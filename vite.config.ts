@@ -33,7 +33,7 @@ export default defineConfig(({ command, mode }) => {
       }] : []),
     ],
     define: { __APP_BUILD_ID__: JSON.stringify(buildId()) },
-    test: { exclude: ["browser-tests/**", "**/node_modules/**", "**/dist/**", "**/dist-demo/**", "**/dist-demo-hosted/**"] },
+    test: { exclude: ["browser-tests/**", "installed-browser/**", "**/node_modules/**", "**/dist/**", "**/dist-demo/**", "**/dist-demo-hosted/**"] },
     server: {
       proxy: {
         "/api": "http://127.0.0.1:4173",
