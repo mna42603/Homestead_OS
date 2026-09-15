@@ -20,12 +20,12 @@ async function login(){token=(await api('/api/auth/login',{username:'browser_own
 await login();
 const {farmContextId}=await api('/api/data/context');
 const count=5000, started=performance.now();
-const transaction=(operationId,writes,status=200)=>api('/api/data/transactions',{operationId,farmContextId,writes},status);
+const transaction=(operationId,writes,status=201)=>api('/api/data/transactions',{operationId,farmContextId,writes},status);
 for(let offset=0;offset<count;offset+=100){
   const writes=Array.from({length:100},(_,index)=>({id:'scale:'+String(offset+index).padStart(6,'0'),owner:'garden',recordType:'scale-fixture',schemaVersion:5,expectedVersion:null,payload:{label:'Synthetic volume record '+(offset+index),notes:'Synthetic seasonal observations. '.repeat(64)}}));
   const operationId='volume:'+randomUUID();
   const result=await transaction(operationId,writes); assert.equal(result.records.length,100);
-  if(offset===0) assert.equal((await transaction(operationId,writes)).replayed,true);
+  if(offset===0) assert.equal((await transaction(operationId,writes,200)).replayed,true);
 }
 const writeMs=Math.round(performance.now()-started);
 async function records(){

@@ -11,15 +11,11 @@ test.beforeEach(async ({page,baseURL}) => {
     return route.abort();
   });
 });
-async function dismissWalkthrough(page: Page) {
-  const dialog=page.getByRole("dialog",{name:/Create the right record/});
-  if (await dialog.isVisible()) await dialog.getByRole("button",{name:"Skip",exact:true}).click();
-}
 async function flush(page: Page) {
   await page.evaluate(async () => { if (!await (window as any).homesteadPrepareToClose()) throw new Error("Writes are still pending"); });
 }
 async function signIn(page: Page) {
-  await page.goto("/#setup/users"); await dismissWalkthrough(page);
+  await page.goto("/#setup/users");
   await page.getByLabel("Username",{exact:true}).fill("browser_owner");
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
@@ -27,7 +23,7 @@ async function signIn(page: Page) {
 }
 test("first owner saves setup, completes work, and recovers access through the installed UI",async ({page}) => {
   test.skip(phase!=="create");
-  await page.goto("/#setup/users"); await dismissWalkthrough(page);
+  await page.goto("/#setup/users");
   await page.getByLabel("Your name",{exact:true}).fill("Synthetic Browser Owner");
   await page.getByLabel("Username",{exact:true}).fill("browser_owner");
   await page.getByLabel("Password",{exact:true}).fill(password);
@@ -40,7 +36,7 @@ test("first owner saves setup, completes work, and recovers access through the i
   const key=await recovery.getByRole("textbox",{name:"Your recovery key",exact:true}).inputValue();
   expect(key).toMatch(/^[a-f0-9]{64}$/);
   await recovery.getByRole("button",{name:"I have saved my recovery key"}).click();
-  await page.goto("/#setup/profile"); await dismissWalkthrough(page);
+  await page.goto("/#setup/profile");
   await page.getByLabel("Homestead name",{exact:true}).fill("Synthetic Restart Homestead");
   await page.getByRole("textbox",{name:"ZIP / postal code"}).fill("78624");
   await page.locator('input[type="file"]').setInputFiles({name:"synthetic-logo.svg",mimeType:"image/svg+xml",buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" fill="#356859"/></svg>')});
@@ -50,7 +46,7 @@ test("first owner saves setup, completes work, and recovers access through the i
   await expect(page.getByLabel("Homestead name",{exact:true})).toHaveValue("Synthetic Restart Homestead");
   await page.getByRole("button",{name:"Remove",exact:true}).click();
   await page.getByRole("button",{name:"Save setup",exact:true}).click(); await flush(page);
-  await page.goto("/#tasks"); await dismissWalkthrough(page);
+  await page.goto("/#tasks");
   await page.getByRole("button",{name:"Create task",exact:true}).click();
   const form=page.getByRole("dialog",{name:"Plan the work"});
   await form.getByRole("textbox",{name:/^Title/}).fill("Synthetic installed fence inspection");
@@ -77,9 +73,9 @@ test("service restart retains setup and completed history in a fresh browser at 
   await signIn(page);
   for (const width of [1366,768,390,320]) {
     await page.setViewportSize({width,height:900});
-    await page.goto("/#setup/profile"); await dismissWalkthrough(page);
+    await page.goto("/#setup/profile");
     await expect(page.getByLabel("Homestead name",{exact:true})).toHaveValue("Synthetic Restart Homestead");
-    await page.goto("/#tasks"); await dismissWalkthrough(page);
+    await page.goto("/#tasks");
     await page.getByRole("button",{name:"completed",exact:true}).click();
     const task=page.getByRole("button",{name:/Synthetic installed fence inspection/});
     await expect(task).toBeVisible(); await task.click();
