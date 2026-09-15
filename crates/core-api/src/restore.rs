@@ -15,7 +15,7 @@ use std::{
 };
 use uuid::Uuid;
 
-const CURRENT_DATA_SCHEMA: i64 = 5;
+const CURRENT_DATA_SCHEMA: i64 = 6;
 type ApiResult<T> = auth::ApiResult<T>;
 
 #[derive(Deserialize)]

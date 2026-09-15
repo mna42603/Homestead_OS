@@ -15,6 +15,11 @@ $zip = Join-Path $output "HomesteadOS-$Version-windows-x64.zip"
 if ((Test-Path -LiteralPath $package) -or (Test-Path -LiteralPath $zip)) { throw "Refusing to rebuild an existing release version artifact." }
 Push-Location $root
 try {
+  $sourceCommit = (& git rev-parse HEAD).Trim()
+  if ($LASTEXITCODE -ne 0) { throw 'Source commit could not be identified.' }
+  $sourceTree = (& git rev-parse 'HEAD^{tree}').Trim()
+  if ($LASTEXITCODE -ne 0) { throw 'Source tree could not be identified.' }
+  $sourceDirty = [bool](& git status --porcelain --untracked-files=no)
   & npm.cmd run build
   if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; no package was created." }
   & cargo build --release -p core-api
@@ -31,6 +36,8 @@ Get-ChildItem -LiteralPath (Join-Path $root 'dist') -Force | Copy-Item -Destinat
 Copy-Item -LiteralPath (Join-Path $root 'scripts\start-windows-local-service.ps1'),(Join-Path $root 'scripts\stop-windows-local-service.ps1'),(Join-Path $root 'scripts\windows-package-paths.ps1') -Destination (Join-Path $package 'scripts')
 Copy-Item -LiteralPath (Join-Path $root 'scripts\install-windows-package.ps1') -Destination (Join-Path $package 'install.ps1')
 Copy-Item -LiteralPath (Join-Path $root 'scripts\uninstall-windows-package.ps1') -Destination (Join-Path $package 'uninstall.ps1')
+Copy-Item -LiteralPath (Join-Path $root 'scripts/test-this-pc.cmd') -Destination (Join-Path $package 'Test-This-PC.cmd')
+Copy-Item -LiteralPath (Join-Path $root 'docs/SECOND_PC_ACCEPTANCE.md') -Destination (Join-Path $package 'READ-ME-FIRST.txt')
 if ($WebView2OfflineInstaller) {
   $runtime = [IO.Path]::GetFullPath($WebView2OfflineInstaller)
   if (-not (Test-Path -LiteralPath $runtime)) { throw "Specified offline WebView2 installer was not found." }
@@ -41,7 +48,7 @@ if ($WebView2OfflineInstaller) {
 $files = Get-ChildItem -LiteralPath $package -Recurse -File | Where-Object { $_.Name -notin 'package-manifest.json' } | ForEach-Object {
   [PSCustomObject]@{ path = $_.FullName.Substring($package.Length + 1).Replace('\','/'); sha256 = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash }
 }
-@{ format = 'homestead-windows-package.v1'; version = $Version; architecture = 'x64'; schemaVersion = (Get-ChildItem -LiteralPath (Join-Path $root 'migrations') -Filter '*.sql' -File | Measure-Object).Count; builtAt = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $package 'package-manifest.json') -Encoding utf8
+@{ format = 'homestead-windows-package.v1'; version = $Version; architecture = 'x64'; sourceCommit = $sourceCommit; sourceTree = $sourceTree; sourceDirty = $sourceDirty; schemaVersion = (Get-ChildItem -LiteralPath (Join-Path $root 'migrations') -Filter '*.sql' -File | Measure-Object).Count; builtAt = (Get-Date).ToUniversalTime().ToString('o'); files = $files } | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $package 'package-manifest.json') -Encoding utf8
 Get-FileHash -LiteralPath (Join-Path $package 'package-manifest.json') -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  package-manifest.json" } | Set-Content -LiteralPath (Join-Path $package 'SHA256SUMS.txt') -Encoding ascii
 Compress-Archive -LiteralPath $package -DestinationPath $zip -CompressionLevel Optimal
 Get-FileHash -LiteralPath $zip -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($zip))" } | Set-Content -LiteralPath (Join-Path $output 'SHA256SUMS.txt') -Encoding ascii

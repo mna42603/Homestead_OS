@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
     const url = new URL(route.request().url());
     const read = route.request().method() === "GET";
     if (read && url.pathname === "/api/users") return route.fulfill({ json: [] });
+    if (read && url.pathname === "/api/auth/recovery-key") return route.fulfill({ json: { configured: false } });
     if (read && url.pathname === "/api/auth/bootstrap-status") return route.fulfill({ json: { needs_owner: true } });
     if (read && url.pathname === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in required." } });
     if (read && ["/api/backup-destinations", "/api/backups", "/api/restores", "/api/backup-policies", "/api/remote-backup-destinations"].includes(url.pathname)) return route.fulfill({ json: [] });

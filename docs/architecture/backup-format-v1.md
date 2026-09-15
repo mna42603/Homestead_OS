@@ -2,6 +2,8 @@
 
 Status: implementation contract for issue #64
 
+The September 15 owner-recovery migration raises the archive data schema to 6. Older schema-5 archives migrate on restoration; older applications reject schema-6 archives. Domain record payloads retain their existing versions. Recovery-key verifiers are removed from sanitized snapshots, so a restored archive cannot resurrect a consumed or revoked recovery key. Full restore requires enrolling new recovery keys.
+
 ## Archive and manifest
 
 The authoritative archive is a binary age-encryption.org/v1 file named backup-uuid.homestead.age. Its decrypted payload is a homestead-backup JSON bundle with format version 1. The encrypted manifest records:

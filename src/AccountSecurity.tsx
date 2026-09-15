@@ -18,14 +18,15 @@ export function AccountSecurity({ account, accounts, available, refreshed }: { a
         setMessage("Owner access restored. Their previous sessions have been signed out.");
       } else {
         await localApiRequest("/api/auth/password", { method: "POST", body: JSON.stringify({ current_password: password, new_password: nextPassword }) });
-        setMessage("Password changed. Other sessions have been signed out.");
+        window.dispatchEvent(new Event("hearthland-recovery-change"));
+        setMessage("Password changed. Other sessions have been signed out. Create a new recovery key if you use one.");
       }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Password could not be changed."); }
     finally { setPassword(""); setNextPassword(""); setBusy(false); }
   }
   const otherOwners = accounts.filter(user => user.role === "owner" && user.id !== account.id);
   return <details className="planning-panel"><summary>Password & owner recovery</summary>
-    <p>Change your password here. Recovering another owner requires your password and an existing owner account. A sole owner who forgets their password cannot use this recovery path.</p>
+    <p>Change your password here. Recovering another owner requires your password and an existing owner account. A password change invalidates the account's saved recovery key; create a new one afterward.</p>
     <form onSubmit={event => void submit(event)} aria-label="Password and owner recovery">
       <fieldset disabled={!available || busy}>
         {account.role === "owner" && <label>Account to recover<select value={target} onChange={event => { setTarget(event.target.value); setMessage(""); setPassword(""); setNextPassword(""); }}><option value="">Change my own password</option>{otherOwners.map(user => <option key={user.id} value={user.id}>{user.display_name}</option>)}</select></label>}

@@ -6,6 +6,7 @@ $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($PackageDirectory)
 if (-not (Test-Path -LiteralPath $root)) { throw 'Package directory is missing.' }
 $allowed = @('app/core-api.exe','install.ps1','uninstall.ps1','package-manifest.json','SHA256SUMS.txt','release-inventory.json','release-sbom.json')
+$allowed += @('Test-This-PC.cmd','READ-ME-FIRST.txt')
 $allowed += @('Install.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll','app/HomesteadOS.exe','app/Microsoft.Web.WebView2.Core.dll','app/Microsoft.Web.WebView2.WinForms.dll','app/WebView2Loader.dll','app/WebView2-LICENSE.txt')
 $allowedPrefixes = @('app/ui/','scripts/','runtime/')
 $forbiddenExtensions = @('.rs','.ts','.tsx','.map','.pem','.pfx','.key','.env','.sqlite','.db','.bak','.psd1')

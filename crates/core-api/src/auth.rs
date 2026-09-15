@@ -1,3 +1,4 @@
+mod recovery;
 use crate::{security_events, AppState};
 use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -148,6 +149,13 @@ struct ElevationResponse {
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/api/auth/recovery-key",
+            get(recovery::status)
+                .post(recovery::issue)
+                .delete(recovery::revoke),
+        )
+        .route("/api/auth/recover-with-key", post(recovery::recover))
         .route("/api/auth/bootstrap-status", get(bootstrap_status))
         .route("/api/auth/bootstrap", post(bootstrap_owner))
         .route("/api/auth/login", post(login))
@@ -298,13 +306,15 @@ async fn rotate_password(
         .map_err(internal_error)?;
     verify_password(&request.current_password, &password_hash)?;
     let token_hash = hash_token(bearer_token(&headers)?);
-    sqlx::query("UPDATE users SET password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&user.id).execute(&state.database).await.map_err(internal_error)?;
+    let mut transaction = state.database.begin().await.map_err(internal_error)?;
+    sqlx::query("UPDATE users SET password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&user.id).execute(&mut *transaction).await.map_err(internal_error)?;
     sqlx::query("DELETE FROM user_sessions WHERE user_id = ? AND token_hash != ?")
         .bind(&user.id)
         .bind(token_hash)
-        .execute(&state.database)
+        .execute(&mut *transaction)
         .await
         .map_err(internal_error)?;
+    transaction.commit().await.map_err(internal_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -348,12 +358,14 @@ async fn recover_owner_account(
             "A different elevated owner must perform owner account recovery.",
         ));
     }
-    sqlx::query("UPDATE users SET password_hash = ?, active = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&id).execute(&state.database).await.map_err(internal_error)?;
+    let mut transaction = state.database.begin().await.map_err(internal_error)?;
+    sqlx::query("UPDATE users SET password_hash = ?, active = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?").bind(hash_password(&request.new_password)?).bind(&id).execute(&mut *transaction).await.map_err(internal_error)?;
     sqlx::query("DELETE FROM user_sessions WHERE user_id = ?")
         .bind(id)
-        .execute(&state.database)
+        .execute(&mut *transaction)
         .await
         .map_err(internal_error)?;
+    transaction.commit().await.map_err(internal_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 async fn me(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Json<UserView>> {
@@ -411,16 +423,18 @@ async fn deactivate_user(
             "Only the owner can deactivate an owner account.",
         ));
     }
+    let mut transaction = state.database.begin().await.map_err(internal_error)?;
     sqlx::query("UPDATE users SET active = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?")
         .bind(&id)
-        .execute(&state.database)
+        .execute(&mut *transaction)
         .await
         .map_err(internal_error)?;
     sqlx::query("DELETE FROM user_sessions WHERE user_id = ?")
         .bind(&id)
-        .execute(&state.database)
+        .execute(&mut *transaction)
         .await
         .map_err(internal_error)?;
+    transaction.commit().await.map_err(internal_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -579,10 +593,10 @@ fn verify_password(password: &str, encoded: &str) -> ApiResult<()> {
 }
 
 fn validate_password(password: &str) -> ApiResult<()> {
-    if password.len() < 10 {
+    if password.len() < 10 || password.len() > 1024 {
         return Err(api_error(
             StatusCode::BAD_REQUEST,
-            "Password must be at least 10 characters.",
+            "Password must be between 10 and 1024 bytes.",
         ));
     }
     Ok(())

@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 const BACKUP_FORMAT: &str = "homestead-backup";
 const BACKUP_FORMAT_VERSION: u32 = 1;
-const DATA_SCHEMA_VERSION: i64 = 5;
+const DATA_SCHEMA_VERSION: i64 = 6;
 
 type ApiResult<T> = auth::ApiResult<T>;
 type BackupResult<T> = Result<T, String>;
@@ -979,6 +979,10 @@ async fn create_sanitized_snapshot(state: &AppState, snapshot: &Path) -> ApiResu
         .execute(&mut *connection)
         .await
         .map_err(|error| auth::internal_error(format!("snapshot session purge failed: {error}")))?;
+    sqlx::query("DELETE FROM backup_snapshot.owner_recovery_keys")
+        .execute(&mut *connection)
+        .await
+        .map_err(auth::internal_error)?;
     sqlx::query("VACUUM backup_snapshot")
         .execute(&mut *connection)
         .await
@@ -1503,6 +1507,8 @@ mod tests {
         .execute(&database)
         .await
         .expect("session fixture should insert");
+        sqlx::query("INSERT INTO owner_recovery_keys(user_id,key_hash) VALUES('user:backup','synthetic-recovery-verifier')")
+            .execute(&database).await.unwrap();
         let state = AppState {
             database,
             client: reqwest::Client::new(),
@@ -1529,6 +1535,16 @@ mod tests {
             .fetch_one(&snapshot_database)
             .await
             .expect("snapshot sessions should be queryable");
+        let recovery_keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM owner_recovery_keys")
+            .fetch_one(&snapshot_database)
+            .await
+            .unwrap();
+        assert_eq!(recovery_keys, 0);
+        let live_keys: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM owner_recovery_keys")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(live_keys, 1);
         snapshot_database.close().await;
         assert_eq!((users, sessions), (1, 0));
 
