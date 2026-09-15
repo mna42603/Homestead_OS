@@ -1,6 +1,7 @@
 import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 
 export const IDENTITY_STORAGE_KEY = "hearthland.identity.v1";
 export const LEGACY_PARTICIPANTS_KEY = "hearthland.participants.cache.v1";
@@ -89,6 +90,7 @@ export function initializeIdentityAuthority(storage: Pick<Storage, "getItem" | "
     : null;
   const raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(IDENTITY_STORAGE_KEY);
   const document = raw === null ? defaults(farmContextId) : normalize(JSON.parse(raw) as unknown, farmContextId);
+  if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.state === "starting") return document;
   const pending = [LEGACY_PARTICIPANTS_KEY, LEGACY_SESSION_ACCOUNT_KEY].filter((key) => !document.migratedLegacyKeys.includes(key));
   if (raw !== null && pending.length === 0) return document;
   const next: IdentityDocument = { ...document, accounts: { ...document.accounts }, participants: { ...document.participants }, profiles: { ...document.profiles }, migratedLegacyKeys: [...document.migratedLegacyKeys] };
@@ -103,7 +105,9 @@ export function initializeIdentityAuthority(storage: Pick<Storage, "getItem" | "
     }
   }
   next.migratedLegacyKeys = [...new Set([...next.migratedLegacyKeys, ...pending])];
-  return write(storage, next);
+  const saved = write(storage, next);
+  if (raw === null && !Object.keys(next.accounts).length && !Object.keys(next.participants).length && !Object.keys(next.profiles).length) rememberBootstrapDefault(storage, IDENTITY_STORAGE_KEY);
+  return saved;
 }
 export const loadIdentity = (storage: Pick<Storage, "getItem" | "setItem"> = localStorage) => initializeIdentityAuthority(storage);
 export function listIdentityAccounts(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { return Object.values(loadIdentity(storage).accounts).sort((a, b) => a.id.localeCompare(b.id)); }

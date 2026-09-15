@@ -10,3 +10,5 @@ target/
 
 playwright-report/
 test-results/
+/artifacts/
+/task-workflow-validation.log

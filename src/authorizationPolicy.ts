@@ -1,5 +1,6 @@
 import { activeFarmContextId } from "./contextModel";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 
 export type PolicyRole = "owner" | "admin" | "adult" | "dependent" | "employee" | "volunteer" | "contractor" | "authorized-helper";
 export type PolicyLevel = "none" | "view" | "participate" | "manage";
@@ -40,12 +41,15 @@ function migrateAccount(document: PolicyDocument, accountValue: Record<string, u
 export function initializePolicyAuthority(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
   const farmContextId = activeFarmContextId(storage), authoritative = typeof localStorage !== "undefined" && storage === localStorage ? productionDataPlatform.readDocument<PolicyDocument>("identity", key) : null, raw = authoritative ? JSON.stringify(authoritative) : storage.getItem(key);
   let document = raw === null ? defaultDocument(farmContextId) : validate(JSON.parse(raw) as unknown, farmContextId);
-  let changed = raw === null;
+    if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.state === "starting") return document;
+    let changed = raw === null;
   try {
     const current = JSON.parse(sessionStorage.getItem("hearthland.auth.account.v1") ?? "null") as Record<string, unknown> | null;
     if (current && typeof current.id === "string" && !document.migratedLegacyAccountIds.includes(current.id)) { migrateAccount(document, current, farmContextId); changed = true; }
   } catch { /* A missing session is safe and remains deny-by-default. */ }
-  return changed ? write(storage, document) : document;
+    const saved = changed ? write(storage, document) : document;
+    if (raw === null && !Object.keys(document.grants).length && !document.audit.length && !document.migratedLegacyAccountIds.length) rememberBootstrapDefault(storage, key);
+    return saved;
 }
 export function listPolicyGrants(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) { return Object.values(initializePolicyAuthority(storage).grants); }
 function matches(grant: PolicyGrant, request: PolicyScope & { subjectId: string; action: PolicyAction }) {

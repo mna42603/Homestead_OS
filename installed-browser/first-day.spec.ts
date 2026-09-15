@@ -2,6 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 const password=process.env.HOMESTEAD_ACCEPTANCE_PASSWORD!;
 const phase=process.env.HOMESTEAD_ACCEPTANCE_PHASE;
 test.beforeEach(async ({page,baseURL}) => {
+  await page.addLocatorHandler(page.getByRole("dialog",{name:/Create the right record/}), async dialog => {
+    await dialog.getByRole("button",{name:"Skip",exact:true}).click();
+  });
   await page.route("**/*",route => {
     const url=route.request().url();
     if (url.startsWith(baseURL+"/") || url.startsWith("data:") || url.startsWith("blob:")) return route.continue();
@@ -50,7 +53,7 @@ test("first owner saves setup, completes work, and recovers access through the i
   await page.goto("/#tasks"); await dismissWalkthrough(page);
   await page.getByRole("button",{name:"Create task",exact:true}).click();
   const form=page.getByRole("dialog",{name:"Plan the work"});
-  await form.getByRole("textbox",{name:"Title",exact:true}).fill("Synthetic installed fence inspection");
+  await form.getByRole("textbox",{name:/^Title/}).fill("Synthetic installed fence inspection");
   await form.getByRole("button",{name:"Save task",exact:true}).click();
   await expect(form).toHaveCount(0); await flush(page);
   await page.getByRole("button",{name:"Complete task",exact:true}).click();

@@ -6,8 +6,10 @@ $app = Join-Path $run 'App'
 $data = Join-Path $run 'Data'
 $saved = $env:HOMESTEAD_DESKTOP_SELF_TEST
 [IO.Directory]::CreateDirectory([IO.Path]::GetFullPath($ResultsDirectory)) | Out-Null
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listener.Start(); $testPort = $listener.LocalEndpoint.Port; $listener.Stop()
 try {
-  & (Join-Path $package 'install.ps1') -InstallRoot $app -DataDirectory $data -StopAfterValidation
+  & (Join-Path $package 'install.ps1') -InstallRoot $app -DataDirectory $data -Port $testPort -StopAfterValidation
   $env:HOMESTEAD_DESKTOP_SELF_TEST = '1'
   $process = Start-Process -FilePath (Join-Path $app 'app/HomesteadOS.exe') -WindowStyle Hidden -PassThru
   if (-not $process.WaitForExit(60000)) { $process.Kill(); throw 'Desktop did not finish its clean-machine acceptance check.' }
