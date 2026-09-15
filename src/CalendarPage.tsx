@@ -42,7 +42,10 @@ import { OperationalState } from "./OperationalState";
 import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
 import { createEventPlan, createEventPlanTemplate, getEventPlan, recordEventPlanReview, useEventPlanAgain, type EventPlanRecurrence } from "./eventPlans";
 import "./calendar.css";
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+import "./tabletCalendar.css";
+import { SecondScreen } from "./SecondScreen";
+import { dateOnlyFromLocalDate } from "./canonicalValues";
+const iso = (d: Date) => dateOnlyFromLocalDate(d);
 
 const blank = () => ({
   title: "",
@@ -74,6 +77,19 @@ type Display = {
   maintenance: boolean;
 };
 export function CalendarPage() {
+  const [tabletView, setTabletView] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => {
+    const changed = () => setFullScreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+  async function toggleFullScreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { setError("Full screen is unavailable in this browser. Tablet view still works in this window."); }
+  }
   const [weekStart, setWeekStart] = useState(() => configuredCalendarWeekStart()),
     [week, setWeek] = useState(() => startOfCalendarWeek(new Date(), configuredCalendarWeekStart())),
     [events, setEvents] = useState<CalendarEvent[]>([]),
@@ -353,7 +369,8 @@ export function CalendarPage() {
   useModalSurface(Boolean(detail && !mode), closeDetails, detailDialogRef, detailTriggerRef);
   useModalSurface(Boolean(mode), closeForm, eventFormRef, formTriggerRef);
   return (
-    <section className="calendar-page">
+    <section className={tabletView ? "calendar-page calendar-tablet" : "calendar-page"}>
+      {tabletView ? <SecondScreen days={days} items={all} participants={participants} person={participantFilter} onPerson={setParticipantFilter} onWeek={offset => setWeek(current => { const next = new Date(current); next.setDate(next.getDate() + offset * 7); return next; })} onToday={() => setWeek(startOfCalendarWeek(new Date(), weekStart))} onOpen={openDisplay} onCreate={(event, date) => { openCreate(event); setDraft(current => ({ ...current, startDate: date })); }} onExit={() => setTabletView(false)} onFullScreen={toggleFullScreen} fullScreen={fullScreen}/> : <>
       <section className="page-title">
         <div>
           <span className="eyebrow">Shared coordination</span>
@@ -364,6 +381,7 @@ export function CalendarPage() {
           </p>
         </div>
         <div className="calendar-page-actions">
+        <button className={controlClass("secondary")} type="button" aria-pressed={tabletView} onClick={() => { setShowArchived(false); setTabletView(true); }}>Tablet view</button>
         <button
           ref={addEventTriggerRef}
           className={controlClass("primary")}
@@ -525,6 +543,8 @@ export function CalendarPage() {
           ))}
         </div>
       </section>
+      </>}
+      {tabletView && error && <p className="form-error" role="alert">{error}</p>}
       {detail && !mode && createPortal(
         <div className="modal-backdrop" onMouseDown={closeDetails}>
           <section

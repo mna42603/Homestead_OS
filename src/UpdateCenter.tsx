@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, FileKey2, RefreshCw, ShieldCheck } from "lucide-react";
 import { appRuntime } from "./demo/appMode";
 import { localApiRequest } from "./localApi";
+import { controlClass } from "./controlSystem";
 import { deriveUpdateView, type InstalledRelease, type Release } from "./updateCenterModel";
 
 const installed: InstalledRelease = { version: "0.1.0", build: "commercial-v1", schemaVersion: 14, platform: "windows", architecture: "x64", channel: "stable" };
@@ -22,7 +23,7 @@ export function UpdateCenter({ onReplayWalkthrough }: { onReplayWalkthrough?: ()
   const view = useMemo(() => deriveUpdateView(installed, releases, entitlement?.coverageEndsAt ?? undefined), [releases, entitlement?.coverageEndsAt]);
 
   return <div className="network-setup" data-feedback-id="update-center.root">
-    <section className="page-title"><div><span className="eyebrow">Updates & support</span><h1>Update Center</h1><p>Signed updates are optional. Your installed records and recovery tools remain usable after coverage ends.</p></div><div className="module-page-actions"><button type="button" onClick={onReplayWalkthrough} disabled={!onReplayWalkthrough}>What's New</button><ShieldCheck /></div></section>
+    <section className="page-title"><div><span className="eyebrow">Updates & support</span><h1>Update Center</h1><p>Signed updates are optional. Your installed records and recovery tools remain usable after coverage ends.</p></div><div className="module-page-actions"><button type="button" className={controlClass("secondary")} onClick={onReplayWalkthrough} disabled={!onReplayWalkthrough}>What's New</button><ShieldCheck /></div></section>
     <section className="network-option recommended"><RefreshCw /><div><b>{view.status}</b><span>Installed {installed.version} (build {installed.build}) · {installed.channel} · {installed.platform} {installed.architecture} · data schema {installed.schemaVersion}</span><p>{view.dataAccessGuarantee}</p></div></section>
     {statusError && <p className="form-error" role="status">{statusError}</p>}
     <section className="network-option"><FileKey2 /><div><b>Authorization and coverage</b><span>Entitlement: {entitlement?.state ?? (appRuntime.isDemo ? "synthetic current" : "not confirmed")}; signed coverage ends: {formatDate(entitlement?.coverageEndsAt ?? (appRuntime.isDemo ? "2099-12-31T00:00:00Z" : null))}</span><p>Only an owner with a recently elevated local session may change check settings, import an entitlement, stage a package, or authorize installation. Other participants can read this status only.</p></div></section>

@@ -43,7 +43,7 @@ describe("mobile field work", () => {
     const asset = createTestAsset(), plan = createMaintenancePlan(maintenance(asset.id));
     expect(plan.ok).toBe(true); if (!plan.ok) return;
     const work = listTasks({}).find((item) => item.sourceRoutineId === plan.value.id)!;
-    const completed = completeTaskOccurrence(work.id, { ...context(worker.id), notes: "Oil and filter replaced", actualDurationMinutes: 42, maintenanceReading: { kind: "hours", value: 156 } });
+    const completed = completeTaskOccurrence(work.id, { ...context(worker.id), checkedSteps: ["Park on level ground", "Replace filter"], notes: "Oil and filter replaced", actualDurationMinutes: 42, maintenanceReading: { kind: "hours", value: 156 } });
     expect(completed.ok).toBe(true); if (!completed.ok) return;
     expect(completed.task.completionHistory[0]).toMatchObject({ completedById: worker.id, notes: "Oil and filter replaced", actualDurationMinutes: 42, assetSnapshot: { id: asset.id } });
     expect(listMeterReadings(asset.id)).toMatchObject([{ kind: "hours", value: 156, sourceTaskId: work.id }]);
@@ -55,7 +55,7 @@ describe("mobile field work", () => {
 
   it("preserves original duration and appends auditable manager corrections", () => {
     const work = task("duration");
-    const completed = completeTaskOccurrence(work.id, { ...context(worker.id), actualDurationMinutes: 25 });
+    const completed = completeTaskOccurrence(work.id, { ...context(worker.id), checkedSteps: ["Inspect", "Repair"], actualDurationMinutes: 25 });
     expect(completed.ok).toBe(true); if (!completed.ok) return;
     const completionId = completed.task.completionHistory[0].id;
     expect(adjustTaskCompletionDuration(work.id, completionId, 30, { ...context(worker.id), reason: "Worker correction" })).toMatchObject({ ok: false, code: "unauthorized" });

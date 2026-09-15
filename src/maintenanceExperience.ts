@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { loadAssets } from "./assetStorage";
 import { allEvents, archiveEvent } from "./eventRepository";
 import { listMaintenancePlans, listMeterReadings, maintenanceState, synchronizeMaintenancePlan, type MaintenancePlan } from "./maintenanceStorage";
@@ -10,7 +11,7 @@ import { listTasks, updateTask } from "./taskRepository";
 export type MaintenanceForecast = { state: "disabled" | "scheduled" | "upcoming" | "overdue" | "awaiting-verification"; nextDueDate: string | null; nextDueValue: number | null; latestValue: number | null; remainingUnits: number | null; estimatedDueDate: string | null; estimateLabel: string | null };
 const daysBetween = (a: string, b: string) => Math.max(0, (new Date(b).getTime() - new Date(a).getTime()) / 86400000);
 
-export function maintenanceForecast(plan: MaintenancePlan, today = new Date().toISOString().slice(0, 10)): MaintenanceForecast {
+export function maintenanceForecast(plan: MaintenancePlan, today = dateOnlyFromLocalDate(new Date())): MaintenanceForecast {
   const task = listTasks({}).find((item) => item.sourceRoutineId === plan.id && !item.archived && !item.done);
   const kind = plan.intervalType === "hours" ? "hours" : plan.intervalType === "mileage" ? "mileage" : plan.intervalType === "usage" ? "usage" : null;
   const readings = kind ? listMeterReadings(plan.assetId).filter((item) => item.kind === kind) : [];

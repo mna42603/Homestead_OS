@@ -23,6 +23,8 @@ mod documents;
 mod entitlement;
 mod entitlement_activation;
 mod inventory;
+mod location;
+mod migration_compatibility;
 mod remote_backup;
 mod restore;
 mod security_events;
@@ -105,6 +107,7 @@ fn app(state: AppState) -> Router {
             axum::routing::post(weather::forecast),
         )
         .merge(weather::routes())
+        .merge(location::routes())
         .merge(auth::routes())
         .merge(backup::routes())
         .merge(backup_operations::routes())
@@ -114,6 +117,15 @@ fn app(state: AppState) -> Router {
         .merge(data_platform::routes())
         .merge(documents::routes())
         .merge(entitlement_activation::routes())
+        // Only immutable UI assets beside the packaged executable are served.
+        // Data, documents, and backups remain behind their authenticated APIs.
+        .fallback_service(tower_http::services::ServeDir::new(
+            std::env::current_exe()
+                .expect("Executable location is available")
+                .parent()
+                .expect("Executable has a parent")
+                .join("ui"),
+        ))
         .with_state(state)
         .layer(cors)
         .layer(DefaultBodyLimit::max(1_048_576))
@@ -171,10 +183,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .max_connections(5)
         .connect_with(storage.database_options)
         .await?;
-    sqlx::migrate!("../../migrations").run(&database).await?;
+    migration_compatibility::run(&database).await?;
     let interrupted_backups = backup::recover_interrupted(&database).await?;
     if interrupted_backups > 0 {
         tracing::warn!(interrupted_backups, "recovered interrupted backup history");
+    }
+    let interrupted_restores = restore::recover_interrupted(&database).await?;
+    if interrupted_restores > 0 {
+        tracing::warn!(
+            interrupted_restores,
+            "recovered interrupted restore history"
+        );
     }
     let port = env::var("HOMESTEAD_PORT")
         .ok()

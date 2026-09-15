@@ -1,6 +1,9 @@
 import type { DateWindow, TimingOperation } from "./gardenTiming";
 import type { PlantSpacingProfile } from "./agricultureConfig";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { activeFarmContextId } from "./contextModel";
+import { agricultureRegistry } from "./agricultureConfig";
+import type { CustomPlant, CustomPlantValues, PlantingSourceInput, PlantingSourceRevision, PlantingResultInput, PlantingResult } from "./plantLibraryTypes";
 
 export const GARDEN_RECORDS_STORAGE_KEY = "hearthland.garden.records.v1";
 
@@ -16,6 +19,8 @@ export type PlacementHistoryEntry = {
 };
 
 export type GardenPlacement = {
+  plantNameSnapshot?: string; plantVersionSnapshot?: string;
+  sourceHistory?: PlantingSourceRevision[]; results?: PlantingResult[];
   id: string; homesteadId: string; growingAreaId: string; cropPlanId: string | null;
   cropId: string; varietyId: string | null; quantity: number; spacing: string; spacingSnapshot?: GardenSpacingSnapshot;
   scope: PlacementScope; scopeLabel: string; coordinates: GardenCoordinates | null;
@@ -86,7 +91,7 @@ export type GardenMitigationPlan = {
   treatmentNotes: string; createdAt: string; updatedAt: string;
 };
 
-export type GardenRecordsDocument = { schemaVersion: 2; placements: GardenPlacement[]; specimens: PerennialSpecimen[]; plans: GardenPlan[]; riskObservations: GardenRiskObservation[]; mitigationPlans: GardenMitigationPlan[] };
+export type GardenRecordsDocument = { schemaVersion: 2; customPlants?: CustomPlant[]; placements: GardenPlacement[]; specimens: PerennialSpecimen[]; plans: GardenPlan[]; riskObservations: GardenRiskObservation[]; mitigationPlans: GardenMitigationPlan[] };
 const empty = (): GardenRecordsDocument => ({ schemaVersion: 2, placements: [], specimens: [], plans: [], riskObservations: [], mitigationPlans: [] });
 const now = () => new Date().toISOString();
 const uid = () => crypto.randomUUID();
@@ -106,7 +111,7 @@ export function loadGardenRecords(storage: Storage = localStorage): GardenRecord
     const authoritative = storage === localStorage ? productionDataPlatform.readDocument<GardenRecordsDocument>("garden", GARDEN_RECORDS_STORAGE_KEY) : null;
     const parsed = authoritative ?? JSON.parse(storage.getItem(GARDEN_RECORDS_STORAGE_KEY) || "null") as Partial<GardenRecordsDocument> | null;
     if (!parsed || !Array.isArray(parsed.placements) || !Array.isArray(parsed.specimens) || !Array.isArray(parsed.plans)) return empty();
-    return { schemaVersion: 2, placements: parsed.placements, specimens: parsed.specimens, plans: parsed.plans, riskObservations: Array.isArray(parsed.riskObservations) ? parsed.riskObservations : [], mitigationPlans: Array.isArray(parsed.mitigationPlans) ? parsed.mitigationPlans : [] };
+    return { schemaVersion: 2, ...(Array.isArray(parsed.customPlants) ? { customPlants: parsed.customPlants } : {}), placements: parsed.placements, specimens: parsed.specimens, plans: parsed.plans, riskObservations: Array.isArray(parsed.riskObservations) ? parsed.riskObservations : [], mitigationPlans: Array.isArray(parsed.mitigationPlans) ? parsed.mitigationPlans : [] };
   } catch { return empty(); }
 }
 export const listPlacements = (areaId?: string, storage: Storage = localStorage) => loadGardenRecords(storage).placements.filter((item) => !areaId || item.growingAreaId === areaId);
@@ -114,6 +119,66 @@ export const listSpecimens = (areaId?: string, storage: Storage = localStorage) 
 export const listGardenPlans = (areaId?: string, storage: Storage = localStorage) => loadGardenRecords(storage).plans.filter((item) => !areaId || item.growingAreaId === areaId);
 export const listGardenRiskObservations = (areaId?: string, storage: Storage = localStorage) => loadGardenRecords(storage).riskObservations.filter((item) => !areaId || item.growingAreaId === areaId);
 export const listGardenMitigationPlans = (areaId?: string, storage: Storage = localStorage) => loadGardenRecords(storage).mitigationPlans.filter((item) => !areaId || item.growingAreaId === areaId);
+
+export function saveCustomPlant(input: CustomPlantValues, existingId?: string, storage: Storage = localStorage) {
+  const document = loadGardenRecords(storage), farm = activeFarmContextId();
+  const prior = document.customPlants?.find((plant) => plant.id === existingId && plant.homesteadId === farm);
+  if (existingId && !prior) throw new Error("Custom plant not found in this homestead.");
+  const clean: CustomPlantValues = { name: input.name.trim(), scientificName: input.scientificName.trim(), variety: input.variety.trim(), lifecycle: input.lifecycle, growingNotes: input.growingNotes.trim(), ...(input.reference ? { reference: structuredClone(input.reference) } : {}) };
+  if (!clean.name || clean.name.length > 120 || clean.growingNotes.length > 4000 || !["annual", "perennial", "unknown"].includes(clean.lifecycle)) throw new Error("Enter a plant name (up to 120 characters) and valid lifecycle; notes can contain up to 4,000 characters.");
+  const stamp = now();
+  const value: CustomPlant = { ...clean, id: prior?.id ?? `custom-plant:${uid()}`, homesteadId: farm, revision: (prior?.revision ?? 0) + 1, createdAt: prior?.createdAt ?? stamp, updatedAt: stamp, history: [...(prior?.history ?? []), { ...clean, revision: (prior?.revision ?? 0) + 1, at: stamp }] };
+  write({ ...document, customPlants: [...(document.customPlants ?? []).filter((plant) => plant.id !== value.id), value] }, storage);
+  return value;
+}
+
+function scopedPlacement(id: string, storage: Storage) {
+  const value = listPlacements(undefined, storage).find((item) => item.id === id && item.homesteadId === activeFarmContextId());
+  if (!value) throw new Error("Planting not found in this homestead.");
+  return value;
+}
+const realDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(`${value}T12:00:00Z`)) && new Date(`${value}T12:00:00Z`).toISOString().slice(0, 10) === value;
+
+export function addPlantingSource(id: string, input: PlantingSourceInput, expectedRevision: number, storage: Storage = localStorage) {
+  const current = scopedPlacement(id, storage), history = current.sourceHistory ?? [];
+  if (history.length !== expectedRevision) throw new Error("The source changed. Reopen this planting before saving.");
+  if (!input.supplierName.trim() || !input.reason.trim() || (input.acquiredOn && !realDate(input.acquiredOn))) throw new Error("Enter a supplier or source, a revision reason, and a valid acquisition date.");
+  if (!["seed", "transplant", "bare-root", "cutting", "saved-seed", "other"].includes(input.sourceKind)) throw new Error("Choose a valid planting material.");
+  const document = loadGardenRecords(storage);
+  const known = document.placements.filter((p) => p.homesteadId === current.homesteadId).flatMap((p) => p.sourceHistory ?? []);
+  if (input.supplierId && !known.some((source) => source.supplierId === input.supplierId)) throw new Error("Choose a supplier from this homestead or add a new source.");
+  const plant = agricultureRegistry.cropById.get(current.cropId);
+  const custom = document.customPlants?.find((p) => p.id === current.cropId && p.homesteadId === current.homesteadId);
+  const value: PlantingSourceRevision = {
+    ...input, supplierName: input.supplierName.trim(), variety: input.variety.trim(), lot: input.lot.trim(),
+    supplierId: input.supplierId || known.find((s) => s.supplierName.toLocaleLowerCase() === input.supplierName.trim().toLocaleLowerCase())?.supplierId || `plant-source:${uid()}`,
+    id: uid(), revision: history.length + 1, recordedAt: now(),
+    plantName: current.plantNameSnapshot ?? custom?.name ?? plant?.name ?? current.cropId,
+    plantVersion: current.plantVersionSnapshot ?? (custom ? `custom:${custom.revision}` : agricultureRegistry.datasetVersion),
+    plantedQuantity: current.quantity, growingAreaId: current.growingAreaId,
+    plantingDate: current.actualStartDate ?? current.plannedStartDate,
+  };
+  return updatePlacement(id, (p, stamp) => ({ ...p, sourceHistory: [...history, value], updatedAt: stamp }), storage);
+}
+
+export function addPlantingResult(id: string, input: PlantingResultInput, expectedSourceId: string, storage: Storage = localStorage) {
+  const current = scopedPlacement(id, storage), source = current.sourceHistory?.at(-1);
+  if (!source || source.id !== expectedSourceId) throw new Error("Review the current planting source before recording results.");
+  if (!realDate(input.date) || (source.plantingDate && input.date < source.plantingDate)) throw new Error("Use a valid result date on or after planting.");
+  if (!["harvest", "germination", "issue"].includes(input.kind) || !["kg", "lb", "count"].includes(input.unit)) throw new Error("Choose a valid result and unit.");
+  if (input.kind !== "issue" && (input.amount === null || !Number.isFinite(input.amount) || input.amount < 0)) throw new Error("Enter a nonnegative measured amount; zero records a measured failure.");
+  if (input.kind === "germination" && (!Number.isInteger(input.attempted) || !input.attempted || input.attempted < 1 || !Number.isInteger(input.amount) || input.amount! > input.attempted)) throw new Error("Germinated seeds must be whole numbers between zero and the number tested.");
+  if (input.kind === "harvest" && input.unit === "count" && !Number.isInteger(input.amount)) throw new Error("A counted harvest requires a whole number.");
+  if (input.kind === "issue" && !input.notes.trim()) throw new Error("Describe the observed issue.");
+  const value: PlantingResult = { ...input, amount: input.kind === "issue" ? null : input.amount, attempted: input.kind === "germination" ? input.attempted : null, unit: input.kind === "germination" ? "count" : input.unit, id: uid(), recordedAt: now(), sourceRevisionId: source.id };
+  return updatePlacement(id, (p, stamp) => ({ ...p, results: [...(p.results ?? []), value], updatedAt: stamp }), storage);
+}
+
+export function voidPlantingResult(id: string, resultId: string, reason: string, storage: Storage = localStorage) {
+  const current = scopedPlacement(id, storage);
+  if (!reason.trim() || !current.results?.some((r) => r.id === resultId && !r.voidedAt)) throw new Error("Choose an active result and explain the correction.");
+  return updatePlacement(id, (p, stamp) => ({ ...p, updatedAt: stamp, results: p.results?.map((r) => r.id === resultId ? { ...r, voidedAt: stamp, voidReason: reason.trim() } : r) }), storage);
+}
 
 export function saveGardenRiskObservation(input: Omit<GardenRiskObservation, "createdAt" | "updatedAt">, storage: Storage = localStorage) {
   if (!input.id || !input.growingAreaId || !validDate(input.observedOn) || !input.notes.trim()) throw new Error("An observation requires an area, date, and field notes.");
@@ -161,6 +226,7 @@ export function correctPlacement(id: string, patch: Partial<Pick<GardenPlacement
   return updatePlacement(id, (value, stamp) => ({ ...value, ...patch, id: value.id, updatedAt: stamp, history: [...value.history, { id: uid(), at: stamp, action: "corrected", fromAreaId: value.growingAreaId, toAreaId: value.growingAreaId, detail: reason.trim() }] }), storage);
 }
 export function splitPlacement(id: string, quantities: number[], storage: Storage = localStorage) {
+  if (listPlacements(undefined, storage).find((item) => item.id === id)?.sourceHistory?.length) throw new Error("Keep supplier trials separate: a planting with source history cannot be split.");
   if (quantities.length < 2 || quantities.some((value) => value < 1) || quantities.reduce((sum, value) => sum + value, 0) !== listPlacements(undefined, storage).find((item) => item.id === id)?.quantity) throw new Error("Split quantities must be positive and equal the original quantity.");
   const source = listPlacements(undefined, storage).find((item) => item.id === id)!;
   endPlacement(id, "completed", source.actualEndDate ?? source.plannedStartDate ?? now().slice(0, 10), storage);
@@ -170,6 +236,7 @@ export function mergePlacements(ids: string[], scopeLabel: string, storage: Stor
   const sources = ids.map((id) => listPlacements(undefined, storage).find((item) => item.id === id));
   if (ids.length < 2 || sources.some((item) => !item)) throw new Error("Choose at least two existing placements to merge.");
   const values = sources as GardenPlacement[], first = values[0];
+  if (values.some((item) => item.sourceHistory?.length)) throw new Error("Keep supplier trials separate: plantings with source history cannot be merged.");
   if (values.some((item) => item.growingAreaId !== first.growingAreaId || item.cropId !== first.cropId || !["planned", "active"].includes(item.status))) throw new Error("Merged placements must be eligible records for the same crop and growing area.");
   const endDate = first.actualStartDate ?? first.plannedStartDate ?? now().slice(0, 10);
   for (const value of values) endPlacement(value.id, "completed", endDate, storage);

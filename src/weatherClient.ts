@@ -55,7 +55,8 @@ const cacheKey = "hearthland.weather.forecast.v1";
 
 const stateCodes:Record<string,string>={alabama:"AL",alaska:"AK",arizona:"AZ",arkansas:"AR",california:"CA",colorado:"CO",connecticut:"CT",delaware:"DE",florida:"FL",georgia:"GA",hawaii:"HI",idaho:"ID",illinois:"IL",indiana:"IN",iowa:"IA",kansas:"KS",kentucky:"KY",louisiana:"LA",maine:"ME",maryland:"MD",massachusetts:"MA",michigan:"MI",minnesota:"MN",mississippi:"MS",missouri:"MO",montana:"MT",nebraska:"NE",nevada:"NV","new hampshire":"NH","new jersey":"NJ","new mexico":"NM","new york":"NY","north carolina":"NC","north dakota":"ND",ohio:"OH",oklahoma:"OK",oregon:"OR",pennsylvania:"PA","rhode island":"RI","south carolina":"SC","south dakota":"SD",tennessee:"TN",texas:"TX",utah:"UT",vermont:"VT",virginia:"VA",washington:"WA","west virginia":"WV",wisconsin:"WI",wyoming:"WY"};
 export function weatherLocationCandidates(config: WeatherConfig): string[] {
-  if (config.locationMode === "postal") return [config.postalCode.trim()];
+  const savedZip = config.postalCode?.trim().match(/^\d{5}(?:-\d{4})?$/)?.[0].slice(0, 5) ?? "";
+  if (config.locationMode === "postal") return [savedZip || config.postalCode.trim()].filter(Boolean);
   const address = config.address.trim();
   const zip = address.match(/\b\d{5}(?:-\d{4})?\b/)?.[0] ?? "";
   const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
@@ -64,7 +65,7 @@ export function weatherLocationCandidates(config: WeatherConfig): string[] {
   const state=/^[A-Za-z]{2}$/.test(statePart)?statePart.toUpperCase():stateCodes[statePart.toLowerCase()]??"";
   const broad = city && state ? `${city}, ${state}` : "";
   const nonStreetPlace = /^\d+\s/.test(address) ? "" : address;
-  return [...new Set([broad, zip, city, nonStreetPlace].filter(Boolean))];
+  return [...new Set([broad, zip.slice(0, 5), savedZip, city, nonStreetPlace].filter(Boolean))];
 }
 
 export function weatherDescription(code: number): string {
@@ -121,7 +122,7 @@ export async function fetchOpenMeteo(
       geoUrl.searchParams.set("language", "en");
       geoUrl.searchParams.set("countryCode", "US");
       const geoResponse = await request(config.provider, geoUrl.toString());
-      if (!geoResponse.ok) continue;
+      if (!geoResponse.ok) throw new Error("Location lookup service is unavailable. Try again shortly; your saved location has not changed.");
       const geo = (await geoResponse.json()) as GeocodeResponse;
       const candidate = geo.results?.[0];
       if (candidate && Number.isFinite(candidate.latitude) && Number.isFinite(candidate.longitude)) {

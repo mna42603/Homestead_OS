@@ -1,6 +1,9 @@
 const tokenKey = "hearthland.auth.token.v1";
 const accountKey = "hearthland.auth.account.v1";
 const localApiTimeoutMs = 10_000;
+let pendingMutations = 0;
+export const hasPendingLocalMutations = () => pendingMutations > 0;
+export type LocalApiOptions = { timeoutMs?: number | null };
 
 export class LocalApiError extends Error {
   constructor(message: string, readonly status?: number) {
@@ -9,11 +12,16 @@ export class LocalApiError extends Error {
   }
 }
 
-export async function localApiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function localApiRequest<T>(path: string, init: RequestInit = {}, options: LocalApiOptions = {}): Promise<T> {
   if (!path.startsWith("/api/")) throw new Error("The local API request path is invalid.");
+  if (init.signal?.aborted) throw init.signal.reason ?? new DOMException("The request was cancelled.", "AbortError");
+  const timeoutMs = options.timeoutMs === undefined ? localApiTimeoutMs : options.timeoutMs;
+  if (timeoutMs !== null && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) throw new Error("The local API timeout is invalid.");
   const token = sessionStorage.getItem(tokenKey);
   const controller = new AbortController();
-  const timeout = globalThis.setTimeout(() => controller.abort(), localApiTimeoutMs);
+  const timeout = timeoutMs === null ? undefined : globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  const mutation = !["GET", "HEAD"].includes((init.method ?? "GET").toUpperCase());
+  if (mutation) pendingMutations++;
   const abortFromCaller = () => controller.abort();
   init.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
@@ -54,7 +62,8 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}): 
     }
     throw error;
   } finally {
-    globalThis.clearTimeout(timeout);
+    if (timeout !== undefined) globalThis.clearTimeout(timeout);
+    if (mutation) pendingMutations--;
     init.signal?.removeEventListener("abort", abortFromCaller);
   }
 }

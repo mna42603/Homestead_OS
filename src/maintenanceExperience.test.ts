@@ -16,7 +16,7 @@ const assetInput = (): AssetInput => ({ categoryId: "tractors-power", subtypeId:
 const asset = () => { const result = createAsset(assetInput()); if (!result.ok) throw result.error; return result.value; };
 const input = (assetId: string, patch: Partial<MaintenanceInput> = {}): MaintenanceInput => ({ assetId, title: "Oil service", instructions: "Replace oil", intervalType: "calendar", intervalValue: 30, intervalUnit: "days", recurrenceAnchor: "2026-08-15", nextDueValue: null, nextDueDate: "2026-08-15", dueTime: "09:30", warningThreshold: 7, categoryId: "maintenance", priority: "normal", estimatedMinutes: 30, assigneeIds: [worker.id], visibility: "assigned", reminderMinutes: 1440, outputType: "actionable", requiredParts: [], requiredTools: [], checklist: [], enabled: true, verificationRequired: false, ...patch });
 
-beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.useRealTimers(); });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-08-01T12:00:00Z")); });
 afterEach(() => vi.useRealTimers());
 
 describe("maintenance cross-surface experience", () => {
@@ -91,6 +91,15 @@ describe("maintenance cross-surface experience", () => {
     const enabled = createMaintenancePlan(input(tractor.id, { title: "Second plan" })); expect(enabled.ok).toBe(true); if (!enabled.ok) return;
     expect(retireAsset(tractor.id, "Sold").ok).toBe(true); synchronizeMaintenancePlan(enabled.value);
     expect(listTasks({}).find((item) => item.sourceRoutineId === enabled.value.id)?.archived).toBe(true);
+  });
+
+  it("preserves overdue work when a routine is disabled", () => {
+    vi.setSystemTime(new Date("2026-09-07T12:00:00Z"));
+    const created = createMaintenancePlan(input(asset().id));
+    expect(created.ok).toBe(true); if (!created.ok) return;
+    expect(disableMaintenancePlan(created.value.id).ok).toBe(true);
+    expect(listTasks({})[0]).toMatchObject({ archived: false, dueDate: "2026-08-15" });
+    expect(maintenanceReminderAt(listMaintenancePlans(created.value.assetId)[0])).toBeNull();
   });
 
   it("repairs missing schedules and untouched duplicates while surfacing modified conflicts", () => {

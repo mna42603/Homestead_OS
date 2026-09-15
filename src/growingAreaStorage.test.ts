@@ -28,6 +28,20 @@ const dimensions = (): DimensionMap => ({ length: measurement(12, "ft", "length"
 const draft = (name = "Kitchen bed"): GrowingAreaDraft => ({ homesteadId: "home-1", name, description: "", typeId: "wood-raised-bed", status: "active", shape: "rectangle", dimensions: dimensions(), quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, attributes: { "sun-exposure": "full-sun" }, tags: [], userOverrides: {} });
 
 describe("growing-area repository and migration", () => {
+  it.each(agricultureRegistry.types.filter(type => !type.deprecated).map(type => [type.id, type] as const))("creates, edits, archives, restores, and removes a minimal %s entry", (_id, type) => {
+    const created = createGrowingArea({ ...draft(`Synthetic ${type.name}`), typeId: type.id, shape: type.supportedShapes[0], dimensions: {}, attributes: {}, userOverrides: { detailsLater: true } });
+    expect(created.ok).toBe(true);
+    if (!created.ok || !created.area) throw new Error("Minimal entry failed");
+    expect(created.area.dimensions).toEqual({});
+    const changed = updateGrowingArea(created.area.id, { ...created.area, name: `Edited ${type.name}` }, created.area.updatedAt);
+    expect(changed.ok).toBe(true);
+    expect(archiveGrowingArea(created.area.id).ok).toBe(true);
+    expect(loadGrowingAreas().some(area => area.id === created.area!.id)).toBe(false);
+    expect(restoreGrowingArea(created.area.id).ok).toBe(true);
+    expect(permanentlyDeleteGrowingArea(created.area.id, [{ kind: "task", id: "protected-work", label: "Completed work", protected: true, reassignable: false }]).ok).toBe(false);
+    expect(permanentlyDeleteGrowingArea(created.area.id, []).ok).toBe(true);
+    expect(loadGrowingAreas({ includeArchived: true }).some(area => area.id === created.area!.id)).toBe(false);
+  });
   it("migrates legacy arrays idempotently with stable IDs and explicit units", () => {
     localStorage.setItem(LEGACY_GROWING_AREA_STORAGE_KEY, JSON.stringify([{ id: "legacy-area", homesteadId: "home-1", name: "Legacy bed", typeId: "wood-raised-bed", status: "active", dimensions: { length: 12, width: 4, depth: 12 }, quantity: 1, attributes: { "sun-exposure": "full-sun" }, userOverrides: {}, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }]));
     const { first, second } = expectIdempotentMigration({

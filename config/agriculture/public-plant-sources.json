@@ -1,0 +1,79 @@
+{
+  "version": "2026.09.09.2",
+  "recordCount": 18112,
+  "coverCropCount": 365,
+  "sources": {
+    "openplantdb": {
+      "name": "OpenPlantDB",
+      "url": "https://github.com/cwfrazier1/openplantdb",
+      "version": "dfd35eab267df771865cfc1609153cd69681a994",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "status": "Community/editorial ranges; not independently reviewed for this homestead.",
+      "sha256": "2eb910fafa611f641eb7854b0daad37b3cabadeb9787ea2d17757ce6f975f88b",
+      "count": 15608,
+      "germinationCount": 11020,
+      "maturityCount": 15608,
+      "frostOffsetCount": 5293,
+      "accessedOn": "2026-09-09"
+    },
+    "openfarm": {
+      "name": "OpenFarm Crops Rescue",
+      "url": "https://github.com/thefullnacho/openfarm-crops-rescue",
+      "version": "754cfd75da007c17a628eca812632f326dc7cf10",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "status": "Legacy community records; dates and claims may be incomplete.",
+      "sha256": "203050c7a2be7ab1c4c165ee4edb42aaebcb13d183bd53540a2bf3482363caec",
+      "count": 340,
+      "germinationCount": 0,
+      "maturityCount": 0,
+      "frostOffsetCount": 0,
+      "accessedOn": "2026-09-09"
+    },
+    "varieties": {
+      "name": "Wind River Greens Plant Database",
+      "url": "https://github.com/bripatch/plant-variety-database",
+      "version": "06c4ba1dab8dc3e65a4daf933da48da7dc1d1261",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "status": "Factual names and numeric ranges only; third-party seed-catalog prose and images excluded. Maturity basis unknown.",
+      "sha256": "8f12d89729b3fb2bf14d2d702ce4247296423a2831c5fd8002162ad4e84ef770",
+      "count": 1972,
+      "germinationCount": 919,
+      "maturityCount": 1581,
+      "frostOffsetCount": 0,
+      "accessedOn": "2026-09-09"
+    },
+    "homestead-bootstrap": {
+      "name": "Homestead cultivated plant bootstrap",
+      "url": "",
+      "version": "0.1.0",
+      "license": "Internal project data",
+      "licenseUrl": "",
+      "status": "192 existing staged concepts; regional and variety review required. Candidate sources are not verified evidence.",
+      "sha256": "ee89f4969a54d4d486e7569878b634d6cc984056609204d1b8d37aa60506f8f7",
+      "count": 192,
+      "germinationCount": 110,
+      "maturityCount": 192,
+      "frostOffsetCount": 0,
+      "accessedOn": "2026-09-09"
+    },
+    "usda": {
+      "name": "USDA NRCS PLANTS",
+      "url": "https://plants.sc.egov.usda.gov/downloads",
+      "version": "2026.09.09.2",
+      "license": "Public plant data",
+      "licenseUrl": "https://plants.sc.egov.usda.gov/DocumentLibrary/Pdf/PLANTS_Help_Document_2022.pdf",
+      "status": "Taxonomy only. No germination, growth, harvest, or frost offsets in this checklist.",
+      "sha256": "2a08310dfc2fd33dd441e935ed169ab680bcea367e7bb5fb6c11d450d0c0d0bf",
+      "count": 48994,
+      "checklistRows": 93157,
+      "synonymCount": 44160,
+      "germinationCount": 0,
+      "maturityCount": 0,
+      "frostOffsetCount": 0,
+      "accessedOn": "2026-09-09"
+    }
+  }
+}

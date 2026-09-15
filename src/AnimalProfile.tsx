@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useMemo, useState } from "react";
 import { CirclePlus, HeartPulse, MapPin, Scale, Stethoscope } from "lucide-react";
 import {
@@ -38,7 +39,7 @@ export function AnimalProfile() {
 
   function addHistory() {
     if (!selectedId || !detail.trim()) return;
-    const next = [...history, { id: crypto.randomUUID(), animalId: selectedId, kind, date: new Date().toISOString().slice(0, 10), detail: detail.trim() }];
+    const next = [...history, { id: crypto.randomUUID(), animalId: selectedId, kind, date: dateOnlyFromLocalDate(new Date()), detail: detail.trim() }];
     setHistory(next);
     livestockStorage.setItem(LIVESTOCK_HISTORY_KEY, JSON.stringify(next));
     if (kind === "Weight") {

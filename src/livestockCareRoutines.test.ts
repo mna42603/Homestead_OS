@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => vi.useRealTimers());
 import { allEvents } from "./eventRepository";
 import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
 import { createLivestockGroup } from "./livestockGroups";
@@ -30,6 +32,8 @@ const baseRoutine = (id: string, outputType: "actionable" | "informational" = "a
 });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-08-01T12:00:00Z"));
   localStorage.clear();
   sessionStorage.clear();
   saveAnimalRecords([animal], localStorage);
@@ -81,6 +85,19 @@ describe("configurable livestock care routine lifecycle", () => {
     expect(listTasks({})).toHaveLength(0);
     expect(allEvents()).toHaveLength(1);
     expect(work).toMatchObject({ tasks: [], events: [expect.objectContaining({ sourceRoutineId: "water-check" })] });
+  });
+
+  it("reuses known livestock context and preserves completed work when routine instructions change", () => {
+    const target = { type: "animal" as const, id: animal.id };
+    createLivestockCareRoutine(target, { ...baseRoutine("context-care"), recurrence: "none", verificationRequired: false }, localStorage);
+    const task = listTasks()[0];
+    expect(task.workInstructions).toContain("Dolly");
+    expect(task.workInstructions).toContain("North");
+    expect(completeTaskOccurrence(task.id, { actorId: owner.id, participants: [owner], surface: "module" }).ok).toBe(true);
+    const before = getTask(task.id)!;
+    updateLivestockCareRoutine(target, "context-care", { description: "New instructions" }, "Changed future care", localStorage);
+    expect(getTask(task.id)).toMatchObject({ done: true, status: "completed", workInstructions: before.workInstructions, completionHistory: before.completionHistory });
+    expect(listTasks()).toHaveLength(1);
   });
 
   it("disables future work and deletes routines without losing completed task history", () => {

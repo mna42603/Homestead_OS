@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useState } from "react";
 import { CalendarClock, ClipboardCheck, PencilLine, Plus, Trash2, X } from "lucide-react";
 import { AccessibleDialog } from "./components/AccessibleDialog";
@@ -16,7 +17,7 @@ import {
 } from "./livestockCareRoutines";
 import "./livestockCare.css";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 
 export function LivestockCarePanel() {
   const animals = loadAnimalRecords();

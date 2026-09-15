@@ -1,10 +1,11 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, CirclePlus, Clock3, GitCommitHorizontal, Leaf, MapPin, ShieldAlert, Sprout, Trash2, TreePine, UsersRound } from "lucide-react";
 import { agricultureRegistry } from "./agricultureConfig";
 import type { ClimateProfile } from "./climateProfile";
 import { commitGardenPlan } from "./gardenCommitment";
 import { addDateOnlyDays, calculateCoverCropTiming, calculateCropTiming, environmentForGrowingArea, type DateWindow, type PlanningSeason, type TimingOperation } from "./gardenTiming";
-import { addSpecimenObservation, areaOccupancy, deleteGardenPlan, listGardenPlans, listGardenRiskObservations, listPlacements, listSpecimens, saveGardenPlan, updateSpecimen, type GardenPlan, type GardenPlanStage, type PerennialSpecimen, type PlacementScope, type SpecimenObservation } from "./gardenRecords";
+import { addSpecimenObservation, areaOccupancy, deleteGardenPlan, listGardenPlans, listGardenRiskObservations, listPlacements, loadGardenRecords, listSpecimens, saveGardenPlan, updateSpecimen, type GardenPlan, type GardenPlanStage, type PerennialSpecimen, type PlacementScope, type SpecimenObservation } from "./gardenRecords";
 import type { GrowingArea } from "./growingAreaStorage";
 import { evaluateCrop } from "./suitabilityEngine";
 import { estimatePlantCapacity, parsePlantSpacingOverride, resolvePlantSpacing } from "./gardenSpacing";
@@ -24,7 +25,7 @@ import "./gardenPlannerPlaceholders.css";
 
 type Props = { area: GrowingArea; climate: ClimateProfile; season: PlanningSeason; onRecordsChange?: () => void };
 type View = "planner" | "occupancy" | "specimens" | "risks";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 const id = () => crypto.randomUUID();
 const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)) : "Not recorded";
 const midpoint = (window: DateWindow | null) => window ? addDateOnlyDays(window.start, Math.floor((Date.parse(`${window.end}T00:00:00Z`) - Date.parse(`${window.start}T00:00:00Z`)) / 172800000)) : null;
@@ -50,7 +51,7 @@ export function movePlanToNextViableDates(stages: GardenPlanStage[], earliestDat
   }
   return shifted;
 }
-const cropName = (cropId: string) => agricultureRegistry.cropById.get(cropId)?.name ?? agricultureRegistry.coverCropById.get(cropId)?.name ?? cropId;
+const cropName = (cropId: string) => agricultureRegistry.cropById.get(cropId)?.name ?? agricultureRegistry.coverCropById.get(cropId)?.name ?? loadGardenRecords().customPlants?.find((plant) => plant.id === cropId)?.name ?? cropId;
 const simplifyWarning = (value: string) => value === "Photoperiod response is not present in this catalog version." ? "Day-length sensitivity is not listed for this crop, so timing uses climate and maturity data only." : value === "Missing input for soilPh." ? "Soil pH is not set, so pH compatibility was not checked." : value.replace(/^Missing input for ([^.]+)\.$/, "An optional planning input ($1) is not set, so that compatibility check was skipped.");
 const uniqueWarnings = (values: string[]) => [...new Set(values.map(simplifyWarning))];
 

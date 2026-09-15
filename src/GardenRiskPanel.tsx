@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Bug, CalendarCheck, CheckCircle2, ShieldCheck } from "lucide-react";
 import { agricultureRegistry } from "./agricultureConfig";
@@ -8,7 +9,7 @@ import { FieldHeading, HelpTip } from "./GardenFormHelp";
 import "./gardenRisk.css";
 
 type Props = { area: GrowingArea; season: string; onRecordsChange?: () => void };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 
 export function GardenRiskPanel({ area, season, onRecordsChange }: Props) {
   const [refresh, setRefresh] = useState(0), [message, setMessage] = useState(""), [error, setError] = useState("");

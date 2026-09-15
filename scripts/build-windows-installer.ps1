@@ -13,12 +13,22 @@ if (-not $output.StartsWith($artifactsRoot + [IO.Path]::DirectorySeparatorChar, 
 $package = Join-Path $output "HomesteadOS-$Version-windows-x64"
 $zip = Join-Path $output "HomesteadOS-$Version-windows-x64.zip"
 if ((Test-Path -LiteralPath $package) -or (Test-Path -LiteralPath $zip)) { throw "Refusing to rebuild an existing release version artifact." }
-& npm.cmd run build
-& cargo build --release -p core-api
+Push-Location $root
+try {
+  & npm.cmd run build
+  if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; no package was created." }
+  & cargo build --release -p core-api
+  if ($LASTEXITCODE -ne 0) { throw "Service build failed; no package was created." }
+} finally { Pop-Location }
 New-Item -ItemType Directory -Path (Join-Path $package 'app\ui'),(Join-Path $package 'scripts') -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $root 'target\release\core-api.exe') -Destination (Join-Path $package 'app\core-api.exe')
+& (Join-Path $PSScriptRoot 'build-windows-launcher.ps1') -OutputDirectory (Join-Path $package 'app')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-upgrade-snapshot.ps1') -Destination (Join-Path $package 'scripts')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-clean-windows-package.ps1') -Destination (Join-Path $package 'scripts')
+Copy-Item -LiteralPath (Join-Path $package 'app/HomesteadOS.exe') -Destination (Join-Path $package 'Install.exe')
+foreach ($dependency in 'Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll') { Copy-Item -LiteralPath (Join-Path $package "app/$dependency") -Destination $package }
 Get-ChildItem -LiteralPath (Join-Path $root 'dist') -Force | Copy-Item -Destination (Join-Path $package 'app\\ui') -Recurse -Force
-Copy-Item -LiteralPath (Join-Path $root 'scripts\start-windows-local-service.ps1'),(Join-Path $root 'scripts\stop-windows-local-service.ps1') -Destination (Join-Path $package 'scripts')
+Copy-Item -LiteralPath (Join-Path $root 'scripts\start-windows-local-service.ps1'),(Join-Path $root 'scripts\stop-windows-local-service.ps1'),(Join-Path $root 'scripts\windows-package-paths.ps1') -Destination (Join-Path $package 'scripts')
 Copy-Item -LiteralPath (Join-Path $root 'scripts\install-windows-package.ps1') -Destination (Join-Path $package 'install.ps1')
 Copy-Item -LiteralPath (Join-Path $root 'scripts\uninstall-windows-package.ps1') -Destination (Join-Path $package 'uninstall.ps1')
 if ($WebView2OfflineInstaller) {

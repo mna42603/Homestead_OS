@@ -2,7 +2,9 @@ import { cachedParticipants, type Participant } from "./participants";
 import { loadSessionAccount } from "./userAccounts";
 import { ensureTaskSchedule } from "./taskScheduleSync";
 import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence } from "./scheduling";
-import { getTask, listTasks, replaceTasks } from "./taskRepository";
+import { createTask, getTask, listTasks, replaceTasks } from "./taskRepository";
+import type { LegacyTask } from "./taskDomain";
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
 import { recordActualGardenDate } from "./gardenCommitment";
 import type { GardenPlanStage } from "./gardenRecords";
@@ -17,7 +19,7 @@ export type OperationCode =
 export type OperationFailure = { ok: false; code: OperationCode; message: string };
 export type OperationSuccess = { ok: true; task: Task; schedule: ReturnType<typeof getSchedule>; nextOccurrence: Task | null };
 export type OperationResult = OperationFailure | OperationSuccess;
-type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; reason?: string; maintenanceReading?: { kind: MeterReading["kind"]; value: number } | null };
+type Context = { actorId?: string | null; participants?: Participant[]; surface: OperationSurface; notes?: string; actualDurationMinutes?: number | null; checkedSteps?: string[]; reason?: string; maintenanceReading?: { kind: MeterReading["kind"]; value: number } | null };
 const now = () => new Date().toISOString();
 const localDate = (stamp: string) => { const value = new Date(stamp); return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`; };
 const audit = (action: string, actorId: string | null, detail = ""): TaskAudit => ({ id: crypto.randomUUID(), action, actorId, at: now(), detail });
@@ -25,7 +27,7 @@ const audit = (action: string, actorId: string | null, detail = ""): TaskAudit =
 function participantContext(context: Context) {
   const account = loadSessionAccount();
   const members = [...(context.participants ?? cachedParticipants())];
-  const actorId = context.actorId ?? account?.id ?? null;
+  const actorId = context.actorId === undefined ? account?.id ?? null : context.actorId;
   const actor = actorId ? members.find(member => member.id === actorId || member.accountId === actorId) ?? null : null;
   return { actorId: actor?.id ?? actorId, actor, members };
 }
@@ -37,7 +39,7 @@ export function canParticipantViewTask(task: Task, actor: Participant) {
   return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
 }
 function isManager(actor: Participant) { return actor.type === "owner" || actor.type === "adult"; }
-function authorize(task: Task, context: Context, action: "complete" | "verify" | "reopen" | "edit" | "archive") {
+export function taskActionPermission(task: Task, context: Context, action: "complete" | "verify" | "reopen" | "edit" | "archive") {
   const { actorId, actor } = participantContext(context);
   if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to perform this action.");
   if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
@@ -51,6 +53,30 @@ function authorize(task: Task, context: Context, action: "complete" | "verify" |
   }
   if ((action === "reopen" || action === "edit" || action === "archive") && !(isManager(actor) || task.assigneeIds.includes(actor.id))) return fail("unauthorized", "You do not have permission to change this occurrence.");
   return { ok: true as const, actor };
+}
+const authorize = taskActionPermission;
+
+// Manual entry uses the same participant authority as completion. Source-generated
+// work continues to use its existing owning workflow and repository.
+export function taskCreationPermission(context: Context = { surface: "tasks" }) {
+  const { actor } = participantContext(context);
+  if (!actor) return fail("actor-unavailable", "Sign in to create and complete homestead work.");
+  if (!actor.active) return fail("inactive-actor", "This participant is inactive. Ask an owner to restore access.");
+  if (!isManager(actor)) return fail("unauthorized", "An owner or adult manager can create tasks. You can complete work available to you.");
+  return { ok: true as const, actor };
+}
+
+export function createManualTask(input: LegacyTask, context: Context) {
+  const permission = taskCreationPermission(context);
+  if (!permission.ok) throw new Error(permission.message);
+  const task = createTask({ ...input, creatorId: permission.actor.id, source: "manual", dueDate: input.dueDate || dateOnlyFromLocalDate(), dueTime: input.dueTime || "", time: input.dueTime || "" });
+  const linked = ensureTaskSchedule(task);
+  if (!linked.ok) throw new Error(linked.message);
+  return getTask(task.id) ?? task;
+}
+
+export function taskNeedsCompletionDetails(task: Task) {
+  return Boolean(task.checklist.length || task.verificationRequired || maintenanceReadingRequirement(task));
 }
 function result(task: Task, next: Task | null): OperationSuccess {
   return { ok: true, task, schedule: task.scheduleId ? getSchedule(task.scheduleId) : null, nextOccurrence: next };
@@ -136,6 +162,7 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
   if (!permission.ok) return permission;
   if (task.archived || task.status === "archived" || task.status === "cancelled") return fail("invalid-state", "Archived or cancelled work cannot be completed.");
   if (task.done || task.status === "completed" || task.status === "awaiting_verification") return fail("duplicate-completion", "This occurrence has already been completed or submitted.");
+  if (task.checklist.some(step => !context.checkedSteps?.includes(step))) return fail("invalid-state", "Confirm each listed work step before completing this task.");
   const readingRequirement = maintenanceReadingRequirement(task);
   if (context.maintenanceReading) {
     if (!readingRequirement || context.maintenanceReading.kind !== readingRequirement.kind) return fail("invalid-state", "The submitted meter reading does not match this maintenance plan.");
@@ -159,6 +186,7 @@ export function completeTaskOccurrence(taskId: string, context: Context): Operat
     source: context.surface,
     notes: context.notes?.trim() ?? "",
     actualDurationMinutes: context.actualDurationMinutes ?? null,
+    checkedSteps: [...task.checklist],
     verificationState: task.verificationRequired ? "awaiting" : "not_required",
     assetSnapshot: snapshots.assetSnapshot,
     locationSnapshot: snapshots.locationSnapshot,

@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users, X } from "lucide-react";
 import { AccessibleDialog } from "./components/AccessibleDialog";
@@ -100,7 +101,7 @@ export function LivestockPage() {
   const [groupHatchEnd, setGroupHatchEnd] = useState("");
   const [groupRoutineTitle, setGroupRoutineTitle] = useState("");
   const [groupRoutineDate, setGroupRoutineDate] = useState("");
-  const [groupAcquisitionDate, setGroupAcquisitionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [groupAcquisitionDate, setGroupAcquisitionDate] = useState(() => dateOnlyFromLocalDate(new Date()));
   const [groupOrigin, setGroupOrigin] = useState<"purchased-farm" | "auction" | "rescue-transfer" | "other">("purchased-farm");
   const [groupBreedState, setGroupBreedState] = useState<"catalog" | "mixed" | "unknown" | "other">("unknown");
   const [groupOtherBreed, setGroupOtherBreed] = useState("");
@@ -166,7 +167,7 @@ export function LivestockPage() {
   }
 
   function resetBulkGroup() {
-    setGroupName(""); setGroupCount("1"); setGroupFemaleCount("0"); setGroupMaleCount("0"); setGroupPurposeIds([]); setGroupSource(""); setGroupLocation(""); setGroupAgeMinimum(""); setGroupAgeMaximum(""); setGroupHatchStart(""); setGroupHatchEnd(""); setGroupRoutineTitle(""); setGroupRoutineDate(""); setGroupAcquisitionDate(new Date().toISOString().slice(0, 10)); setGroupOrigin("purchased-farm"); setGroupBreedState("unknown"); setGroupBreedId(""); setGroupOtherBreed(""); setGroupBirthSummary("Unknown"); setGroupTagRangeEnabled(false); setGroupTagPrefix(""); setGroupTagStart(""); setGroupTagEnd(""); setGroupTagPadding("0"); setGroupTagColor(""); setGroupTagContext(""); setGroupError("");
+    setGroupName(""); setGroupCount("1"); setGroupFemaleCount("0"); setGroupMaleCount("0"); setGroupPurposeIds([]); setGroupSource(""); setGroupLocation(""); setGroupAgeMinimum(""); setGroupAgeMaximum(""); setGroupHatchStart(""); setGroupHatchEnd(""); setGroupRoutineTitle(""); setGroupRoutineDate(""); setGroupAcquisitionDate(dateOnlyFromLocalDate(new Date())); setGroupOrigin("purchased-farm"); setGroupBreedState("unknown"); setGroupBreedId(""); setGroupOtherBreed(""); setGroupBirthSummary("Unknown"); setGroupTagRangeEnabled(false); setGroupTagPrefix(""); setGroupTagStart(""); setGroupTagEnd(""); setGroupTagPadding("0"); setGroupTagColor(""); setGroupTagContext(""); setGroupError("");
   }
   function saveGroup() {
     const count = Number(groupCount), female = Number(groupFemaleCount), male = Number(groupMaleCount);

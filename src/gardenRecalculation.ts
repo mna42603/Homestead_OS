@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { archiveEvent, getEvent, updateGeneratedEvent } from "./eventRepository";
 import { loadGardenRecords, saveGardenPlan, type GardenPlan, type GardenPlanStage, type GardenRecalculationDecision } from "./gardenRecords";
 import { archiveTask, getTask, updateTask } from "./taskRepository";
@@ -7,7 +8,7 @@ export type StageProposal = Pick<GardenPlanStage, "stageId" | "selectedDate" | "
 export type RecalculationChange = { stageId: GardenPlanStage["stageId"]; from: string | null; to: string | null; action: "move" | "archive" | "refresh-guidance"; locked: boolean; reason: string };
 export type RecalculationPreview = { planId: string; reason: string; changes: RecalculationChange[]; warnings: string[] };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 
 function stageLockReason(plan: GardenPlan, stage: GardenPlanStage, asOf: string) {
   if (stage.actualDate) return "An actual field date is recorded.";

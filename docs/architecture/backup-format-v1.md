@@ -58,15 +58,17 @@ Each manual full backup has a stable run ID and persisted phase (planned, snapsh
 
 The service rejects an unavailable destination before snapshotting and requires at least 64 MiB to begin. It tests again before finalization and reserves 16 MiB beyond the encrypted archive size. V1 always includes the sanitized SQLite database and every active attachment; a missing active attachment fails the run. Session tokens and provider credentials continue to follow the secret-exclusion rules above.
 
+Destination preflight failures remain in backup history with a specific unavailable/low-space code. The saved destination status is refreshed by the attempt so reconnecting and testing the same destination provides a retry path without recreating its settings. Restore reports an unavailable archive separately from failed decryption/integrity verification.
+
 ## Verified restore and rollback
 
 Restore is a manager-only, preview-then-apply workflow. Preview decrypts and verifies the archive, writes its SQLite entry to a unique temporary workspace, applies known migrations there, and runs quick-check, foreign-key, attachment-count, schema, and active-owner authorization checks. Incorrect credentials, corruption, future-incompatible schema, invalid links, and backups without an active owner are rejected before live data changes.
 
 Modes are explicit:
 
-- full replaces canonical settings, accounts, memberships, properties, records, history, journal, attachments, and diagnostics for the single active farm while retaining the target installation/farm identity and operational backup/restore history;
+- full replaces canonical settings, accounts, memberships, properties, records, history, journal, attachments, and diagnostics for the single active farm while retaining the target installation identity and operational backup/restore history; the backed-up farm identity travels with stable record IDs, payloads and history, and local farm references are updated in the same verified transaction;
 - new-installation uses the same deterministic replacement only when the target contains no canonical records and at most its bootstrap owner;
-- selected restores only named canonical record owners. Divergent stable IDs and source-identity collisions are classified during preview, and every conflict must say use-backup or keep-current. No default merge exists.
+- selected restores only named canonical record owners. Divergent stable IDs and source-identity collisions are classified during preview, and every conflict must say use-backup or keep-current. No default merge exists. Selections linked to shared documents in either the archive or current installation are rejected at preview and rechecked in the write transaction; full replacement is required until selected-document recovery is implemented.
 
 Apply reopens and revalidates the original archive, requires its stable backup ID as confirmation, and creates a finalized, read-back-verified encrypted safety backup at a tested destination before entering the database transaction. Database changes use one deferred-foreign-key transaction. Active attachment files are staged under the data directory and only selected/restored paths are committed. Completion requires zero foreign-key violations, zero missing active attachments, and at least one active owner membership.
 

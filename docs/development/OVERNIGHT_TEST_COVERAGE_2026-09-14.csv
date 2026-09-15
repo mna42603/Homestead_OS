@@ -1,0 +1,798 @@
+﻿Source,Evidence kind,Test / option case,Status,Duration ms
+demo-host/access-store.test.ts,Automated test,"tester access store creates identity-bound, single-use invitations",passed,6.7859000000000265
+demo-host/access-store.test.ts,Automated test,tester access store enforces device limits without fingerprinting,passed,0.5242000000000075
+demo-host/access-store.test.ts,Automated test,tester access store expires invitations and testing rounds,passed,0.7366999999999848
+demo-host/access-store.test.ts,Automated test,tester access store revokes one tester and replaces invitations without affecting others,passed,0.8436000000000377
+demo-host/access-store.test.ts,Automated test,tester access store supports an immediate global disable,passed,0.183400000000006
+demo-host/deployment.test.ts,Automated test,NAS demo deployment contract builds versioned static output rather than a Vite development server,passed,5.027699999999982
+demo-host/deployment.test.ts,Automated test,NAS demo deployment contract contains no committed tunnel secret and uses the dedicated origin,passed,6.391999999999996
+demo-host/deployment.test.ts,Automated test,NAS demo deployment contract publishes no host port and isolates the gateway behind cloudflared,passed,31.336000000000013
+demo-host/deployment.test.ts,Automated test,NAS demo deployment contract records the approved provider disclosure without demo operational data,passed,25.074000000000012
+demo-host/feedback-admin.test.ts,Automated test,"feedback owner retention operations lists, exports, deletes one record, and purges only records before a cutoff",passed,628.9243999999999
+demo-host/feedback-review-store.test.ts,Automated test,owner feedback review store audits stable actor IDs without owner identity,passed,28.077800000000025
+demo-host/feedback-review-store.test.ts,Automated test,owner feedback review store builds a privacy-safe traceable issue with required sections,passed,10.375499999999988
+demo-host/feedback-review-store.test.ts,Automated test,owner feedback review store filters records and preserves malformed records,passed,72.21369999999996
+demo-host/feedback-review-store.test.ts,Automated test,owner feedback review store merges duplicates while retaining source IDs,passed,89.97680000000003
+demo-host/feedback-review-store.test.ts,Automated test,owner feedback review store uses optimistic revisions for review transitions,passed,16.097099999999955
+demo-host/feedback-store.test.ts,Automated test,"isolated demo feedback repository allowlists, versions, and atomically stores a private feedback record",passed,23.665599999999984
+demo-host/feedback-store.test.ts,Automated test,isolated demo feedback repository preserves null storage estimates instead of inventing zero values,passed,0.3879999999999768
+demo-host/feedback-store.test.ts,Automated test,isolated demo feedback repository rejects missing required fields and oversized screenshots,passed,1.6598999999999933
+demo-host/github-issues.test.ts,Automated test,"least-privilege GitHub issue publisher creates once, filters labels, and never exposes its server token",passed,3.9279999999999973
+demo-host/github-issues.test.ts,Automated test,least-privilege GitHub issue publisher rejects arbitrary repositories and missing provenance,passed,1.7042000000000144
+demo-host/github-issues.test.ts,Automated test,least-privilege GitHub issue publisher returns a generic error without leaking credentials,passed,0.436300000000017
+demo-host/github-issues.test.ts,Automated test,least-privilege GitHub issue publisher updates an existing provenance match instead of duplicating it,passed,0.6173000000000002
+demo-host/owner-auth.test.ts,Automated test,separate owner authorization issues expiring same-actor sessions with constant-time CSRF validation,passed,1.7834000000000287
+demo-host/owner-auth.test.ts,Automated test,separate owner authorization rejects plaintext or malformed allowlist entries,passed,6.545500000000004
+demo-host/owner-auth.test.ts,Automated test,separate owner authorization uses only hashed identities and returns a privacy-safe actor ID,passed,76.9914
+demo-host/owner-review.test.ts,Automated test,"private owner feedback review surface separates authorization, protects mutations, and publishes only after review",passed,451.376
+demo-host/server.test.ts,Automated test,protected static demo gateway denies direct traffic and serves only active testers with safe headers,passed,248.38590000000005
+src/AccountSecurity.test.tsx,Automated test,confirms the acting owner's password before recovery and clears password fields,passed,53.740200000000186
+src/App.test.ts,Automated test,Property workspace rendering keeps one asset workspace for restricted visitors while preserving manager access,passed,0.17340000000058353
+src/App.test.ts,Automated test,authorized destination search only returns authorized destinations and leaves unmatched queries empty for an explanatory state,passed,0.47769999999945867
+src/App.test.ts,Automated test,countRemaining counts only unfinished chores,passed,1.7746999999999389
+src/App.test.ts,Automated test,module Settings routes keeps module scope and optional deep-linked section instead of falling back to Overview,passed,1.007499999999709
+src/App.test.ts,Automated test,notification route synchronization closes a transient notification panel after navigation but preserves its state otherwise,passed,0.23210000000017317
+src/App.test.ts,Automated test,parseChores accepts valid locally stored chores,passed,19.755599999999504
+src/App.test.ts,Automated test,parseChores rejects corrupted or invalid local data,passed,0.29470000000037544
+src/App.test.ts,Automated test,"primary navigation selection uses one active-route rule for setup, record sub-routes, and module settings",passed,0.7485999999998967
+src/App.test.ts,Automated test,route focus synchronization focuses direct route changes without stealing focus from a Settings tab change,passed,0.1859999999996944
+src/App.test.ts,Automated test,search keyboard dismissal clears a local search query only for an unhandled Escape,passed,0.24880000000030122
+src/App.test.ts,Automated test,shouldShowStartup only shows startup when the app has no explicit route,passed,0.3676000000004933
+src/App.test.ts,Automated test,transient dialog keyboard dismissal reserves Escape for dismissing the task composer,passed,0.24089999999978318
+src/AssetWorkspace.test.tsx,Automated test,asset workspace does not expose inventory or manager/financial controls to an unassigned workforce user,passed,32.15509999999995
+src/AssetWorkspace.test.tsx,Automated test,"asset workspace provides mobile-usable manager list, filters, create, detail, and lifecycle controls",passed,214.64150000000018
+src/BackupOperationsPanel.test.tsx,Automated test,support bundle preview previews user-selected aggregate diagnostics before a download is offered,passed,176.60939999999982
+src/BackupSettings.test.tsx,Automated test,submits one backup for repeated clicks and removes the started message on failure,passed,140.97980000000007
+src/CalendarPage.test.tsx,Automated test,Calendar event form dismisses the event form with Escape and returns focus to its trigger,passed,101.83159999999998
+src/CalendarPage.test.tsx,Automated test,Calendar event form keeps event essentials visible and places optional planning controls in a collapsed disclosure,passed,287.9708999999998
+src/CalendarPage.test.tsx,Automated test,Calendar event form offers Event Plan creation without replacing the fast standalone event path,passed,57.70460000000003
+src/CalendarPage.test.tsx,Automated test,Calendar event form returns focus to an event opener when event details close by button or Escape,passed,112.19610000000011
+src/DisplayWeather.test.tsx,Automated test,changes the scene after an approved provider refresh and keeps the result on failure,passed,54.37130000000025
+src/DisplayWeather.test.tsx,Automated test,does not contact a provider when weather is disabled,passed,4.117000000000189
+src/DisplayWeather.test.tsx,Automated test,maps weather code 0 to sunny,passed,15.077800000000025
+src/DisplayWeather.test.tsx,Automated test,maps weather code 2 to partly-cloudy,passed,1.5481999999997242
+src/DisplayWeather.test.tsx,Automated test,maps weather code 3 to cloudy,passed,1.4639999999999418
+src/DisplayWeather.test.tsx,Automated test,maps weather code 48 to fog,passed,1.9345000000002983
+src/DisplayWeather.test.tsx,Automated test,maps weather code 57 to rain,passed,1.3373000000001412
+src/DisplayWeather.test.tsx,Automated test,maps weather code 67 to rain,passed,1.2232999999996537
+src/DisplayWeather.test.tsx,Automated test,maps weather code 77 to snow,passed,0.9131999999999607
+src/DisplayWeather.test.tsx,Automated test,maps weather code 82 to rain,passed,0.8599999999996726
+src/DisplayWeather.test.tsx,Automated test,maps weather code 86 to snow,passed,1.0244000000002416
+src/DisplayWeather.test.tsx,Automated test,maps weather code 99 to storm,passed,0.9847999999997228
+src/DisplayWeather.test.tsx,Automated test,maps weather code undefined to unknown,passed,0.6431000000002314
+src/DocumentLinksPanel.test.tsx,Automated test,does not display the previous asset's late response after selecting another asset,passed,36.01980000000003
+src/DocumentLinksPanel.test.tsx,Automated test,filters documents by the selected record and distinguishes an outage from an empty list,passed,19.546499999999924
+src/ExpenseLinkEditor.test.tsx,Automated test,expense link editor exposes its popover as a dialog and closes it with Escape,passed,78.83570000000009
+src/FarmLocationBrowser.test.tsx,Automated test,Farm location directory creates a logical location when the create form is submitted from its name field,passed,121.90419999999995
+src/GardenFormHelp.test.tsx,Automated test,garden help popovers dismisses an open help popover with Escape while keeping the trigger focused,passed,46.1904999999997
+src/GardenLocationPicker.test.ts,Automated test,Garden map location uses the center of a mapped homestead feature as its latitude and longitude,passed,2.3894000000000233
+src/GardenNextPlanting.test.tsx,Automated test,next planting after cover crop previews the handoff before creating anything and supports planting-green,passed,203.52779999999984
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI closes the growing-area form from its visible close control,passed,120.85490000000027
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI provides a safe remove action on every growing-area row,passed,105.56790000000001
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI renders at mobile width with named keyboard-dismissible edit controls and stable feedback targets,passed,245.55599999999959
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI replaces identical units with a mandatory named copy flow and a GPS map picker,passed,787.2338
+src/GardenPage.test.tsx,Automated test,"Garden growing-area lifecycle UI shows explainable timing, missing-input warnings, and a keyboard-usable season selector",passed,129.09240000000045
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI shows named confirmation and disables permanent deletion when dependencies exist,passed,196.817
+src/GardenPage.test.tsx,Automated test,Garden growing-area lifecycle UI uses icon-backed growing category and environment choices,passed,424.3783999999996
+src/GardenPlanningPanel.test.tsx,Automated test,Garden guided planning UI keeps generated planting dates on or after today and rolls expired seasons forward,passed,5.273099999999886
+src/GardenPlanningPanel.test.tsx,Automated test,Garden guided planning UI offers tree crops and perennial establishment methods for orchard areas,passed,380.7064999999998
+src/GardenPlanningPanel.test.tsx,Automated test,"Garden guided planning UI supports form-first planning, keyboard/button timeline shifts, exact dates, companion choice, and explicit idempotent acceptance",passed,988.1243000000004
+src/GardenRiskPanel.test.tsx,Automated test,"Garden risk workspace records evidence, drafts an advisory response, and creates work only after acceptance",passed,303.1911
+src/LivestockCarePanel.test.tsx,Automated test,Livestock care routine editor names compact routine actions and keeps the enable action working,passed,109.96799999999985
+src/LivestockCarePanel.test.tsx,Automated test,Livestock care routine editor uses the shared labelled dialog and returns focus after Escape,passed,89.25420000000031
+src/LivestockHealthPanel.test.tsx,Automated test,Livestock health editor is labelled and dismisses with Escape,passed,161.69949999999972
+src/MembershipManagement.test.tsx,Automated test,mobile privacy-safe membership management does not reveal the manager roster to an unauthorized workforce account,passed,5.606100000000424
+src/MembershipManagement.test.tsx,Automated test,mobile privacy-safe membership management keeps cached roster and history visible while disabling outage mutations,passed,136.8073999999997
+src/PropertyPage.test.tsx,Automated test,Property asset editor keeps optional asset details out of the truthful first-save path,passed,104.98439999999937
+src/PropertyPage.test.tsx,Automated test,Property asset editor opens as a dialog and restores the Add asset trigger after Escape,passed,259.3019999999997
+src/RestorePanel.test.tsx,Automated test,reuses a known backup path and requires an explicit conflict choice,passed,84.40189999999984
+src/RestorePanel.test.tsx,Automated test,shows a newly completed backup without reloading the page,passed,85.50829999999996
+src/RestorePanel.test.tsx,Automated test,shows an interrupted recovery and offers credential-protected rollback without claiming verified counts,passed,42.08199999999988
+src/SecondScreen.test.tsx,Automated test,advances a display following today after midnight,passed,79.94360000000006
+src/SecondScreen.test.tsx,Automated test,pages busy days without dropping records,passed,157.33289999999988
+src/SecondScreen.test.tsx,Automated test,"separates the selected day's events and completed chores, and labels saved weather age",passed,147.48990000000003
+src/SecondScreen.test.tsx,Automated test,uses the selected date for new events and only shows the chosen person's items,passed,91.15689999999995
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness groups section readiness and preserves decisions independently,passed,70.61819999999989
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness hands empty Property settings to the authoritative first-asset workflow,passed,45.09720000000016
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness keeps detailed forms closed until the configuration row opens them,passed,81.65149999999994
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness keeps preview validation inside the active Settings module,passed,21.4675000000002
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness makes an enabled poultry preference actionable without blocking other livestock records,passed,45.6215000000002
+src/SettingsWorkflows.test.tsx,Automated test,"scoped Settings readiness persists Not needed, Do later, and restore without changing module records",passed,36.27949999999964
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness returns to the readiness overview when browser navigation removes the deep-linked section,passed,66.75
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness routes the livestock readiness action into Species & breeds and leaves one primary completion action,passed,111.04269999999997
+src/SettingsWorkflows.test.tsx,Automated test,scoped Settings readiness selects stable deep-linked tabs and reports tab changes,passed,53.92300000000023
+src/StartupRecovery.test.tsx,Automated test,"only skips import after an explicit choice, preserving browser data",passed,36.153099999999995
+src/TaskAssetLocationUI.test.tsx,Automated test,Task linked work UI distinguishes an empty task list from a filter with no matches,passed,53.47609999999986
+src/TaskAssetLocationUI.test.tsx,Automated test,Task linked work UI labels the task form and dismisses it with Escape back to its trigger,passed,195.01780000000008
+src/TaskAssetLocationUI.test.tsx,Automated test,Task linked work UI returns focus to the task opener when task details close by button or Escape,passed,294.3643000000002
+src/TaskAssetLocationUI.test.tsx,Automated test,"Task linked work UI shows consistent field context, history routes, filters, and create/edit controls on mobile",passed,125.94270000000006
+src/UserAccountsPage.test.tsx,Automated test,account creation guidance dismisses the account form with Escape,passed,61.087299999999686
+src/UserAccountsPage.test.tsx,Automated test,account creation guidance does not promise unsupported VPN sign-in after creating an account,passed,101.2530999999999
+src/UserAccountsPage.test.tsx,Automated test,account creation guidance focuses deactivation confirmation and elevates before removing account access,passed,130.01849999999968
+src/UserAccountsPage.test.tsx,Automated test,account creation guidance returns an expired session to sign-in instead of showing a service outage,passed,14.747600000000148
+src/WalkthroughDialog.contract.test.js,Static contract,What’s New dialog contract uses the shared modal lifecycle and provides short replayable controls,passed,1.8229000000000042
+src/WeatherSettings.contract.test.ts,Static contract,Weather location contract accepts a postal code without treating a ZIP label as identity,passed,3.1502000000000407
+src/WeatherSettings.secretStorage.test.ts,Automated test,weather credential persistence never writes a provider credential to browser settings storage,passed,5.5475999999999885
+src/agricultureConfig.test.ts,Automated test,"Garden Phase 1 catalog authority exposes stable, versioned plant, variety, environment, propagation, cover-crop, and region catalogs",passed,2.8874000000000706
+src/agricultureConfig.test.ts,Automated test,Garden Phase 1 catalog authority provides choices for every configured select and multiselect field,passed,1.0743999999999687
+src/agricultureConfig.test.ts,Automated test,Garden Phase 1 catalog authority rejects duplicate and dangling catalog references,passed,5.5062999999998965
+src/appComposer.contract.test.js,Static contract,Overview quick-create chooser semantics keeps Task and Event distinct before either record is created,passed,2.106899999999996
+src/appNotificationEscape.contract.test.js,Static contract,notification panel keyboard dismissal keeps non-modal search and notifications controlled and dismisses transient surfaces on route changes,passed,0.5242999999999824
+src/appNotificationEscape.contract.test.js,Static contract,notification panel keyboard dismissal uses the shared Escape behavior while the panel is open,passed,1.6452999999999633
+src/application/externalAdapters.test.ts,Automated test,"external adapter registry declares hardiness, Census, and imagery destinations",passed,0.7005999999999517
+src/application/externalAdapters.test.ts,Automated test,external adapter registry declares offline behavior,passed,0.29949999999996635
+src/application/externalAdapters.test.ts,Automated test,external adapter registry denies provider calls from the selected test runtime,passed,0.5006999999999948
+src/application/externalAdapters.test.ts,Automated test,"external adapter registry exports only truthful, redacted external-service configuration",passed,0.8009999999999877
+src/application/externalAdapters.test.ts,Automated test,"external adapter registry exposes consent, health, and offline behavior without credential values",passed,0.42799999999999727
+src/application/externalAdapters.test.ts,Automated test,external adapter registry exposes safe consent state without credentials,passed,0.311999999999955
+src/application/externalAdapters.test.ts,Automated test,external adapter registry marks a failed provider call as stale,passed,0.7416000000000054
+src/application/externalAdapters.test.ts,Automated test,external adapter registry records health without credentials,passed,21.79129999999998
+src/application/externalAdapters.test.ts,Automated test,external adapter registry records versioned actor/context consent history and revocation,passed,0.5883000000000038
+src/application/externalAdapters.test.ts,Automated test,external adapter registry rejects unknown destinations,passed,2.9436000000000035
+src/application/externalAdapters.test.ts,Automated test,external adapter registry repairs malformed consent state before recording consent,passed,0.210899999999981
+src/application/externalAdapters.test.ts,Automated test,external adapter registry reports stale age from the last provider success,passed,2.381500000000017
+src/application/externalAdapters.test.ts,Automated test,external adapter registry requires consent,passed,2.952699999999993
+src/application/externalAdapters.test.ts,Automated test,external adapter registry retries a temporary safe-read failure,passed,0.5411000000000286
+src/application/externalAdapters.test.ts,Automated test,external adapter registry revokes consent without exposing a storage detail,passed,0.33780000000001564
+src/application/runtimeComposition.test.ts,Automated test,"runtime composition denies external adapters in demo, offline, and test runtimes",passed,2.296199999999999
+src/application/runtimeComposition.test.ts,Automated test,runtime composition permits only declared production runtime composition,passed,1.082300000000032
+src/application/taskCalendar.test.ts,Automated test,"Task/Calendar application contract: browser-local adapter queries, completes, links Calendar state, and replays idempotently",passed,28.11740000000009
+src/application/taskCalendar.test.ts,Automated test,Task/Calendar application contract: browser-local adapter returns the stable stale-version error,passed,1.965599999999995
+src/application/taskCalendar.test.ts,Automated test,"Task/Calendar application contract: in-memory adapter queries, completes, links Calendar state, and replays idempotently",passed,5.124000000000251
+src/application/taskCalendar.test.ts,Automated test,Task/Calendar application contract: in-memory adapter returns the stable stale-version error,passed,0.543999999999869
+src/application/taskCalendar.test.ts,Automated test,"application envelope, policy, and registry contracts applies deny-by-default policy decisions as versioned errors",passed,0.350800000000163
+src/application/taskCalendar.test.ts,Automated test,"application envelope, policy, and registry contracts binds Task and Calendar routes to registered capabilities",passed,0.35219999999981155
+src/application/taskCalendar.test.ts,Automated test,"application envelope, policy, and registry contracts keeps API JSON and in-process envelopes structurally identical",passed,0.4540999999999258
+src/application/taskCalendar.test.ts,Automated test,"application envelope, policy, and registry contracts rejects adapters that omit a required operation",passed,1.2424000000000888
+src/application/taskCalendar.test.ts,Automated test,"application envelope, policy, and registry contracts rejects unattributed commands before an adapter is invoked",passed,0.5446999999999207
+src/application/transactionJobs.test.ts,Automated test,change-journal consumption boundaries pages by farm position and protects monotonic consumer checkpoints,passed,1.3071999999999662
+src/application/transactionJobs.test.ts,Automated test,change-journal consumption boundaries permits compaction only after every required consumer reaches the boundary,passed,0.29970000000002983
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery assigns exactly one declared owner to every production job type,passed,0.2018999999997959
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery deduplicates active jobs and grants only one unexpired lease,passed,0.5832000000000335
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery lets a recovery worker acknowledge cancellation after the original lease expires,passed,0.3390999999999167
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery persists cancellation and requires a running worker to acknowledge it,passed,0.4394999999999527
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery recovers an expired lease after restart and rejects the old token,passed,0.3972000000001117
+src/application/transactionJobs.test.ts,Automated test,durable background-job ownership and recovery uses bounded exponential retry and dead-letters after the final attempt,passed,0.5956999999998516
+src/application/transactionJobs.test.ts,Automated test,"transactional Task and Calendar source materialization commits Task, Calendar, audit, durable operation, and ordered journal entries together",passed,14.87259999999992
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization enforces farm-scoped source-output uniqueness while allowing another farm,passed,0.6419000000000779
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization replays the same accepted operation without repeating effects,passed,0.5274999999999181
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization returns deterministic conflicts for stale versions and reused identities,passed,0.6882000000000517
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization rolls every effect back when failure occurs at after-event,passed,0.5295999999998457
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization rolls every effect back when failure occurs at after-task,passed,0.724999999999909
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization rolls every effect back when failure occurs at before-journal,passed,0.445699999999988
+src/application/transactionJobs.test.ts,Automated test,transactional Task and Calendar source materialization updates both linked records under expected versions and advances journal order,passed,1.4481000000000677
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'air-compressor'",passed,1.0705000000000382
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'atv'",passed,1.0838999999999714
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'backhoe'",passed,1.0674999999999955
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'barn'",passed,0.6831999999999425
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'brush-cutter'",passed,1.0080000000000382
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'bucket'",passed,0.7957999999999856
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'chainsaw'",passed,0.7877000000000862
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'compact-tractor'",passed,0.9683999999999742
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'coop'",passed,0.6999999999999318
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'culvert'",passed,0.7604000000000042
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'driveway'",passed,1.2514000000001033
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'electrical-system'",passed,0.6826999999999543
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'equipment-trailer'",passed,0.8029999999999973
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'excavator'",passed,1.3336000000000467
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'farm-truck'",passed,1.4089999999999918
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'fence'",passed,0.7442999999999529
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'freezer'",passed,0.6667999999999665
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'front-end-loader'",passed,0.8697999999999411
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'fuel-tank'",passed,0.7701999999999316
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'gate'",passed,1.4382000000000517
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'generator'",passed,0.8595000000000255
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'grain-bin'",passed,0.8175999999999704
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'greenhouse'",passed,0.6986000000000558
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'hand-tool'",passed,0.7910000000000537
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'handling-facility'",passed,0.9953999999999041
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'internet-equipment'",passed,0.8641999999999825
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'irrigation-pump'",passed,0.7142999999999802
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'irrigation-system'",passed,0.7443000000000666
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'lane'",passed,0.9533999999999878
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'livestock-equipment'",passed,0.7328999999999724
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'livestock-shelter'",passed,0.6961999999999762
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'livestock-trailer'",passed,0.8431000000000495
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'module-linked-facility'",passed,0.8974999999999227
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'other-asset'",passed,0.7882999999999356
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'pallet-forks'",passed,1.5416999999999916
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'passenger-vehicle'",passed,1.3462000000000671
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'pickup-truck'",passed,10.355999999999995
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'pond'",passed,0.8118999999999232
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'portable-equipment'",passed,0.7516000000000531
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'pressure-washer'",passed,0.7992000000000417
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'row-crop-tractor'",passed,0.9076999999999771
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'security-camera'",passed,0.7310999999999694
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'seeder'",passed,0.8232000000000426
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'septic-system'",passed,0.6861999999999853
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'shed'",passed,0.7309999999999945
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'shipping-container'",passed,1.1744999999999663
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'skid-steer'",passed,0.9377000000000635
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'solar-array'",passed,0.8826999999999998
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'tiller'",passed,0.9411000000000058
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'utility-tractor'",passed,1.0445999999999458
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'utility-trailer'",passed,0.8179999999999836
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'utv'",passed,1.0909000000000333
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'water-system'",passed,0.7389000000000578
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'water-tank'",passed,0.6627999999998337
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'welder'",passed,1.0194000000000187
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'well'",passed,0.8239999999999554
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'workshop'",passed,0.7741000000000895
+src/assetStorage.test.ts,Automated test,"asset repository creates, edits, retires, restores, and removes 'zero-turn-mower'",passed,0.848700000000008
+src/assetStorage.test.ts,Automated test,asset repository filters assets and limits workforce records while redacting restricted details,passed,0.9165000000000418
+src/assetStorage.test.ts,Automated test,asset repository idempotently migrates current and legacy Property records without shadow duplicates,passed,0.9020000000000437
+src/assetStorage.test.ts,Automated test,asset repository keeps normal asset queries side-effect-free until explicit initialization,passed,1.050899999999956
+src/assetStorage.test.ts,Automated test,"asset repository keeps stable identity while changing names, serials, VINs, condition, and location",passed,1.0960999999999785
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'acquired',passed,0.1290000000001328
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'active',passed,0.12889999999993051
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'archived',passed,0.13850000000002183
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'damaged',passed,0.13259999999991123
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'disposed',passed,0.1938000000000102
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'loaned',passed,0.12459999999987303
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'missing',passed,0.13109999999983302
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'ordered',passed,0.15300000000002
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'out-of-service',passed,0.12869999999998072
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'planned',passed,0.2136000000000422
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'retired',passed,0.19269999999983156
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'sold',passed,0.11950000000001637
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'stolen',passed,0.20159999999987122
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'stored',passed,0.12429999999994834
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'total-loss',passed,0.12210000000004584
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'traded',passed,0.3654999999998836
+src/assetStorage.test.ts,Automated test,asset repository persists lifecycle option 'under-repair',passed,0.12669999999980064
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'borrowed',passed,0.16739999999981592
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'financed',passed,0.17449999999985266
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'leased',passed,0.13459999999986394
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'owned',passed,0.2799999999999727
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'rented',passed,0.13419999999996435
+src/assetStorage.test.ts,Automated test,asset repository persists ownership option 'shared',passed,0.18640000000004875
+src/assetStorage.test.ts,Automated test,asset repository retires and restores with history while protected deletion preserves references,passed,1.4562000000000808
+src/assetStorage.test.ts,Automated test,"asset repository validates configured types, stable locations, source uniqueness, and hierarchy cycles",passed,1.1161000000001877
+src/assetWorkspaceTypography.contract.test.js,Static contract,"Asset workspace mobile typography contract keeps restricted asset labels, context, and controls readable on phones",passed,1.7414999999999736
+src/authorizationPolicy.test.ts,Automated test,authorization policy authority migrates legacy account permissions and denies unknown subjects by default,passed,5.2908000000002176
+src/authorizationPolicy.test.ts,Automated test,authorization policy authority rejects policy mutations from non-managers,passed,1.3661999999999352
+src/authorizationPolicy.test.ts,Automated test,"authorization policy authority supports scoped grants, audit history, and revocation",passed,2.181600000000344
+src/backupClient.test.ts,Automated test,backup management client gives mounted-path guidance for Windows and macOS,passed,2.331000000000131
+src/backupClient.test.ts,Automated test,backup management client identifies only unfinished runs as active,passed,0.5171000000000276
+src/backupClient.test.ts,Automated test,"backup management client keeps restore preview, apply, and rollback as separate confirmed operations",passed,1.309900000000198
+src/backupClient.test.ts,Automated test,backup management client reports a clear local-service error when an API route returns HTML,passed,3.4519000000000233
+src/backupClient.test.ts,Automated test,backup management client sends remote credentials only while saving a destination,passed,1.8621000000002823
+src/backupClient.test.ts,Automated test,backup management client uses manager-only operation routes without sending backup credentials,passed,1.915899999999965
+src/backupClient.test.ts,Automated test,"backup management client uses stable encoded routes for test, create, and cancel",passed,6.307699999999841
+src/backupOperationsTypography.contract.test.js,Static contract,"Backup operations mobile typography contract keeps local health, retention, maintenance, and support actions readable on phones",passed,1.7816999999999439
+src/backupTypography.contract.test.js,Static contract,"Backup Settings mobile typography contract keeps user-facing labels, helper copy, and recovery status readable on phones",passed,1.6154000000000224
+src/brandPalette.test.ts,Automated test,"logo-derived brand palette creates a complete, distinct theme with a complementary accent",passed,4.040500000000009
+src/brandPalette.test.ts,Automated test,logo-derived brand palette falls back to the Hearthland hue when a logo has no usable color,passed,0.3609000000000151
+src/brandPalette.test.ts,Automated test,logo-derived brand palette ignores transparent and neutral pixels and chooses the dominant usable hue,passed,0.5545999999999935
+src/browserCompatibility.test.ts,Automated test,browser UUID compatibility adds an RFC 4122 version-4 UUID generator when randomUUID is unavailable,passed,1.8081000000000245
+src/browserCompatibility.test.ts,Automated test,browser UUID compatibility preserves a native randomUUID implementation,passed,0.24900000000002365
+src/calendarTypography.contract.test.js,Static contract,Calendar mobile typography contract keeps calendar controls and schedule context readable on phones,passed,1.7001999999999953
+src/calendarWeek.test.ts,Automated test,calendar week boundaries keeps a seven-day local range across a year boundary,passed,0.8327000000000453
+src/calendarWeek.test.ts,Automated test,calendar week boundaries supports every named first day without changing the input date,passed,3.0357999999999947
+src/canonicalValues.test.ts,Automated test,canonical V1 values preserves date-only recurrence through DST boundaries,passed,2.1234000000000606
+src/canonicalValues.test.ts,Automated test,canonical V1 values retains an explicit dimension while converting and rounding deterministically,passed,1.480199999999968
+src/canonicalValues.test.ts,Automated test,canonical V1 values uses validated local date-only and IANA time-zone contracts,passed,20.983100000000036
+src/censusConsent.test.ts,Automated test,Census consent and transport cannot call the local proxy from a demo runtime,passed,0.5751999999997679
+src/censusConsent.test.ts,Automated test,Census consent and transport does not mistake a service failure for permission to overwrite consent,passed,1.9117999999998574
+src/censusConsent.test.ts,Automated test,Census consent and transport sends the address only in an authenticated local POST after client consent,passed,6.445999999999913
+src/censusConsent.test.ts,Automated test,Census consent and transport treats missing saved consent as unapproved and preserves optimistic versions,passed,6.596000000000004
+src/components/AccessibleDialog.test.tsx,Automated test,shared modal lifecycle keeps the outer dialog active while Escape closes only the nested top layer,passed,71.75550000000021
+src/connectedAccess.test.ts,Automated test,connected V1 browser access fails closed during an outage and never advertises offline synchronization,passed,0.39449999999999363
+src/connectedAccess.test.ts,Automated test,connected V1 browser access recognizes the supported Safari and Chrome client families,passed,1.9107999999999947
+src/contextModel.test.ts,Automated test,"explicit V1 context authority creates stable separate installation, household, farm, and property identities",passed,3.7959999999998217
+src/contextModel.test.ts,Automated test,explicit V1 context authority denies cross-context reads and V1 context switching,passed,1.277599999999893
+src/contextModel.test.ts,Automated test,explicit V1 context authority does not overwrite corrupt context authority,passed,0.6066999999998188
+src/contextModel.test.ts,Automated test,explicit V1 context authority migrates allowlisted implicit records once without duplicates or partial writes,passed,1.9903999999996813
+src/contextModel.test.ts,Automated test,explicit V1 context authority normalizes legacy Property writes and preserves foreign farm records,passed,1.8523999999997613
+src/contextModel.test.ts,Automated test,explicit V1 context authority partitions export/restore and blocks destructive active archive,passed,0.9346999999997934
+src/contextModel.test.ts,Automated test,explicit V1 context authority plans every migration before writing any record,passed,0.4699000000000524
+src/contextModel.test.ts,Automated test,explicit V1 context authority preserves already explicit foreign ownership,passed,0.25280000000020664
+src/controlSystem.contract.test.js,Static contract,"shared control stylesheet keeps warning, focus, target, form, and action contracts in the shared stylesheet",passed,1.939300000000003
+src/controlSystem.test.ts,Automated test,shared control contract maps every semantic role to a stable shared class and safe target size,passed,2.331299999999999
+src/crudRepositories.test.ts,Automated test,calendar event repository CRUD calendar event repository keeps records reachable through archive and restore before deletion,passed,1.4929000000001906
+src/crudRepositories.test.ts,Automated test,calendar event repository CRUD creates and edits standalone events,passed,0.9655000000002474
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'appointment'",passed,1.0545999999999367
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'garden'",passed,1.1597000000001572
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'general'",passed,2.170300000000225
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'household'",passed,1.2152000000000953
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'inspection'",passed,1.1773999999995794
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'livestock'",passed,1.27599999999984
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'maintenance'",passed,1.4865999999997257
+src/crudRepositories.test.ts,Automated test,"calendar event repository CRUD creates, edits, archives, restores, and removes event category 'property'",passed,1.2676000000001295
+src/crudRepositories.test.ts,Automated test,calendar event repository CRUD protects generated and linked events,passed,1.513300000000072
+src/crudRepositories.test.ts,Automated test,shared categories uses stable applicability metadata,passed,0.24789999999984502
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'garden'",passed,1.5462999999999738
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'general'",passed,27.213900000000194
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'household'",passed,2.471900000000005
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'inspection'",passed,1.420100000000275
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'livestock'",passed,1.941200000000208
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'maintenance'",passed,1.9178999999999178
+src/crudRepositories.test.ts,Automated test,"task repository CRUD creates, edits, archives, restores, and removes category 'property'",passed,1.510899999999765
+src/crudRepositories.test.ts,Automated test,task repository CRUD persists fields and filters,passed,2.0212000000001353
+src/crudRepositories.test.ts,Automated test,task repository CRUD protects completed history,passed,1.1179999999999382
+src/crudRepositories.test.ts,Automated test,task repository CRUD task repository keeps records reachable through archive and restore before deletion,passed,2.5867000000002918
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration assigns map settings to settings without a competing property owner,passed,0.9193000000000211
+src/dataPlatform.test.ts,Automated test,"SQLite data platform migration assigns policy, weather, livestock, and accounting sources to one owner each",passed,4.785499999999956
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration blocks primitive array entries before any import request,passed,0.4477999999999156
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration blocks the whole migration when an authoritative source is unreadable,passed,4.76050000000032
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration blocks unknown product keys rather than silently assigning authority,passed,1.0840000000002874
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration ignores browser caches and demo-only storage,passed,0.979200000000219
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration migrates onboarding settings while excluding caches and migration markers,passed,0.8630000000002838
+src/dataPlatform.test.ts,Automated test,"SQLite data platform migration plans deterministic, farm-scoped records before sending any writes",passed,21.57069999999976
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration sends one plan-level import request with the current session,passed,5.559099999999944
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration skips unchanged retired sources and blocks changed retired bytes,passed,1.4890999999997803
+src/dataPlatform.test.ts,Automated test,SQLite data platform migration uses a SHA-256 content fingerprint,passed,1.1968999999999141
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime blocks before migration when a source cannot be assigned safely,passed,0.6921999999999571
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime can retry startup after the local service returns,passed,1.004399999999805
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime does not classify edited setup data as an untouched generated default,passed,2.3749000000002525
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime keeps an established setup document when a fresh browser generates untouched defaults,passed,28.11979999999994
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime keeps source-scoped documents authoritative even when the payload has no ID,passed,1.0394999999998618
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime plans migration before hydrating the SQLite read model,passed,1.044499999999971
+src/dataPlatformRuntime.test.ts,Automated test,"production data platform runtime retains failed and queued saves without falling back, and retries the same operation ID",passed,38.58800000000019
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime retains the browser copy when the owner chooses installed records for this farm,passed,2.541900000000169
+src/dataPlatformRuntime.test.ts,Automated test,production data platform runtime writes changed collections only through a versioned SQLite transaction,passed,1.6444000000001324
+src/demo/FeedbackExperience.test.tsx,Automated test,accessible feedback composer discloses the privacy boundary and supports the structured target list,passed,148.54050000000007
+src/demo/FeedbackExperience.test.tsx,Automated test,accessible feedback composer intercepts point-selection clicks without activating the underlying control,passed,87.4713999999999
+src/demo/demoAccess.test.ts,Automated test,hosted demo access contract accepts only privacy-safe session fields,passed,1.8328000000000202
+src/demo/demoAccess.test.ts,Automated test,hosted demo access contract allows only the hosted same-origin session endpoint,passed,21.72059999999999
+src/demo/demoAccess.test.ts,Automated test,hosted demo access contract rejects invalid state and identifiers,passed,1.1736999999999966
+src/demo/demoAccess.test.ts,Automated test,hosted demo access contract selects hosted mode only from the dedicated build setting,passed,1.8482000000000198
+src/demo/demoMobileNavigation.contract.test.js,Static contract,demo mobile fixed surfaces keeps feedback controls above the fixed mobile navigation,passed,1.6108000000000402
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage exports allowlisted demo records without secrets or production storage,passed,2.317700000000059
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage migrates Garden lifecycle records once and reset/export use the Phase 1 schema,passed,4.179299999999785
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage migrates old datasets and refuses future schemas without deleting them,passed,0.6794999999997344
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage preserves tester changes across reinstall and reset restores the seed,passed,2.1296000000002095
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage seeds deterministic synthetic records inside one isolated native key,passed,4.378299999999854
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage upgrades an existing Garden document with empty risk collections without changing its records,passed,0.5378000000000611
+src/demo/demoPhase1.test.tsx,Automated test,browser-local demo storage versions acknowledgements and requires a new acknowledgement when the version changes,passed,1.071100000000115
+src/demo/demoPhase1.test.tsx,Automated test,demo capability and isolation contracts blocks every browser transport in demo and leaves production untouched,passed,4.023199999999633
+src/demo/demoPhase1.test.tsx,Automated test,demo capability and isolation contracts provides privacy-safe runtime context with stable selected targets,passed,38.41010000000006
+src/demo/demoPhase1.test.tsx,Automated test,"demo capability and isolation contracts registers unique stable pages, aliases, targets, and restrictions",passed,0.875
+src/demo/demoPhase1.test.tsx,Automated test,demo disclosure experience dismisses acknowledged disclosure details and reset confirmation with Escape,passed,74.20360000000028
+src/demo/demoPhase1.test.tsx,Automated test,demo disclosure experience lets a participant dismiss the large notice while keeping the compact demo status,passed,22.116399999999885
+src/demo/demoPhase1.test.tsx,Automated test,demo disclosure experience requires acknowledgement while keeping the warning visible afterward,passed,96.9717999999998
+src/demo/demoPhase1.test.tsx,Automated test,demo mode authority defaults production and enables demo only from the dedicated build flag,passed,2.213000000000193
+src/demo/demoPhase1.test.tsx,Automated test,seeds one coherent browser-local walkthrough with fixture Weather context,passed,1.8485999999998057
+src/demo/feedbackClient.test.ts,Automated test,privacy-safe feedback client builds an allowlisted payload without browser-local operational records,passed,33.75400000000036
+src/demo/feedbackClient.test.ts,Automated test,privacy-safe feedback client falls back locally on a rejected or unavailable inbox,passed,3.584200000000237
+src/demo/feedbackClient.test.ts,Automated test,privacy-safe feedback client never calls the network from a local demo,passed,2.965299999999843
+src/demo/feedbackClient.test.ts,Automated test,privacy-safe feedback client posts only to the same-origin feedback endpoint in a hosted demo,passed,8.186499999999796
+src/demo/feedbackTargets.test.ts,Automated test,stable demo feedback targets accepts only registry-backed targets and captures privacy-safe context,passed,24.337800000000016
+src/demo/feedbackTargets.test.ts,Automated test,stable demo feedback targets ignores undeclared DOM annotations and unstable record identifiers,passed,1.901200000000017
+src/demo/feedbackTargets.test.ts,Automated test,stable demo feedback targets provides one page-root target on every registered route,passed,4.982300000000123
+src/documentBranding.test.ts,Automated test,document branding replaces a stale favicon so Edge observes branding changes,passed,19.83710000000019
+src/documentBranding.test.ts,Automated test,document branding uses the application favicon when no uploaded logo exists,passed,0.6404999999999745
+src/documentClient.test.ts,Automated test,shared document client rejects unsupported or oversized files before any request,passed,1.905900000000031
+src/documentClient.test.ts,Automated test,shared document client sends a bounded supported original only to the local document authority,passed,27.170200000000023
+src/eventPlanTemplates.test.ts,Automated test,reusable Event Plan templates calculates calendar-safe selected recurrence intervals,passed,3.966599999999744
+src/eventPlanTemplates.test.ts,Automated test,reusable Event Plan templates creates each template occurrence and its preparation work exactly once across retries,passed,43.0659999999998
+src/eventPlanTemplates.test.ts,Automated test,reusable Event Plan templates keeps completed work and unselected occurrences frozen while a confirmed template change affects selected future work,passed,25.19990000000007
+src/eventPlanTemplates.test.ts,Automated test,reusable Event Plan templates supports one-time reuse and retirement without deleting completed history,passed,25.60779999999977
+src/eventPlans.test.ts,Automated test,Event Plans creates exactly one Calendar event and one Task per preparation stage,passed,34.601900000000114
+src/eventPlans.test.ts,Automated test,Event Plans does not allow preparation work to become more visible than the event and archives only incomplete work on cancellation,passed,6.202600000000075
+src/eventPlans.test.ts,Automated test,Event Plans previews and moves incomplete preparation work without moving completed history,passed,6.819700000000012
+src/expenseLinkEditorMobile.contract.test.js,Static contract,expense link editor mobile touch target keeps the fixed mobile dialog close control at least 44px,passed,1.5868000000000393
+src/fieldWork.test.tsx,Automated test,"mobile field work captures notes, duration, meter reading, snapshots, and maintenance history exactly once",passed,35.11909999999989
+src/fieldWork.test.tsx,Automated test,mobile field work limits workforce visibility to assigned or created work,passed,37.397899999999936
+src/fieldWork.test.tsx,Automated test,mobile field work preserves original duration and appends auditable manager corrections,passed,5.4529999999999745
+src/fieldWork.test.tsx,Automated test,mobile field work rejects inactive actors and mismatched meter kinds without fallback attribution,passed,7.016999999999825
+src/fieldWork.test.tsx,Automated test,"mobile field work renders cached assignment snapshots, field requirements, and no manager-only note for a worker",passed,73.01170000000002
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage derives filtered lifecycle totals and hides all financial details from workforce viewers,passed,3.0614000000000487
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage links one primary and additional assets to maintenance and Task IDs without copying financial records,passed,32.634199999999964
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage preserves cost history after retirement,passed,1.2804000000000997
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage preserves unlink and relink correction history,passed,2.9148999999997613
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage prevents deterministic duplicate receipts and preserves reviewed fields and originals,passed,1.0587000000000444
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage reports and explicitly repairs orphan references without deleting the expense,passed,1.3577000000000226
+src/financialAssetLinks.test.ts,Automated test,financial asset linkage uses explicit cent precision and a one-cent rounding tolerance,passed,3.4457000000002154
+src/gardenCommitment.test.ts,Automated test,Garden plan commitment allows an explicitly confirmed high-risk hard-date plan,passed,4.331899999999678
+src/gardenCommitment.test.ts,Automated test,Garden plan commitment creates Calendar-only information without inventing an actionable Task,passed,26.19489999999996
+src/gardenCommitment.test.ts,Automated test,"Garden plan commitment creates one idempotent placement, specimen set, Task, schedule, and Calendar event",passed,14.922900000000027
+src/gardenCommitment.test.ts,Automated test,Garden plan commitment keeps the accepted selection fixed when guidance changes and records actual field dates separately,passed,3.2718999999997322
+src/gardenCommitment.test.ts,Automated test,Garden plan commitment records Task completion as an actual local field date without rewriting the selected date,passed,4.902599999999893
+src/gardenCommitment.test.ts,Automated test,Garden plan commitment upgrades a legacy three-stage cover plan into the explicit lifecycle before commitment,passed,27.739000000000033
+src/gardenCoverCrop.test.ts,Automated test,cover-crop lifecycle models intentional winter kill without fabricating manual termination work,passed,0.8673000000003412
+src/gardenCoverCrop.test.ts,Automated test,cover-crop lifecycle represents an overwintering crop through termination and readiness as distinct stages,passed,5.914099999999962
+src/gardenCoverCrop.test.ts,Automated test,cover-crop lifecycle stores soil-health goals and idempotent field verification separately from predictions,passed,2.8018999999999323
+src/gardenCreateTypography.contract.test.js,Static contract,"Garden creation mobile typography keeps the creation workflow's instructions, choices, field headings, and helpers readable",passed,1.629700000000014
+src/gardenDetailActionsTypography.contract.test.js,Static contract,"Garden detail mobile typography contract keeps copy, growing-choice, and area actions readable on phones",passed,1.654800000000023
+src/gardenEpicAcceptance.test.ts,Automated test,Garden epic cover-crop acceptance identifies separate mixture constraints instead of averaging them,passed,10.045700000000124
+src/gardenEpicAcceptance.test.ts,Automated test,"Garden epic cover-crop acceptance keeps recommendation, selection, prediction, observation, and actual completion separately queryable",passed,95.38949999999977
+src/gardenEpicAcceptance.test.ts,Automated test,"Garden epic cover-crop acceptance keeps relative predecessor dates explicit for early, late, zero-offset, delayed, and unresolved cases",passed,6.408600000000206
+src/gardenEpicAcceptance.test.ts,Automated test,"Garden epic cover-crop acceptance preserves actual and manual dates when the next crop changes, while recalculating untouched future work once",passed,55.8762999999999
+src/gardenFastPath.contract.test.js,Static contract,"Garden growing-area fast path keeps optional description, parent, and tag fields behind a closed disclosure",passed,1.7164000000000215
+src/gardenLocationPickerTypography.contract.test.js,Static contract,"Garden map-location mobile typography keeps location setup labels, status copy, actions, and controls above the mobile readability floor",passed,1.6064000000000078
+src/gardenModalViewport.contract.test.js,Static contract,Garden modal viewport constraints keeps the close action in the viewport when a mobile form is taller than the screen,passed,2.846300000000042
+src/gardenPlannerTypography.contract.test.js,Static contract,"garden planner mobile typography keeps calculated guidance, planner labels, and follow-on status copy at the phone readability floor",passed,1.7696000000000254
+src/gardenRecalculation.test.ts,Automated test,future-only Garden recalculation archives obsolete untouched future work without deleting history or creating duplicates,passed,5.333900000000085
+src/gardenRecalculation.test.ts,Automated test,"future-only Garden recalculation preserves manual, actual, completed, and user-overridden dates and records cancellation",passed,5.597600000000057
+src/gardenRecalculation.test.ts,Automated test,future-only Garden recalculation previews and explicitly applies untouched future changes through existing Task and Calendar records,passed,35.96150000000034
+src/gardenRecalculation.test.ts,Automated test,future-only Garden recalculation refreshes guidance around a locked user date without moving that date,passed,1.4414000000001579
+src/gardenRecords.test.ts,Automated test,"Garden placement and specimen authorities derives current occupancy and preserves move, correction, split, and end history",passed,13.226799999999912
+src/gardenRecords.test.ts,Automated test,"Garden placement and specimen authorities keeps immutable specimen identity with editable tags, coordinate history, and observations",passed,2.1663000000003194
+src/gardenRecords.test.ts,Automated test,"Garden placement and specimen authorities stores recommendation, selected, and actual dates as distinct values",passed,1.767399999999725
+src/gardenRisk.test.ts,Automated test,Garden risk guidance creates linked Task and Calendar work only after acceptance and remains idempotent,passed,31.55619999999999
+src/gardenRisk.test.ts,Automated test,Garden risk guidance filters deterministically and explains practice incompatibility without hiding safety metadata,passed,1.5558000000000902
+src/gardenRisk.test.ts,Automated test,Garden risk guidance keeps observation separate from identification and requires a source to confirm,passed,2.5948999999995976
+src/gardenRisk.test.ts,Automated test,Garden risk guidance migrates the prior Garden document without changing existing records,passed,2.9809000000000196
+src/gardenSpacing.test.ts,Automated test,"plant spacing authority applies placement, variety, method, regional, then plant precedence",passed,2.3297999999999774
+src/gardenSpacing.test.ts,Automated test,plant spacing authority estimates bed capacity and flags overcrowding without rewriting the chosen quantity,passed,0.6452000000000453
+src/gardenSpacing.test.ts,Automated test,plant spacing authority warns instead of presenting a rootstock-dependent tree default as certain,passed,0.39800000000002456
+src/gardenSuccession.test.ts,Automated test,planting-area succession chain explains rotation and soil-health tradeoffs without a universal companion score,passed,1.5010999999999513
+src/gardenSuccession.test.ts,Automated test,"planting-area succession chain shows cash, cover, and next cash crops chronologically with gaps and overlaps",passed,13.327200000000062
+src/gardenTiming.test.ts,Automated test,Garden crop timing calculates fall sowing backward from the frost and harvest window,passed,0.3263000000000602
+src/gardenTiming.test.ts,Automated test,Garden crop timing calculates hemisphere-aware summer and winter windows for frost-independent environments,passed,1.07000000000005
+src/gardenTiming.test.ts,Automated test,"Garden crop timing calculates seed start, hardening, transplant, and harvest windows for transplanted crops",passed,0.41859999999996944
+src/gardenTiming.test.ts,Automated test,Garden crop timing does not invent transplant steps for direct-sow-only crops,passed,0.3362000000000762
+src/gardenTiming.test.ts,Automated test,Garden crop timing offers four calendar seasons only to indoor and heated growing areas,passed,0.5609000000000606
+src/gardenTiming.test.ts,Automated test,Garden crop timing preserves actual dates and manual overrides instead of silently recalculating them,passed,0.4158999999999651
+src/gardenTiming.test.ts,Automated test,"Garden crop timing produces distinct bounded schedules for open, tunnel, heated, and indoor environments",passed,1.887399999999957
+src/gardenTiming.test.ts,Automated test,Garden crop timing returns unknowns and reduced confidence when Farm Profile inputs are missing,passed,0.6074999999999591
+src/gardenTiming.test.ts,Automated test,Garden crop timing uses date-only arithmetic without time-zone boundary shifts,passed,1.880800000000022
+src/gardenTiming.test.ts,Automated test,Garden crop timing warns when the season is shorter than establishment and maturity ranges,passed,0.4352000000000089
+src/gardenTiming.test.ts,Automated test,cover-crop timing anchors southern seasons to their supplied frost dates without northern inversion,passed,0.2785000000000082
+src/gardenTiming.test.ts,Automated test,cover-crop timing intersects cover-crop guidance with environment extension and explicit temperature constraints,passed,0.49279999999998836
+src/gardenTiming.test.ts,Automated test,cover-crop timing predicts germination from the selected planting date and keeps emergence distinct,passed,1.573099999999954
+src/gardenTiming.test.ts,Automated test,cover-crop timing preserves sowing overrides and warns when the next crop leaves too little establishment time,passed,0.24339999999995143
+src/gardenTiming.test.ts,Automated test,cover-crop timing recalculates predictions from delayed actual sowing while preserving recommendation and outside observations,passed,0.4192999999999074
+src/gardenTiming.test.ts,Automated test,cover-crop timing surfaces mixture conflicts and limiting components instead of averaging dates,passed,0.366800000000012
+src/gardenTiming.test.ts,Automated test,"cover-crop timing uses actual predecessor release over planned end, supports offset zero, and reports unresolved anchors",passed,0.37249999999994543
+src/gardenTiming.test.ts,Automated test,"cover-crop timing uses strategy-specific termination windows for winter-kill, mechanical, chemical, and planting-green plans",passed,0.4716000000000804
+src/gardenTypography.contract.test.js,Static contract,"Garden primary route mobile typography contract keeps climate, panel context, and empty-state guidance readable on phones",passed,3.001700000000028
+src/globalSearch.test.ts,Automated test,global search providers filters by permitted module and does not reveal forbidden records or recents,passed,0.4454000000000633
+src/globalSearch.test.ts,Automated test,global search providers registers stable V1 providers and ranks an exact record match before partial matches,passed,14.268100000000231
+src/growingAreaLifecycle.test.ts,Automated test,growing-area dependency lifecycle summarizes protected history and reassigns only eligible future shared records,passed,35.59349999999995
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration archives, restores, blocks referenced deletion, deletes unused areas, and enforces authorization",passed,1.6585999999997512
+src/growingAreaStorage.test.ts,Automated test,growing-area repository and migration copies one physical area with a mandatory unique name and its GPS location,passed,12.298600000000079
+src/growingAreaStorage.test.ts,Automated test,growing-area repository and migration creates and edits while preserving identity and detecting stale writes,passed,0.7402999999999338
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal berry-patch entry",passed,0.7224999999998545
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal cold-frame entry",passed,0.980199999999968
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal freestanding-greenhouse entry",passed,1.008299999999963
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal grow-bag entry",passed,0.8681000000001404
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal high-tunnel entry",passed,1.651299999999992
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal hydroponic-system entry",passed,0.6167999999997846
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal in-ground-garden entry",passed,6.452499999999873
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal indoor-growing-rack entry",passed,0.6576000000000022
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal low-tunnel entry",passed,1.1553000000003522
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal metal-raised-bed entry",passed,1.0693999999998596
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal orchard entry",passed,0.7631999999998698
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal passive-solar-greenhouse entry",passed,1.338799999999992
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal permanent-no-till-bed entry",passed,1.479500000000371
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal pot-container entry",passed,1.2544000000002598
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal raised-soil-bed entry",passed,1.0261000000000422
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal walipini entry",passed,0.7312000000001717
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal wicking-bed entry",passed,0.8686999999999898
+src/growingAreaStorage.test.ts,Automated test,"growing-area repository and migration creates, edits, archives, restores, and removes a minimal wood-raised-bed entry",passed,0.8326999999999316
+src/growingAreaStorage.test.ts,Automated test,growing-area repository and migration migrates legacy arrays idempotently with stable IDs and explicit units,passed,1.6067000000002736
+src/growingAreaStorage.test.ts,Automated test,growing-area repository and migration preserves catalog override identity and reports material-change effects without mutating history,passed,0.8497000000002117
+src/growingAreaStorage.test.ts,Automated test,growing-area repository and migration prevents hierarchy cycles and invalid capability combinations,passed,2.265100000000075
+src/hardinessZone.test.ts,Automated test,hardiness-zone location accuracy extracts the ZIP embedded in a full address,passed,3.289800000000014
+src/hardinessZone.test.ts,Automated test,hardiness-zone location accuracy falls back to place and postal candidates when a precise address does not match,passed,1.7768000000000939
+src/hardinessZone.test.ts,Automated test,hardiness-zone location accuracy uses a precise Census address match before a conflicting standalone ZIP,passed,8.22689999999966
+src/helpRegistry.test.ts,Automated test,offline V1 help registry has stable owned offline content for every admitted workflow,passed,2.2556999999999903
+src/homeschoolCompetencies.test.ts,Automated test,Homeschool competencies keeps optional custom and imported frameworks with stable reusable many-to-many mappings,passed,8.702800000000025
+src/homeschoolContentPacks.test.ts,Automated test,content packs installs authorized public metadata idempotently without learner data,passed,6.559899999999743
+src/homeschoolExport.test.ts,Automated test,Homeschool local export does not allow a learner to export household education records,passed,0.9628999999999905
+src/homeschoolExport.test.ts,Automated test,"Homeschool local export exports household-owned plans, corrections, provenance, content versions, and history without mutation",passed,11.379200000000083
+src/homeschoolIntegrations.test.ts,Automated test,learning activity snapshots keeps adult-approved redacted evidence stable for a learner,passed,6.852899999999863
+src/homeschoolPlanning.test.ts,Automated test,Homeschool school-year planning keeps a family reschedule during replay without rewriting the Task occurrence or its schedule,passed,6.404500000000098
+src/homeschoolPlanning.test.ts,Automated test,Homeschool school-year planning reviews and idempotently creates Task and Calendar outputs through their existing authorities,passed,50.35350000000017
+src/homeschoolProfiles.test.ts,Automated test,Homeschool profile authority keeps versioned local loading idempotent and preserves stable participant-linked IDs,passed,6.856999999999971
+src/homeschoolProfiles.test.ts,Automated test,"Homeschool profile authority lets adults manage, restricts learners to their own view, and records sensitive changes",passed,4.04760000000033
+src/homeschoolProfiles.test.ts,Automated test,Homeschool profile authority requires a scoped policy grant for an authorized helper,passed,2.559400000000096
+src/homeschoolRecommendations.test.ts,Automated test,offline homeschool guidance explains weighted local compatibility and never changes plans,passed,6.965400000000045
+src/homeschoolRecords.test.ts,Automated test,Homeschool learner records links a completed shared Task once without becoming a second completion authority,passed,26.26449999999977
+src/homeschoolRecords.test.ts,Automated test,"Homeschool learner records preserves append-only progress corrections, evidence, attendance, and portfolio records",passed,29.458799999999883
+src/homeschoolResourcePlans.test.ts,Automated test,Homeschool resource structures and plans keeps user-edited structure fields during idempotent reviewed reimport,passed,3.285699999999906
+src/homeschoolResourcePlans.test.ts,Automated test,Homeschool resource structures and plans shares one structure while supporting multiple learner/year plans,passed,8.422199999999975
+src/homeschoolResources.test.ts,Automated test,Homeschool resource library adds an unknown resource immediately with stable reusable Resource and ResourceEdition IDs,passed,7.2391999999999825
+src/homeschoolResources.test.ts,Automated test,Homeschool resource library keeps paste/basic-import data as a review proposal until the user accepts it and replays safely,passed,3.074300000000221
+src/homeschoolResources.test.ts,Automated test,Homeschool resource library retains rejected proposals without creating an authoritative resource,passed,1.5583000000001448
+src/homesteadProfile.test.ts,Automated test,homestead profile starts with editable practice groups and 2023 zone metadata,passed,3.7426000000000386
+src/homesteadProfile.test.ts,Automated test,homestead profile synchronizes address-derived coordinates into an existing weather configuration,passed,2.5423000000000684
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate audits sensitive changes and repeated reloads create no duplicate identity records,passed,5.75649999999996
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate lets workforce complete assigned work but denies household visibility and sensitive module data,passed,8.080199999999877
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate links a local participant to an account without replacement or duplicate participants,passed,15.762700000000223
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate migrates stable participants without changing assignment or completion history and reloads idempotently,passed,7.690900000000056
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate normalizes Settings grants and rejects cross-farm authorization,passed,3.3333999999999833
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate preserves task history and scoped permissions through deactivate and reactivate,passed,20.51830000000018
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate requires configured guardian authorization and privacy for dependents,passed,2.8771999999999025
+src/identityAcceptance.test.ts,Automated test,Identity epic hard acceptance gate uses no session fallback actor during an account-service outage,passed,14.128999999999905
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management combines sensitive audit records without exposing them to unauthorized viewers,passed,2.2735999999999876
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management edits local profiles but blocks linked account identity edits,passed,2.8393999999998414
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management links an owner who signs in after local identity initialization,passed,6.827600000000075
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management manages linked scoped permissions with deny-by-default behavior,passed,3.016200000000026
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management preserves historical membership while changing assignability,passed,3.2648000000001502
+src/identityManagementModel.test.ts,Automated test,privacy-safe identity management shows cached safe roster data without inventing fallback users,passed,14.520199999999932
+src/identityModel.test.ts,Automated test,identity authority links an account to a local participant without changing the participant ID,passed,1.1041999999997643
+src/identityModel.test.ts,Automated test,identity authority migrates cached participants without changing stable IDs and is idempotent,passed,5.1720000000000255
+src/identityModel.test.ts,Automated test,identity authority preserves account-linked participant identity across account refreshes,passed,1.2671000000000276
+src/identityModel.test.ts,Automated test,"identity authority supports account-free participants, profiles, and lifecycle states",passed,1.8256000000001222
+src/installedInterruptedRecovery.test.ts,Opt-in installed test,recovers an interrupted restore report and rolls back its verified safety backup,skipped,
+src/installedOwnerJourney.test.ts,Opt-in installed test,persists owner-created work and one completion in the installed service,skipped,
+src/installedRecovery.test.ts,Opt-in installed test,"restores encrypted work, rejects a wrong password, and rolls back a restore",skipped,
+src/inventoryContracts.test.ts,Automated test,inventory contracts rejects incorrect stock directions and noncanonical conversions,passed,1.1107000000000085
+src/inventoryContracts.test.ts,Automated test,inventory contracts uses canonical quantities and derives balances from immutable ledger records,passed,3.0622999999999934
+src/inventoryEntry.test.ts,Automated test,accepts zero observed stock and requires a reason,passed,1.1368999999999687
+src/inventoryEntry.test.ts,Automated test,creates both transfer sides with the same identity and rejects identical locations,passed,1.084799999999973
+src/inventoryEntry.test.ts,Automated test,derives a downward count from the reviewed stock and preserves the actual observation,passed,5.497099999999989
+src/inventoryRepository.test.ts,Automated test,InventoryRepository reads authoritative records by page and derives rather than stores balances,passed,4.941700000000026
+src/landMapFullscreenActionLabels.contract.test.js,Static contract,land map fullscreen mobile actions keeps the map modes readable and named when fullscreen controls compact,passed,1.8216000000000463
+src/landMapMobileTypography.contract.test.js,Static contract,"land map mobile typography keeps map labels, location status, and controls at usable phone sizes",passed,1.771599999999978
+src/landMapService.test.ts,Automated test,land map service adds generous acreage-based working room,passed,0.3544999999999163
+src/landMapService.test.ts,Automated test,land map service builds one direct USGS image request,passed,0.7267000000001644
+src/landMapService.test.ts,Automated test,land map service centers the requested extent,passed,2.6825999999996384
+src/landMapService.test.ts,Automated test,land map service keeps a north-up view inside the loaded image,passed,0.42530000000033397
+src/landMapService.test.ts,Automated test,land map service round trips coordinates,passed,0.8996000000001914
+src/landMapService.test.ts,Automated test,land map service uses the declared adapter when browser caching is unavailable,passed,6.423399999999674
+src/landModel.test.ts,Automated test,"farm location repository archives and restores without breaking references, and protects deletion",passed,1.29849999999999
+src/landModel.test.ts,Automated test,farm location repository idempotently migrates legacy Farm Map records while preserving their IDs,passed,5.289899999999989
+src/landModel.test.ts,Automated test,farm location repository keeps identity stable through rename and reshape and records immutable history,passed,1.4919999999999618
+src/landModel.test.ts,Automated test,farm location repository limits workforce and restricted locations to authorized participants,passed,1.6881000000000768
+src/landModel.test.ts,Automated test,"farm location repository maps every feature family to point, line, or polygon geometry",passed,5.166600000000017
+src/landModel.test.ts,Automated test,farm location repository preserves temporary and seasonal identity across edits,passed,0.6585999999999785
+src/landModel.test.ts,Automated test,farm location repository prevents duplicate siblings and hierarchy cycles,passed,1.2285000000000537
+src/livestockAcceptance.test.ts,Automated test,unified Livestock and Poultry acceptance gate keeps poultry capability and species filters independent from historical readability,passed,2.1516999999998916
+src/livestockAcceptance.test.ts,Automated test,"unified Livestock and Poultry acceptance gate migrates animals and flocks once, preserves sources, and never duplicates shared outputs or histories",passed,44.941299999999956
+src/livestockAcceptance.test.ts,Automated test,unified Livestock and Poultry acceptance gate redirects every former Poultry route to unified Livestock,passed,0.8648999999995794
+src/livestockAcceptance.test.ts,Automated test,unified Livestock and Poultry acceptance gate reports ambiguous species instead of guessing or changing legacy data,passed,1.155999999999949
+src/livestockBreeding.test.ts,Automated test,"shared breeding, incubation, and offspring lifecycle creates offspring as individuals or one cohort without double counting on replay",passed,4.141299999999774
+src/livestockBreeding.test.ts,Automated test,"shared breeding, incubation, and offspring lifecycle recalculates stable expected-window stages without duplicate generated records",passed,6.7982999999999265
+src/livestockBreeding.test.ts,Automated test,"shared breeding, incubation, and offspring lifecycle tracks stable incubation stages, failures, hatch count, and rate idempotently",passed,2.38130000000001
+src/livestockBreeding.test.ts,Automated test,"shared breeding, incubation, and offspring lifecycle uses one deterministic foundation for mammal birth and poultry hatch windows",passed,68.58910000000014
+src/livestockBreedingDialog.contract.test.js,Static contract,Livestock breeding dialog contract uses the shared labelled dialog with an explicit close control,passed,2.1270999999999844
+src/livestockBreedingMobileTypography.contract.test.js,Static contract,Livestock breeding mobile typography keeps breeding actions and routine metadata readable on phones,passed,1.8677000000000135
+src/livestockBulkIntake.test.ts,Automated test,bulk livestock acquisition previews structured tag ranges and flags active same-context conflicts without creating animals,passed,1.8654999999999973
+src/livestockBulkIntake.test.ts,Automated test,bulk livestock acquisition records a 40-animal acquisition once without inventing 40 individual rows,passed,5.778099999999995
+src/livestockBulkIntake.test.ts,Automated test,bulk livestock acquisition rejects incomplete origins and malformed tag ranges before touching the ledger,passed,0.5797000000000025
+src/livestockCareMobileTypography.contract.test.js,Static contract,Livestock care mobile typography keeps care routines and actions readable on phones,passed,2.543100000000038
+src/livestockCareRoutines.test.ts,Automated test,"configurable livestock care routine lifecycle creates exactly one configured output with stable source, routine, and occurrence IDs",passed,28.681300000000192
+src/livestockCareRoutines.test.ts,Automated test,configurable livestock care routine lifecycle disables future work and deletes routines without losing completed task history,passed,16.569400000000314
+src/livestockCareRoutines.test.ts,Automated test,configurable livestock care routine lifecycle does not create routines or outputs merely because livestock records exist,passed,6.998800000000301
+src/livestockCareRoutines.test.ts,Automated test,configurable livestock care routine lifecycle reuses known livestock context and preserves completed work when routine instructions change,passed,4.705500000000029
+src/livestockCareRoutines.test.ts,Automated test,configurable livestock care routine lifecycle supports informational group routines and upcoming work projections,passed,2.6755000000002838
+src/livestockCareRoutines.test.ts,Automated test,configurable livestock care routine lifecycle updates shared source fields without replacing IDs or user overrides,passed,3.8601999999996224
+src/livestockDomain.test.ts,Automated test,livestock catalog and identity foundation inventories ambiguous poultry and duplicate IDs without changing source data,passed,2.0700999999999112
+src/livestockDomain.test.ts,Automated test,livestock catalog and identity foundation keeps poultry fields optional on the shared animal identity,passed,0.4171999999998661
+src/livestockDomain.test.ts,Automated test,"livestock catalog and identity foundation provides unique stable species, breed, and purpose IDs with valid links",passed,3.362300000000232
+src/livestockDomain.test.ts,Automated test,livestock catalog and identity foundation uses settings to drive available species without hiding historical records,passed,4.886399999999867
+src/livestockGroups.test.ts,Automated test,livestock groups and count integrity applies births and mortality once and rejects negative counts,passed,0.8555999999999813
+src/livestockGroups.test.ts,Automated test,livestock groups and count integrity creates stable group IDs and immutable opening adjustments,passed,4.939799999999991
+src/livestockGroups.test.ts,Automated test,livestock groups and count integrity merges every species component in one balanced operation,passed,0.8310999999999922
+src/livestockGroups.test.ts,Automated test,livestock groups and count integrity promotes one group member to an individual without changing the reconciled total,passed,1.598700000000008
+src/livestockGroups.test.ts,Automated test,"livestock groups and count integrity transfers, splits, and merges with balanced replay-safe ledger entries",passed,1.3597999999999502
+src/livestockGroupsMobileTypography.contract.test.js,Static contract,Livestock group mobile typography keeps group actions labeled and group details readable on phones,passed,1.676499999999976
+src/livestockHealth.test.ts,Automated test,unified livestock health allows scoped veterinarians and denies unrelated workers by default,passed,4.85590000000002
+src/livestockHealth.test.ts,Automated test,unified livestock health balances group mortality with the immutable count ledger and preserves history,passed,13.38630000000012
+src/livestockHealth.test.ts,Automated test,unified livestock health derives medication and product withdrawal lifecycle deterministically,passed,1.5680999999999585
+src/livestockHealth.test.ts,Automated test,unified livestock health migrates legacy free-text health history once without deleting its source,passed,1.8252000000002226
+src/livestockHealth.test.ts,Automated test,unified livestock health records an individual treatment once and generates one deterministic shared follow-up,passed,35.57069999999976
+src/livestockHealthMobileTypography.contract.test.js,Static contract,Livestock health mobile typography keeps private health records and the add action readable on phones,passed,1.8115999999999985
+src/livestockHousing.test.ts,Automated test,"livestock housing, assets, map locations, and movement history keeps direct restricted housing private and rejects workforce movement edits",passed,1.6730000000002292
+src/livestockHousing.test.ts,Automated test,"livestock housing, assets, map locations, and movement history moves an individual and mobile housing without rewriting assignment or completion snapshots",passed,39.52169999999978
+src/livestockHousing.test.ts,Automated test,"livestock housing, assets, map locations, and movement history records group rotations once while preserving reconciled count history",passed,6.490200000000186
+src/livestockHousingMobileTypography.contract.test.js,Static contract,"Livestock housing mobile typography keeps movement labels, history, and touch controls usable on phones",passed,1.7414999999999736
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'bees',passed,0.1653999999998632
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'cattle',passed,2.893000000000029
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'chickens',passed,0.16429999999991196
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'ducks',passed,0.191899999999805
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'geese',passed,0.15429999999969368
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'goats',passed,0.42020000000002256
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'horses',passed,0.18560000000024957
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'pigs',passed,0.18870000000015352
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'quail',passed,0.1123000000002321
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'rabbits',passed,0.18319999999994252
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'sheep',passed,0.21309999999994034
+src/livestockIntake.test.ts,Automated test,individual animal intake accepts a minimal truthful entry for species 'turkeys',passed,0.2258999999999105
+src/livestockIntake.test.ts,Automated test,"individual animal intake creates a catalog-aware individual with truthful structured birth, origin, and identifier data",passed,0.30860000000029686
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'bees-western-honey-bee' attached to its species,passed,0.13770000000022264
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'cattle-angus' attached to its species,passed,0.379399999999805
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'cattle-hereford' attached to its species,passed,0.11749999999983629
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'chickens-leghorn' attached to its species,passed,0.08570000000008804
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'chickens-rhode-island-red' attached to its species,passed,0.10950000000002547
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'ducks-khaki-campbell' attached to its species,passed,0.11549999999988358
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'geese-embden' attached to its species,passed,0.0884000000000924
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'goats-boer' attached to its species,passed,0.10309999999981301
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'goats-nigerian-dwarf' attached to its species,passed,0.10259999999971114
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'horses-quarter-horse' attached to its species,passed,0.09989999999970678
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'pigs-kune-kune' attached to its species,passed,0.09580000000005384
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'quail-coturnix' attached to its species,passed,0.11959999999999127
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'rabbits-new-zealand' attached to its species,passed,0.09470000000010259
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'sheep-dorper' attached to its species,passed,0.09529999999995198
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'sheep-katahdin' attached to its species,passed,0.13779999999997017
+src/livestockIntake.test.ts,Automated test,individual animal intake keeps catalog breed 'turkeys-narragansett' attached to its species,passed,0.11719999999968422
+src/livestockIntake.test.ts,Automated test,"individual animal intake keeps mixed, unknown, and local other breed descriptions outside the shared catalog",passed,0.31500000000005457
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option farm-ear-tag,passed,0.4454999999998108
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option official-tag,passed,0.1750000000001819
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option other,passed,0.14649999999983265
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option registration-number,passed,0.26510000000007494
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option rfid,passed,0.24749999999994543
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves identifier option tattoo,passed,0.1815999999998894
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option auction,passed,0.09009999999989304
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option born-on-farm,passed,0.32209999999986394
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option other,passed,0.13560000000006767
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option purchased-farm,passed,0.10209999999960928
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option rescue-transfer,passed,0.12470000000030268
+src/livestockIntake.test.ts,Automated test,individual animal intake preserves origin option unknown,passed,0.09760000000005675
+src/livestockIntake.test.ts,Automated test,individual animal intake rejects duplicate active identifiers only within their issuing context and retains replaced history,passed,0.34819999999990614
+src/livestockIntake.test.ts,Automated test,individual animal intake requires truthful farm-born and acquired provenance without inventing dates,passed,0.2845999999999549
+src/livestockPage.contract.test.js,Static contract,"animal quick-create fast path keeps breed, purpose, and care setup behind optional details",passed,0.47460000000000946
+src/livestockPage.contract.test.js,Static contract,animal record row keyboard activation uses native button semantics while preserving the selected-record route,passed,1.8899000000000115
+src/livestockPageMobileActionLabels.contract.test.js,Static contract,Livestock page mobile action labels keeps the primary page action visibly labeled on phones,passed,1.6400000000000432
+src/livestockProduction.test.ts,Automated test,"livestock production authority and derived summaries derives accurate daily, rolling, flock, seasonal, and laying summaries from entries",passed,12.457100000000082
+src/livestockProduction.test.ts,Automated test,livestock production authority and derived summaries derives meat growth/feed/outcome references and reconciles corrected mortality,passed,14.369500000000244
+src/livestockProduction.test.ts,Automated test,livestock production authority and derived summaries enforces current settings and permissions while preserving historical summaries,passed,2.9582000000000335
+src/livestockProduction.test.ts,Automated test,livestock production authority and derived summaries keeps individual attribution optional and rejects inconsistent egg totals,passed,2.043999999999869
+src/livestockProductionDialog.contract.test.js,Static contract,Livestock production dialog contract uses the shared labelled dialog with an explicit close control,passed,1.9738000000000397
+src/livestockProductionMobileTypography.contract.test.js,Static contract,Livestock production mobile typography keeps production summaries and action labels readable on phones,passed,1.6940999999999917
+src/livestockSetupDialogs.contract.test.js,Static contract,"Livestock setup dialog contracts uses labelled shared dialogs for animal, group, and count workflows",passed,2.5581000000000245
+src/livestockTypography.contract.test.js,Static contract,Livestock mobile summary contract allows stat cards to shrink and keeps operational context readable,passed,1.6573000000000206
+src/localApi.test.ts,Automated test,local API session boundary rejects a non-API path before a browser token can be sent,passed,4.259299999999996
+src/localApiLifecycle.test.ts,Automated test,clears the pending state when the service rejects a mutation,passed,0.9343999999996413
+src/localApiLifecycle.test.ts,Automated test,does not submit an already-cancelled mutation,passed,1.7463999999999942
+src/localApiLifecycle.test.ts,Automated test,keeps a bounded timeout for routine reads,passed,1.7341999999998734
+src/localApiLifecycle.test.ts,Automated test,waits for a verified backup beyond ten seconds and protects pending work,passed,9.393399999999929
+src/localApiLifecycle.test.ts,Automated test,waits for a verified preview beyond ten seconds and protects pending work,passed,1.1635999999998603
+src/localApiLifecycle.test.ts,Automated test,waits for a verified restore beyond ten seconds and protects pending work,passed,0.9315999999998894
+src/localApiLifecycle.test.ts,Automated test,waits for a verified rollback beyond ten seconds and protects pending work,passed,0.9276999999997315
+src/locationDirectoryHeader.contract.test.js,Static contract,Location directory header contract does not inherit the shell sticky header behavior,passed,1.7719000000000165
+src/locationDirectoryMobileTypography.contract.test.js,Static contract,location directory mobile typography keeps location labels and touch controls readable on phones,passed,1.9793999999999983
+src/maintenanceExperience.test.ts,Automated test,"maintenance cross-surface experience classifies actionable, informational, and combined source outputs without duplicates",passed,12.701100000000224
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience detects modified-next conflicts while preserving completed history,passed,35.47640000000001
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience disables and retires without future reminders while preserving history,passed,25.034099999999853
+src/maintenanceExperience.test.ts,Automated test,"maintenance cross-surface experience keeps asset, Task, Calendar, and completion state consistent through verification",passed,21.456899999999678
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience preserves overdue work when a routine is disabled,passed,2.201799999999821
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience projects 0-minute reminders deterministically,passed,37.66399999999976
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience projects 1440-minute reminders deterministically,passed,3.0099999999997635
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience projects 15-minute reminders deterministically,passed,33.266200000000026
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience projects 60-minute reminders deterministically,passed,3.7322000000003754
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience repairs missing schedules and untouched duplicates while surfacing modified conflicts,passed,6.690499999999702
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience reports accurate meter remaining units and labels estimates only with real usage history,passed,4.52599999999984
+src/maintenanceExperience.test.ts,Automated test,maintenance cross-surface experience shows only authorized upcoming maintenance on Overview,passed,9.894999999999982
+src/maintenanceStorage.test.ts,Automated test,asset maintenance repository archives future work when a plan is disabled or its asset is retired,passed,36.743900000000394
+src/maintenanceStorage.test.ts,Automated test,"asset maintenance repository creates exactly one generated Task, updates untouched fields, and preserves Task overrides",passed,6.816699999999855
+src/maintenanceStorage.test.ts,Automated test,asset maintenance repository records late-evening completion and the next service date in local calendar days,passed,36.921400000000176
+src/maintenanceStorage.test.ts,Automated test,asset maintenance repository records one immutable history entry and advances calendar work exactly once,passed,24.5925000000002
+src/maintenanceStorage.test.ts,Automated test,"asset maintenance repository reopens safely, preserves history, records a correction, and reuses the next generation",passed,10.893199999999979
+src/maintenanceStorage.test.ts,Automated test,"asset maintenance repository requires meter readings, advances meter thresholds, and audits decreasing corrections",passed,27.952400000000125
+src/maintenanceStorage.test.ts,Automated test,asset maintenance repository supports seasonal advancement and actionable manual plans,passed,21.39180000000033
+src/maintenanceStorage.test.ts,Automated test,asset maintenance repository waits for verification approval before history and next work are created,passed,16.760099999999966
+src/membershipManagementTypography.contract.test.js,Static contract,"Membership Management mobile typography contract keeps identity guidance, membership fields, and audit context readable on phones",passed,1.7011999999999716
+src/membershipModel.test.ts,Automated test,"membership lifecycle creates a local membership, prevents duplicates, and preserves it through deactivation/reactivation",passed,16.80060000000003
+src/membershipModel.test.ts,Automated test,membership lifecycle requires an active owner or adult manager for membership changes,passed,1.0820999999996275
+src/mobileInteractionContracts.contract.test.js,Static contract,"shared mobile interaction contracts defines readable text, editable-control, and touch-target floors",passed,1.9779000000000337
+src/mobileInteractionContracts.contract.test.js,Static contract,shared mobile interaction contracts uses one shared entry point for migrated module-specific exceptions,passed,0.7858999999999696
+src/modulePageActions.contract.test.js,Static contract,module page action mobile contract keeps title actions in a full-width grid below the title on phones,passed,1.7819000000000074
+src/moduleSettingsNavigation.contract.test.js,Static contract,module settings navigation keeps every module settings route visible in its page actions,passed,2.619299999999953
+src/moduleSettingsNavigation.contract.test.js,Static contract,module settings navigation loads the shared module action treatment,passed,0.5169999999999959
+src/moduleSettingsNavigation.contract.test.js,Static contract,module settings navigation preserves a readable settings link on narrow module pages,passed,2.0214999999999463
+src/navigationAccessibility.contract.test.js,Static contract,shared navigation accessibility contract identifies the selected destination and avoids a duplicate Settings link,passed,2.475999999999999
+src/navigationEligibility.test.ts,Automated test,"navigation eligibility combines module, capability, and participant checks for navigation and creation",passed,4.724300000000312
+src/navigationEligibility.test.ts,Automated test,navigation eligibility exposes the real Homeschool route only when its opt-in module and capability are enabled,passed,3.1280000000001564
+src/navigationEligibility.test.ts,Automated test,navigation eligibility removes disabled modules and retains an explanatory reason,passed,2.7871000000000095
+src/navigationEligibility.test.ts,Automated test,navigation eligibility resolves deep-link aliases without colliding with placeholder modules,passed,12.252700000000004
+src/navigationEligibility.test.ts,Automated test,navigation eligibility uses one registry decision for enabled modules and permissions,passed,9.942199999999957
+src/navigationEligibility.test.ts,Automated test,"navigation eligibility uses the same registry for desktop, responsive, mobile, and native clients",passed,17.9670000000001
+src/navigationSurfaces.contract.test.js,Static contract,mobile navigation layout contract does not force a wider document than a narrow viewport and keeps labels readable,passed,1.7305999999999813
+src/notificationCenter.test.ts,Automated test,notification interaction state persists read and snooze actions and notifies the shell to refresh,passed,3.9068999999999505
+src/onboardingFlow.test.ts,Automated test,onboarding identity authority creates account-free participants and deny-by-default memberships exactly once across replay,passed,15.68080000000009
+src/onboardingFlow.test.ts,Automated test,onboarding identity authority reuses a migrated owner participant and creates only its missing membership,passed,1.761700000000019
+src/onboardingFlow.test.ts,Automated test,onboarding location persists the ZIP only path without creating map records,passed,0.4465999999997621
+src/onboardingFlow.test.ts,Automated test,onboarding location persists the complete address with acreage path without creating map records,passed,0.45280000000002474
+src/onboardingFlow.test.ts,Automated test,onboarding location persists the complete address without acreage path without creating map records,passed,0.29650000000037835
+src/onboardingFlow.test.ts,Automated test,onboarding location persists the partial address path without creating map records,passed,0.306999999999789
+src/onboardingFlow.test.ts,Automated test,onboarding location persists the skip path without creating map records,passed,1.4436000000000604
+src/onboardingFlow.test.ts,Automated test,onboarding progress resumes at the first incomplete step even after an interrupted stale route write,passed,3.1721000000002277
+src/onboardingFlow.test.ts,Automated test,three-step onboarding acceptance keeps the owner-only path to exactly the named three steps,passed,0.22180000000025757
+src/onboardingFlow.test.ts,Automated test,three-step onboarding acceptance migrates legacy profile location and modules once without creating detailed module records,passed,4.264599999999973
+src/onboardingMobileControls.contract.test.js,Static contract,onboarding mobile controls keeps custom color selectors large enough to use on a phone,passed,0.42099999999999227
+src/onboardingMobileControls.contract.test.js,Static contract,onboarding mobile controls keeps selectable setup-card labels and helpers readable on a phone,passed,0.27089999999998327
+src/onboardingMobileControls.contract.test.js,Static contract,onboarding mobile controls keeps the palette toggle large enough to use on a phone,passed,1.6964000000000397
+src/overviewTypography.contract.test.js,Static contract,Overview mobile typography contract keeps supporting text and module destinations readable on phones,passed,1.627299999999991
+src/pageLabelTypography.contract.test.js,Static contract,Page label mobile typography contract keeps eyebrow labels readable on phones,passed,1.8326000000000136
+src/pageTitleCompactActions.contract.test.js,Static contract,compact page-title actions keeps compact actions named for assistive technology,passed,2.719600000000014
+src/pageTitleCompactActions.contract.test.js,Static contract,compact page-title actions restores readable labels for the shared page-title actions on mobile,passed,1.2842999999999734
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence does not lose or double count supplier trials through splitting or merging,passed,1.4009000000000924
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence loads older Garden documents without inventing source or plant history,passed,0.37010000000009313
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence normalizes pounds but keeps counts and missing evidence distinct from measured zero,passed,3.4710000000000036
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence preserves legacy records and custom additions through ordinary Garden writes,passed,6.814800000000105
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence prevents cross-farm source writes and custom edits,passed,0.6322999999997592
+src/plantLibrary.test.ts,Automated test,"plant library and per-planting evidence rejects impossible results, stale source edits, and stale result attribution",passed,2.3103000000000975
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence reports no harvest data as unknown and records pooled germination samples and issues,passed,1.054700000000139
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence retains plant and supplier snapshots across later revisions and seasons,passed,14.303400000000238
+src/plantLibrary.test.ts,Automated test,"plant library and per-planting evidence supplies a locally bundled, attributed, openly licensed photo and care reference for every catalog plant",passed,3.024499999999989
+src/plantLibrary.test.ts,Automated test,plant library and per-planting evidence voids incorrect measurements without erasing the original or its supplier,passed,1.1298999999999069
+src/propertyTypography.contract.test.js,Static contract,"Property mobile typography contract keeps summary, operational context, and empty-state guidance readable on phones",passed,8.310299999999984
+src/publicPlantData.test.ts,Automated test,public plant reference dates adds a source-linked local plant once and preserves subsequent user edits,passed,3.1240999999999985
+src/publicPlantData.test.ts,Automated test,public plant reference dates anchors fall sowing on first frost without using hardiness-zone averages,passed,0.6066000000000713
+src/publicPlantData.test.ts,Automated test,public plant reference dates does not equate a vague spring/fall anchor with a frost date or guess an unknown maturity basis,passed,0.41970000000037544
+src/publicPlantData.test.ts,Automated test,public plant reference dates flags tender maturity windows extending past the supplied fall frost,passed,0.2867999999998574
+src/publicPlantData.test.ts,Automated test,public plant reference dates keeps leap days and year boundaries in local date-only arithmetic,passed,0.4675999999999476
+src/publicPlantData.test.ts,Automated test,public plant reference dates keeps the complete USDA names separate and attaches synonyms to accepted symbols,passed,112.40149999999994
+src/publicPlantData.test.ts,Automated test,public plant reference dates rejects impossible dates and missing seed/transplant anchors without losing valid independent windows,passed,0.44610000000011496
+src/publicPlantData.test.ts,Automated test,public plant reference dates retains all imported source records with unique identities and valid optional ranges,passed,180.77590000000055
+src/publicPlantData.test.ts,Automated test,"public plant reference dates separates indoor starting, germination, and transplant-based maturity",passed,3.3387999999995372
+src/relationshipModel.test.ts,Automated test,Identity relationship authority creates stable guardian and workforce links without changing participant types or permission roles,passed,20.3916999999999
+src/relationshipModel.test.ts,Automated test,Identity relationship authority preserves immutable relationship snapshots through restrictions and ending,passed,4.1327000000001135
+src/relationshipModel.test.ts,Automated test,"Identity relationship authority returns structured conflicts for duplicate, ambiguous, cyclic, and incompatible relationships",passed,5.415100000000166
+src/relationshipModel.test.ts,Automated test,relationship privacy boundaries reveals sensitive profile and emergency fields only through configured active relationships,passed,4.808600000000297
+src/relationshipModel.test.ts,Automated test,shared assignment eligibility requires configured guardian approval and age rules for dependents,passed,5.73279999999977
+src/relationshipModel.test.ts,Automated test,"shared assignment eligibility requires manager relationships, scoped visibility, safety, and explicit restrictions for workforce",passed,3.5871000000001914
+src/relationshipModel.test.ts,Automated test,shared assignment eligibility supports configured temporary-helper relationships without adding an HR participant type,passed,2.956499999999778
+src/restoreSettingsTypography.contract.test.js,Static contract,"Restore Settings mobile typography contract keeps restore plans, safety warnings, reports, and actions readable on phones",passed,1.9873999999999796
+src/routeFocus.contract.test.js,Static contract,route focus contract moves focus to the route content target and keeps that target programmatically focusable,passed,1.9551999999999907
+src/salesAdCompactAction.contract.test.js,Static contract,sales ad compact print action keeps the icon-only phone action programmatically named,passed,1.824700000000007
+src/scheduling.test.ts,Automated test,schedule recurrence keeps monthly recurrence calendar-aware,passed,0.22839999999996508
+src/scheduling.test.ts,Automated test,schedule recurrence moves a weekly occurrence forward exactly seven days,passed,3.598600000000033
+src/searchTypography.contract.test.js,Static contract,mobile search typography contract keeps destination results and their empty state readable on phones,passed,1.69459999999998
+src/settingsAcceptance.test.ts,Automated test,"Settings epic acceptance gate is idempotent across migration, reload, viewport, and repeated configuration",passed,8.404500000000098
+src/settingsAcceptance.test.ts,Automated test,Settings epic acceptance gate preserves cross-module records through disable and reenable cycles,passed,9.448999999999614
+src/settingsIntegration.test.ts,Automated test,current settings service integration loads module interests from the authority after profile migration,passed,1.4212999999999738
+src/settingsIntegration.test.ts,Automated test,current settings service integration uses authoritative basemap state while preserving tile details,passed,1.950800000000072
+src/settingsIntegration.test.ts,Automated test,current settings service integration uses authoritative weather state while preserving legacy connection detail,passed,7.690399999999954
+src/settingsRegistry.test.ts,Automated test,versioned settings authority creates defaults without creating domain records,passed,6.932500000000061
+src/settingsRegistry.test.ts,Automated test,"versioned settings authority migrates legacy profile, weather, and basemap settings once",passed,1.2190999999999121
+src/settingsRegistry.test.ts,Automated test,versioned settings authority preserves unknown document and entry fields across updates,passed,1.1743000000000166
+src/settingsRegistry.test.ts,Automated test,versioned settings authority publishes unique stable module and capability IDs,passed,1.9076000000000022
+src/settingsRegistry.test.ts,Automated test,versioned settings authority returns structured validation errors and never overwrites corrupt migration input,passed,1.4312999999999647
+src/settingsRegistry.test.ts,Automated test,versioned settings authority synchronizes current service settings without duplicate revisions,passed,1.4270999999999958
+src/settingsTypography.contract.test.js,Static contract,mobile Settings typography contract keeps page and readiness guidance at a readable mobile size,passed,1.7437999999999647
+src/settingsWorkflow.test.ts,Automated test,settings configuration workflow blocks invalid frost order and incompatible heating,passed,1.2280000000000655
+src/settingsWorkflow.test.ts,Automated test,settings configuration workflow migrates older settings documents without readiness and persists deferment through the shared authority,passed,1.6060999999999694
+src/settingsWorkflow.test.ts,Automated test,"settings configuration workflow persists module, species, environment, and preference choices through the authority",passed,6.844200000000001
+src/settingsWorkflow.test.ts,Automated test,settings configuration workflow rejects settings changes from a participant without manage permission,passed,1.347700000000259
+src/settingsWorkflow.test.ts,Automated test,settings configuration workflow returns structured warnings while preserving records when optional workflows are disabled,passed,1.7058999999999287
+src/settingsWorkflows.contract.test.js,Static contract,module Settings responsive layout contract allows readiness and deep-linked configuration panels to shrink within a phone viewport,passed,2.0600000000000023
+src/setupNavigation.contract.test.js,Static contract,Setup navigation accessibility contract names icon-only mobile destinations and exposes the selected route,passed,1.6433000000000675
+src/setupTypography.contract.test.js,Static contract,Network setup mobile typography contract keeps recommendation labels and connectivity guidance readable on phones,passed,1.608600000000024
+src/shellLayoutCss.contract.test.js,Static contract,shell layout containment assigns sticky sizing only to the explicit shell header,passed,2.230199999999968
+src/suitabilityEngine.test.ts,Automated test,explainable crop suitability does not leave an incomplete record near a perfect score,passed,3.538699999999949
+src/suitabilityEngine.test.ts,Automated test,explainable crop suitability labels exposure-derived sun hours as an estimate rather than an observation,passed,0.45100000000002183
+src/suitabilityEngine.test.ts,Automated test,"explainable crop suitability separates climate, season, method, capacity, and intervention assessments",passed,1.958599999999933
+src/taskAssetLocation.test.ts,Automated test,Task asset and Farm Map links keeps assignment and completion snapshots immutable after later moves and renames,passed,44.49209999999994
+src/taskAssetLocation.test.ts,Automated test,"Task asset and Farm Map links resolves override, asset, source, then none in strict order",passed,38.7833999999998
+src/taskAssetLocation.test.ts,Automated test,"Task asset and Farm Map links retains inactive links, emits structured unresolved/restricted warnings, and filters by stable IDs",passed,5.505499999999756
+src/taskAssetLocation.test.ts,Automated test,Task asset and Farm Map links routes stable asset and location IDs to their canonical detail surfaces,passed,1.9315000000001419
+src/taskAssetLocation.test.ts,Automated test,Task asset and Farm Map links updates open derived location after an asset move while preserving explicit overrides,passed,6.33849999999984
+src/taskDetailTypography.contract.test.js,Static contract,"task and calendar dialog mobile typography keeps form labels, record facts, participant context, and task history at the mobile readability floor",passed,2.1318999999999733
+src/taskFilterTypography.contract.test.js,Static contract,Task filter mobile typography contract keeps filter controls readable when they wrap on phones,passed,1.705600000000004
+src/taskLifecycle.test.ts,Automated test,"authoritative task operations attributes completion, synchronizes the schedule, and rejects duplicates",passed,29.219700000000103
+src/taskLifecycle.test.ts,Automated test,authoritative task operations records rejection reasons and rework state,passed,2.3192000000003645
+src/taskLifecycle.test.ts,Automated test,"authoritative task operations reopens one occurrence, preserves history, and archives an untouched generated next occurrence",passed,4.277900000000045
+src/taskLifecycle.test.ts,Automated test,authoritative task operations requires an active authorized actor,passed,2.1829999999999927
+src/taskLifecycle.test.ts,Automated test,authoritative task operations waits for approval before generating exactly one recurring occurrence,passed,3.7955000000001746
+src/taskLifecycle.test.ts,Automated test,recurrence authority preserves monthly anchors across short months,passed,0.3635999999996784
+src/taskLifecycle.test.ts,Automated test,"recurrence authority supports daily, weekly, and interval rules",passed,0.28829999999970823
+src/taskLifecycle.test.ts,Automated test,source synchronization creates informational output without an actionable duplicate,passed,1.7638999999999214
+src/taskLifecycle.test.ts,Automated test,"source synchronization creates one actionable output, updates it, and disables future work idempotently",passed,3.499699999999848
+src/taskLifecycle.test.ts,Automated test,"source synchronization supports livestock, Garden, and Property adapter contracts",passed,3.80580000000009
+src/taskMobileControls.contract.test.js,Static contract,mobile task completion controls keeps Overview and Tasks completion actions at a 44px touch target,passed,1.810200000000009
+src/taskWorkflowReadiness.test.tsx,Automated test,field completion uses the shared permission and history rules explains missing identity and provides sign-in rather than an unexplained disabled action,passed,19.35609999999997
+src/taskWorkflowReadiness.test.tsx,Automated test,field completion uses the shared permission and history rules lets an eligible household participant finish unassigned work without a second log form,passed,99.32819999999992
+src/taskWorkflowReadiness.test.tsx,Automated test,manual task journey does not substitute a cached signed-in account for an explicitly absent actor,passed,0.5120999999999185
+src/taskWorkflowReadiness.test.tsx,Automated test,"manual task journey rejects missing, inactive and non-manager creators before saving work or a schedule",passed,7.348399999999856
+src/taskWorkflowReadiness.test.tsx,Automated test,manual task journey requires configured steps and saves their confirmation with the single completion,passed,2.669799999999668
+src/taskWorkflowReadiness.test.tsx,Automated test,"manual task journey retains an explicit date and existing work context, then logs completion and schedule once",passed,4.24599999999964
+src/taskWorkflowReadiness.test.tsx,Automated test,manual task journey routes work with configured steps or verification through details,passed,1.9954999999999927
+src/taskWorkflowReadiness.test.tsx,Automated test,manual task journey uses the known participant and local date without inventing an assignee or clock time,passed,29.239800000000287
+src/testSupport.test.ts,Automated test,shared test support can stub UUID generation without relying on production randomness,passed,1.1396999999997206
+src/testSupport.test.ts,Automated test,shared test support provides isolated storage and deterministic identity factories,passed,2.815599999999904
+src/testSupport.test.ts,Automated test,"shared test support supplies stable clock, account, and participant fixtures",passed,2.142199999999775
+src/updateCenterModel.test.ts,Automated test,Update Center contract aggregates chronological skipped releases and their module filters,passed,0.8488999999999578
+src/updateCenterModel.test.ts,Automated test,"Update Center contract derives eligible, renewal, current, local-newer, backup, restart, stale, withdrawn, and incompatible boundaries",passed,0.9114999999999327
+src/updateCenterModel.test.ts,Automated test,Update Center contract never claims current without a fresh authorized manifest,passed,1.7971999999999753
+src/userAccountsTypography.contract.test.js,Static contract,"User Accounts mobile typography contract keeps account guidance, cards, roles, permissions, and forms readable on phones",passed,1.7475999999999772
+src/walkthrough.test.ts,Automated test,versioned local walkthrough state falls back safely when interrupted local state is unreadable,passed,0.779700000000048
+src/walkthrough.test.ts,Automated test,versioned local walkthrough state persists bounded progress for refresh or restart and clears it after completion,passed,0.4748000000000161
+src/walkthrough.test.ts,Automated test,versioned local walkthrough state shows only a meaningful unseen release and never repeats it after skip or completion,passed,1.9352999999999838
+src/weatherClient.network.test.ts,Automated test,Weather network privacy geocodes a regional location instead of transmitting saved exact coordinates,passed,2.948199999999815
+src/weatherClient.network.test.ts,Automated test,Weather network privacy reports a service failure separately from an unmatched location,passed,7.333599999999933
+src/weatherClient.test.ts,Automated test,Open-Meteo weather codes maps common codes to plain language,passed,1.792599999999993
+src/weatherClient.test.ts,Automated test,weather location candidates normalizes ZIP+4 for postal lookup,passed,0.28750000000002274
+src/weatherClient.test.ts,Automated test,weather location candidates normalizes full state names for provider geocoding,passed,0.15949999999998
+src/weatherClient.test.ts,Automated test,weather location candidates reduces a street address to city/state and ZIP candidates,passed,0.2639000000000351
+src/weatherClient.test.ts,Automated test,weather location candidates uses the separate ZIP when an address cannot supply a city,passed,0.90949999999998
+src/weatherHistory.test.tsx,Automated test,"excludes old, future, invalid-time, and incomplete observations",passed,3.9357999999997446
+src/weatherHistory.test.tsx,Automated test,normalizes mixed temperature units and evaluates wind in each observation's unit,passed,0.6363999999998668
+src/weatherHistory.test.tsx,Automated test,shows unknown risks and withholds outdoor-work guidance for an old forecast,passed,34.00509999999986
+src/weatherHistoryTypography.contract.test.js,Static contract,"Weather History mobile typography contract keeps forecast, history, empty-state, and planning context readable on phones",passed,2.2590000000000146
+src/weatherSettingsTypography.contract.test.js,Static contract,keeps essential Weather Settings guidance and actions readable on narrow screens,passed,3.1423000000000343

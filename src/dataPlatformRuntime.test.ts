@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DataPlatformRuntime } from "./dataPlatformRuntime";
+import { DataPlatformRuntime, INSTALLED_RECORDS_ONLY_KEY } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 import { RETIRED_BROWSER_SOURCES_KEY, type BrowserMigrationPlan, type DataPage, type DataRecord, type DataTransactionResult } from "./dataPlatform";
 
 const page = (items: DataRecord[] = []): DataPage => ({ items, nextCursor: null, limit: 500 });
@@ -23,6 +24,79 @@ const record = (payload: object, version = 1): DataRecord => ({
 
 describe("production data platform runtime", () => {
   beforeEach(() => localStorage.clear());
+
+  it("retains failed and queued saves without falling back, and retries the same operation ID", async () => {
+    const original = record({ id: "task-1", title: "Before" });
+    const transact = vi.fn().mockRejectedValueOnce(new Error("Service stopped"))
+      .mockImplementation(async (operationId: string, _farm: string, writes: any[]) => ({ operationId, records: writes.map(write => ({ ...original, ...write, recordVersion: (write.expectedVersion ?? 0) + 1 })), replayed: false }));
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate: vi.fn(), list: async ({ owner }) => page(owner === "tasks" ? [original] : []), transact });
+    await runtime.start(localStorage);
+    runtime.writeCollection("tasks", "task", [{ id: "task-1", title: "First change" }]);
+    runtime.writeCollection("tasks", "task", [{ id: "task-1", title: "Second change" }]);
+    await expect(runtime.flush()).rejects.toThrow("Service stopped");
+    expect(transact).toHaveBeenCalledTimes(1);
+    expect(runtime.readCollection("tasks")).toEqual([{ id: "task-1", title: "Second change" }]);
+    expect(() => runtime.writeCollection("tasks", "task", [])).toThrow("Saving is paused");
+    expect(localStorage.getItem("homestead.chores.v1")).toBeNull();
+    await runtime.retryWrites();
+    expect(transact).toHaveBeenCalledTimes(3);
+    expect(transact.mock.calls[0][0]).toBe(transact.mock.calls[1][0]);
+    expect(transact.mock.calls[2][2][0].expectedVersion).toBe(2);
+    expect(runtime.hasPendingWrites).toBe(false);
+    expect(runtime.state).toBe("authoritative");
+  });
+
+  it("can retry startup after the local service returns", async () => {
+    const context = vi.fn().mockRejectedValueOnce(new Error("Service offline")).mockResolvedValue({ installationId: "installation:home", farmContextId: "farm:home" });
+    const runtime = new DataPlatformRuntime({ context, migrate: vi.fn(), list: async () => page(), transact: vi.fn() });
+    await expect(runtime.start(localStorage)).rejects.toThrow("Service offline");
+    await runtime.start(localStorage);
+    expect(runtime.state).toBe("authoritative");
+    expect(runtime.error).toBeNull();
+  });
+
+  it("retains the browser copy when the owner chooses installed records for this farm", async () => {
+    const browserCopy = JSON.stringify([{ id: "task-1", title: "Browser copy" }]);
+    localStorage.setItem("homestead.chores.v1", browserCopy);
+    localStorage.setItem(INSTALLED_RECORDS_ONLY_KEY, "farm:home");
+    const migrate = vi.fn();
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate, list: async ({ owner }) => page(owner === "tasks" ? [record({ id: "task-1", title: "Installed copy" })] : []), transact: vi.fn() });
+    await runtime.start(localStorage);
+    expect(migrate).not.toHaveBeenCalled();
+    expect(runtime.readCollection("tasks")).toEqual([{ id: "task-1", title: "Installed copy" }]);
+    expect(localStorage.getItem("homestead.chores.v1")).toBe(browserCopy);
+    expect(localStorage.getItem(RETIRED_BROWSER_SOURCES_KEY)).toBeNull();
+  });
+
+  it("keeps an established setup document when a fresh browser generates untouched defaults", async () => {
+    const key = "hearthland.context.registry.v1";
+    localStorage.setItem(key, JSON.stringify({ activeFarmContextId: "farm:new-default" }));
+    rememberBootstrapDefault(localStorage, key);
+    const saved = { ...record({ activeFarmContextId: "farm:established" }), owner: "context" as const, id: "farm%3Ahome:context:hearthland.context.registry.v1:document-1", sourceOwner: "context", sourceRecordId: "document-1" };
+    const migrate = vi.fn();
+    const client = { context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate, list: async ({ owner }: { owner?: string }) => page(owner === "context" ? [saved] : []), transact: vi.fn() };
+    const runtime = new DataPlatformRuntime(client);
+    await runtime.start(localStorage);
+    expect(migrate).not.toHaveBeenCalled();
+    expect(runtime.readDocument("context", key)).toEqual(saved.payload);
+    expect(localStorage.getItem(key)).toContain("farm:new-default");
+    expect(localStorage.getItem(RETIRED_BROWSER_SOURCES_KEY)).toContain(key);
+    // A subsequent launch also preserves the saved document.
+    await new DataPlatformRuntime(client).start(localStorage);
+    expect(migrate).not.toHaveBeenCalled();
+  });
+
+  it("does not classify edited setup data as an untouched generated default", async () => {
+    const key = "hearthland.context.registry.v1";
+    localStorage.setItem(key, JSON.stringify({ name: "Default" }));
+    rememberBootstrapDefault(localStorage, key);
+    localStorage.setItem(key, JSON.stringify({ name: "User's farm" }));
+    const migrate = vi.fn();
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate, list: async () => page(), transact: vi.fn() });
+    await runtime.start(localStorage);
+    expect(migrate).toHaveBeenCalledOnce();
+    expect(migrate.mock.calls[0][0].items[0].records[0].payload).toEqual({ name: "User's farm" });
+  });
 
   it("plans migration before hydrating the SQLite read model", async () => {
     localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1", title: "Feed" }]));

@@ -10,6 +10,8 @@ import { initializeContextAuthority } from "./contextModel";
 import { initializeSettingsAuthority } from "./settingsRegistry";
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { hasPendingLocalMutations } from "./localApi";
+import { StartupRecovery } from "./StartupRecovery";
 import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
@@ -35,29 +37,34 @@ function render() {
   root.render(
     <React.StrictMode>
       {startupFailure
-        ? <main role="alert"><h1>Startup migration paused</h1><p>{startupFailure}</p><p>Your records were not replaced. Export or repair the affected local data before continuing.</p></main>
+        ? <StartupRecovery error={startupFailure} retry={start} />
         : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
     </React.StrictMode>,
   );
 }
 
 async function start() {
+  startupFailure = "";
   try {
     initializeContextAuthority(localStorage);
     initializeSettingsAuthority(localStorage);
     if (!appRuntime.isDemo && loadSessionAccount()) await productionDataPlatform.start(localStorage);
   } catch (error) {
-    startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
+    if (!loadSessionAccount()) window.location.hash = "#setup/users";
+    else startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
   }
   render();
 }
 
 if (!appRuntime.isDemo) {
+  // The desktop host waits for queued authoritative writes before closing.
+  (window as Window & { homesteadPrepareToClose?: () => Promise<boolean> }).homesteadPrepareToClose = async () => {
+    await productionDataPlatform.flush();
+    return !hasPendingLocalMutations();
+  };
   window.addEventListener("hearthland-auth-change", () => {
-    if (loadSessionAccount() && productionDataPlatform.state === "compatibility") {
-      void productionDataPlatform.start(localStorage).catch(error => {
-        window.dispatchEvent(new CustomEvent("hearthland-data-platform-error", { detail: error instanceof Error ? error.message : String(error) }));
-      });
+    if (loadSessionAccount() && ["compatibility", "blocked"].includes(productionDataPlatform.state)) {
+      void start();
     }
   });
 }

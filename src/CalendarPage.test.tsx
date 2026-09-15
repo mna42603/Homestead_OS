@@ -2,7 +2,7 @@
 
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CalendarPage } from "./CalendarPage";
 import { initializeContextAuthority } from "./contextModel";
 import { createEvent } from "./eventRepository";
@@ -11,6 +11,8 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 8, 13, 23, 30));
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   localStorage.clear();
   sessionStorage.clear();
@@ -21,7 +23,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 
-afterEach(async () => root.unmount());
+afterEach(async () => { await act(async () => root.unmount()); vi.useRealTimers(); });
 
 describe("Calendar event form", () => {
   it("keeps event essentials visible and places optional planning controls in a collapsed disclosure", async () => {
@@ -34,6 +36,7 @@ describe("Calendar event form", () => {
     expect(dialog?.getAttribute("aria-labelledby")).toBe("calendar-event-form-title");
     expect(document.getElementById("calendar-event-form-title")?.textContent).toBe("Add to calendar");
     expect(document.body.textContent).toContain("Add the event, where it happens, and when it starts.");
+    expect([...document.querySelectorAll<HTMLInputElement>('input[type="date"]')].some(input => input.value === "2026-09-13")).toBe(true);
     expect(document.querySelector<HTMLInputElement>('input[required][aria-describedby="event-title-guidance"]')).toBeTruthy();
     const advanced = document.querySelector<HTMLDetailsElement>("details.event-form-advanced");
     expect(advanced?.open).toBe(false);
@@ -61,7 +64,7 @@ describe("Calendar event form", () => {
       title: "Restore calendar event focus",
       description: "",
       categoryId: "general",
-      startDate: new Date().toISOString().slice(0, 10),
+      startDate: "2026-09-13",
       startTime: "",
       endDate: "",
       endTime: "",

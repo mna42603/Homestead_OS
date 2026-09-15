@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useMemo, useState } from "react";
 import { HeartPulse, LockKeyhole, ShieldCheck, X } from "lucide-react";
 import { AccessibleDialog } from "./components/AccessibleDialog";
@@ -24,7 +25,7 @@ const kinds: Array<[LivestockHealthKind, string]> = [
   ["injury", "Injury"], ["isolation", "Isolation"], ["quarantine", "Quarantine"],
   ["mortality", "Mortality"], ["necropsy", "Necropsy"], ["veterinary-consultation", "Veterinary consultation"],
 ];
-const date = () => new Date().toISOString().slice(0, 10);
+const date = () => dateOnlyFromLocalDate(new Date());
 
 export function LivestockHealthPanel() {
   const account = loadSessionAccount();

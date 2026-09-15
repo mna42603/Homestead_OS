@@ -495,7 +495,11 @@ async fn test_destination(
     AxumPath(id): AxumPath<String>,
 ) -> ApiResult<Json<DestinationView>> {
     let (_actor, farm) = manager_and_farm(&state, &headers).await?;
-    let row = destination_by_id(&state, &farm, &id).await?;
+    Ok(Json(check_destination(&state, &farm, &id).await?))
+}
+
+async fn check_destination(state: &AppState, farm: &str, id: &str) -> ApiResult<DestinationView> {
+    let row = destination_by_id(state, farm, id).await?;
     let kind = DestinationKind::parse(&row.kind).map_err(bad_request)?;
     let destination = FolderDestination::new(&row.path, kind);
     let checked = destination.and_then(|value| value.test());
@@ -518,12 +522,12 @@ async fn test_destination(
     .bind(status)
     .bind(available)
     .bind(error)
-    .bind(&id)
-    .bind(&farm)
+    .bind(id)
+    .bind(farm)
     .execute(&state.database)
     .await
     .map_err(auth::internal_error)?;
-    Ok(Json(destination_by_id(&state, &farm, &id).await?))
+    destination_by_id(state, farm, id).await
 }
 
 async fn destination_by_id(state: &AppState, farm: &str, id: &str) -> ApiResult<DestinationView> {
@@ -638,16 +642,6 @@ async fn create_backup(
         destination_by_path(&state, &farm, &destination.root).await?
     };
     let kind = DestinationKind::parse(&destination_row.kind).map_err(bad_request)?;
-    let destination = FolderDestination::new(&destination_row.path, kind).map_err(bad_request)?;
-    let available = destination
-        .test()
-        .map_err(|message| auth::api_error(StatusCode::SERVICE_UNAVAILABLE, message))?;
-    if !has_space(available, 64 * 1024 * 1024) {
-        return Err(auth::api_error(
-            StatusCode::INSUFFICIENT_STORAGE,
-            "The destination has less than 64 MiB available.",
-        ));
-    }
     let backup_id = request
         .run_id
         .filter(|value| {
@@ -675,7 +669,27 @@ async fn create_backup(
             auth::internal_error(error)
         }
     })?;
+    let checked = check_destination(&state, &farm, &destination_row.id).await?;
+    if checked.status != "available" {
+        let (status, code) = if checked.status == "low-space" {
+            (StatusCode::INSUFFICIENT_STORAGE, "destination-low-space")
+        } else {
+            (StatusCode::SERVICE_UNAVAILABLE, "destination-unavailable")
+        };
+        mark_run_failed(&state, &farm, &backup_id, code).await?;
+        return Err(auth::api_error(
+            status,
+            checked.last_error.unwrap_or_else(|| {
+                "The saved backup destination is unavailable. Reconnect it and test it again."
+                    .to_owned()
+            }),
+        ));
+    }
     update_run_phase(&state, &farm, &backup_id, "snapshotting", 10).await?;
+    let destination = FolderDestination {
+        root: PathBuf::from(&destination_row.path),
+        kind,
+    };
     ensure_not_cancelled(&state, &farm, &backup_id).await?;
     let staging_root = PathBuf::from(&state.data_directory).join(".backup-staging");
     fs::create_dir_all(&staging_root).map_err(auth::internal_error)?;
@@ -713,6 +727,7 @@ async fn create_backup(
                     .map_err(auth::internal_error)?;
             if status.as_deref() != Some("cancelled") {
                 mark_run_failed(&state, &farm, &backup_id, "backup-failed").await?;
+                let _ = check_destination(&state, &farm, &destination_row.id).await;
             }
             return Err(error);
         }
@@ -789,13 +804,19 @@ async fn ensure_not_cancelled(state: &AppState, farm: &str, run_id: &str) -> Api
 }
 
 async fn mark_run_failed(state: &AppState, farm: &str, run_id: &str, code: &str) -> ApiResult<()> {
+    let message = match code {
+        "destination-unavailable" => "The backup could not start because its saved destination is unavailable. Reconnect it and test it again.",
+        "destination-low-space" => "The backup could not start because its destination has too little free space. Free space and test it again.",
+        _ => "The backup did not complete and was not finalized.",
+    };
     sqlx::query(
         "UPDATE backup_runs SET status = 'failed', error_code = ?,
-             error_message = 'The backup did not complete and was not finalized.',
+             error_message = ?,
              completed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
          WHERE id = ? AND farm_context_id = ?",
     )
     .bind(code)
+    .bind(message)
     .bind(run_id)
     .bind(farm)
     .execute(&state.database)

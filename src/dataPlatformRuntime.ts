@@ -1,3 +1,4 @@
+import { isUntouchedBootstrapDefault } from "./bootstrapDefaults";
 import {
   DATA_PLATFORM_SCHEMA_VERSION,
   DataPlatformClient,
@@ -15,6 +16,7 @@ import {
 } from "./dataPlatform";
 
 export type PlatformRuntimeState = "compatibility" | "starting" | "authoritative" | "blocked";
+export const INSTALLED_RECORDS_ONLY_KEY = "homestead.migration.installed-only.v1";
 
 type RuntimeClient = {
   context(): Promise<DataContext>;
@@ -60,14 +62,18 @@ export class DataPlatformRuntime {
   private readonly sourceViews = new Map<string, object[]>();
   private startPromise: Promise<void> | null = null;
   private pending: Promise<void> = Promise.resolve();
+  private readonly queuedWrites: Array<() => Promise<void>> = [];
+  get hasPendingWrites() { return this.queuedWrites.length > 0; }
 
   constructor(private readonly client: RuntimeClient = defaultClient()) {}
 
   start(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">): Promise<void> {
+    if (this.hasPendingWrites) return this.retryWrites();
     if (this.state === "authoritative") return Promise.resolve();
     if (this.startPromise) return this.startPromise;
     this.state = "starting";
     this.startPromise = this.initialize(storage).catch(error => {
+      this.startPromise = null;
       this.state = "blocked";
       this.error = error instanceof Error ? error.message : String(error);
       throw error;
@@ -77,8 +83,21 @@ export class DataPlatformRuntime {
 
   private async initialize(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">) {
     this.contextValue = await this.client.context();
-    const plan = await planBrowserMigration(storage, this.contextValue.farmContextId);
+    const migrationStorage = storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId
+      ? { length: 0, key: () => null, getItem: () => null }
+      : storage;
+    let plan = await planBrowserMigration(migrationStorage, this.contextValue.farmContextId);
     if (plan.state !== "ready") throw new Error(`SQLite migration blocked: ${plan.errors.join(" ")}`);
+    const supersededDefaults = new Map<string, string>();
+    for (const item of plan.items) {
+      if (!isUntouchedBootstrapDefault(storage, item.storageKey)) continue;
+      await this.hydrate(item.authoritativeOwner);
+      const records = this.records.get(item.authoritativeOwner)!;
+      if (item.records.length && item.records.every(record => records.has(record.id))) supersededDefaults.set(item.storageKey, item.contentHash);
+    }
+    if (supersededDefaults.size) {
+      plan = await planBrowserMigration({ length: storage.length, key: index => storage.key(index), getItem: key => supersededDefaults.has(key) ? null : storage.getItem(key) }, this.contextValue.farmContextId);
+    }
     if (plan.items.length) {
       await this.client.migrate(plan);
       let retired: Record<string, string> = {};
@@ -88,6 +107,10 @@ export class DataPlatformRuntime {
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify(retired));
     }
     for (const owner of platformOwners) await this.hydrate(owner);
+    if (supersededDefaults.size) {
+      const retired = JSON.parse(storage.getItem(RETIRED_BROWSER_SOURCES_KEY) ?? "{}");
+      storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify({ ...retired, ...Object.fromEntries(supersededDefaults) }));
+    }
     this.state = "authoritative";
     this.error = null;
     if (typeof window !== "undefined") {
@@ -112,7 +135,7 @@ export class DataPlatformRuntime {
   }
 
   readCollection<T extends object>(owner: DataOwner): T[] | null {
-    if (this.state !== "authoritative") return null;
+    if (this.state !== "authoritative" && !(this.state === "blocked" && this.contextValue)) return null;
     const sourceKey = sourceKeys[owner];
     if (sourceKey) return this.readSourceCollection<T>(owner, sourceKey);
     return (this.views.get(owner) ?? []).map(value => structuredClone(value as T));
@@ -125,7 +148,7 @@ export class DataPlatformRuntime {
   }
 
   readSourceCollection<T extends object>(owner: DataOwner, sourceKey: string): T[] | null {
-    if (this.state !== "authoritative" || !this.contextValue) return null;
+    if (!this.contextValue || !["authoritative", "blocked"].includes(this.state)) return null;
     const viewKey = `${owner}:${sourceKey}`;
     const optimistic = this.sourceViews.get(viewKey);
     if (optimistic) return optimistic.map(value => structuredClone(value as T));
@@ -144,12 +167,14 @@ export class DataPlatformRuntime {
   }
 
   writeSourceCollection(owner: DataOwner, sourceKey: string, recordType: string, values: object[]): boolean {
+    if (this.state === "blocked") throw new Error("Saving is paused. Retry the pending changes before entering more work.");
     if (this.state !== "authoritative" || !this.contextValue) return false;
     const desired = structuredClone(values);
     this.views.set(owner, desired);
     this.sourceViews.set(`${owner}:${sourceKey}`, desired);
     const context = this.contextValue;
-    this.pending = this.pending.then(async () => {
+    const operationId = crypto.randomUUID();
+    this.queuedWrites.push(async () => {
       const current = this.records.get(owner) ?? new Map<string, DataRecord>();
       const prefix = browserStableRecordId(context.farmContextId, owner, sourceKey, "");
       const scoped = [...current.values()].filter(record => record.id.startsWith(prefix));
@@ -191,18 +216,40 @@ export class DataPlatformRuntime {
         }
       }
       if (!writes.length) return;
-      const result = await this.client.transact(crypto.randomUUID(), context.farmContextId, writes);
+      const result = await this.client.transact(operationId, context.farmContextId, writes);
       for (const record of result.records) {
         if (record.status === "deleted") current.delete(record.id);
         else current.set(record.id, record);
       }
       this.records.set(owner, current);
-    }).catch(error => {
-      this.state = "blocked";
-      this.error = error instanceof Error ? error.message : String(error);
-      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("hearthland-data-platform-error", { detail: this.error }));
     });
+    this.drainWrites();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-data-platform-saving"));
     return true;
+  }
+
+  private drainWrites() {
+    this.pending = this.pending.then(async () => {
+      while (this.queuedWrites.length && this.state === "authoritative") {
+        try { await this.queuedWrites[0](); this.queuedWrites.shift(); }
+        catch (error) {
+          this.state = "blocked";
+          this.error = error instanceof Error ? error.message : String(error);
+          if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("hearthland-data-platform-error", { detail: this.error }));
+        }
+      }
+      if (!this.queuedWrites.length && typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-data-platform-saving"));
+    });
+  }
+
+  async retryWrites() {
+    await this.pending;
+    if (!this.hasPendingWrites) return;
+    this.state = "authoritative";
+    this.error = null;
+    this.drainWrites();
+    await this.flush();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-data-platform-ready"));
   }
 
   async flush() {

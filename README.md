@@ -1,8 +1,14 @@
 # Homestead OS
 
-Local-first homestead management foundation. The current increment includes a responsive React dashboard, interactive local task list, an Axum health API, and the first transactional SQLite migration.
+Local-first homestead management for Tasks, Calendar, Garden, Livestock, Property, Weather, documents, and household settings. The integration branch also includes Homeschool and Inventory work. A React interface uses the local Rust/Axum service and SQLite data platform; browser-local and hosted-demo builds use isolated synthetic data. Commercial release remains subject to the signing, preview, and acceptance gates in issue #88.
+
+Garden includes a Plant library with 19 attributed offline plant profiles and photographs, custom plants, planting-specific supplier and lot revisions, harvest/germination/issue records, and supplier comparisons. See [plant library behavior and validation](docs/development/PLANT_LIBRARY_2026-09-09.md).
+
+The library's **All plants & cover crops** tab adds 18,112 sourced growing-reference records (365 cover-crop entries) and a separate USDA checklist of 48,994 taxonomic entries. Germination, maturity, growth traits, and first/last-frost date previews appear where the source supplies them. Imported ranges remain provisional and do not replace approved scheduling rules. See [public catalog sources, coverage, and limitations](docs/development/PUBLIC_PLANT_CATALOG_2026-09-09.md).
 
 ## Requirements
+
+For the unpublished native Windows test package, see [local installation and recovery instructions](docs/WINDOWS_LOCAL_TESTING.md), [desktop acceptance evidence](docs/development/DESKTOP_RECOVERY_DAILY_WORK_2026-09-13.md), and [recovery transfer acceptance](docs/development/RECOVERY_TRANSFER_2026-09-14.md). The development requirements below are for building from source, not running that package.
 
 - Node.js 20+
 - Rust stable toolchain
@@ -19,7 +25,7 @@ Open `http://localhost:5173`. Vite listens on the LAN for household-device testi
 ## Run the local API
 
 ```powershell
-npm.cmd run api:start
+powershell -ExecutionPolicy Bypass -File .\scripts\start-local-api.ps1
 ```
 
 The launcher uses the installed Visual C++ build environment when Rust needs
@@ -58,9 +64,10 @@ the platform application-data directory. Choose a different location with the
 DataDirectory parameter. Change it later by rerunning configure-storage.ps1,
 then restart the local API. DATABASE_URL remains an advanced SQLite override.
 
-The current React modules still use browser-local storage. The configured data
-directory governs the SQLite backend and is the migration target as modules
-move behind the local API.
+Production startup migrates supported browser records to the authenticated
+SQLite data platform after sign-in. Browser snapshots remain compatibility or
+migration inputs, not a second production database. Inventory uses the local API
+directly. The demo remains browser-local and is not a production backup.
 
 The accepted V1 host/client roles and trust boundaries are documented in
 [ADR-0001](docs/architecture/ADR-0001-runtime-topology.md).

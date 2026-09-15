@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Ban, CheckCircle2, DatabaseBackup, FolderCheck, HardDrive, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { activeBackup, cancelBackup, createFullBackup, listBackupDestinations, listBackups, platformPathGuidance, saveBackupDestination, testBackupDestination, type BackupDestination, type BackupDestinationKind, type BackupRun } from "./backupClient";
 import { controlClass } from "./controlSystem";
@@ -26,6 +26,8 @@ export function BackupSettings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const createPending = useRef(false);
   const running = useMemo(() => history.find(activeBackup) ?? null, [history]);
 
   async function refresh() {
@@ -60,9 +62,11 @@ export function BackupSettings() {
     } catch (value) { setError(value instanceof Error ? value.message : String(value)); }
   }
   async function create() {
+    if (createPending.current || running) return;
     if (!selected || passphrase.length < 12) {
       setError("Choose an available destination and enter a passphrase of at least 12 characters."); return;
     }
+    createPending.current = true; setCreating(true);
     const runId = "backup:" + crypto.randomUUID();
     setError(""); setMessage("Backup started. Keep this computer and destination connected.");
     setHistory(current => [{
@@ -74,8 +78,8 @@ export function BackupSettings() {
     try {
       await createFullBackup(runId, selected, passphrase); setPassphrase("");
       setMessage("Backup completed and passed final verification.");
-    } catch (value) { setError(value instanceof Error ? value.message : String(value)); }
-    finally { await refresh(); }
+    } catch (value) { setMessage(""); setError(value instanceof Error ? value.message : String(value)); }
+    finally { await refresh(); createPending.current = false; setCreating(false); }
   }
   async function cancel() {
     if (!running) return;
@@ -110,7 +114,7 @@ export function BackupSettings() {
         <label>Recovery passphrase<input type="password" autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} minLength={12} /></label>
         <small>The passphrase is never saved. Losing it makes the backup unrecoverable.</small>
         {running ? <div className="backup-progress"><div><b>{running.status}</b><span>{running.progressPercent}%</span></div><progress value={running.progressPercent} max={100}/><button className={controlClass("secondary")} onClick={() => void cancel()}><Ban/>Cancel safely</button></div>
-          : <button className={controlClass("primary")} onClick={() => void create()} disabled={!destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
+          : <button className={controlClass("primary")} onClick={() => void create()} disabled={creating || !destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
       </section>
     </section>
     <section className="backup-panel destination-list">
@@ -121,7 +125,7 @@ export function BackupSettings() {
         <button className={controlClass("secondary")} onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
       </article>) : <OperationalState kind="setup" title="Add a backup destination" detail="Choose a mounted local folder or removable drive, then Homestead OS will test it before it can receive a backup." />}
     </section>
-    <RestorePanel destinations={destinations} />
+    <RestorePanel destinations={destinations} knownBackups={history} />
     <BackupOperationsPanel destinations={destinations} />
     <RemoteBackupPanel history={history} />
     <section className="backup-panel backup-history">

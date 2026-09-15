@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { listMembershipParticipants } from "./membershipModel";
 import { policyPermissionFor } from "./authorizationPolicy";
 import type { UserAccount } from "./userAccounts";
@@ -79,7 +80,7 @@ const addDays = (date: string, days: number) => {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 const stamp = () => new Date().toISOString();
 
 export function livestockHealthPermission(

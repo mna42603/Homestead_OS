@@ -60,6 +60,8 @@ export async function bootstrapStatus() {
   return localApiRequest<{ needs_owner: boolean }>("/api/auth/bootstrap-status");
 }
 
+export const confirmAccountPassword = (password: string) => localApiRequest<{ elevated_until: string }>("/api/auth/elevate", { method: "POST", body: JSON.stringify({ password }) });
+
 export async function bootstrapOwner(account: CreateAccount) {
   return saveSession(await localApiRequest<SessionResponse>("/api/auth/bootstrap", { method: "POST", body: JSON.stringify(account) }));
 }

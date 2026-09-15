@@ -8,6 +8,15 @@ import { defineRepositoryLifecycleContract } from "./repositoryTestContracts";
 beforeEach(() => localStorage.clear());
 
 describe("task repository CRUD", () => {
+  it.each(categories.filter(item => item.task))("creates, edits, archives, restores, and removes category $id", item => {
+    const task = createTask({ id: `synthetic:${item.id}`, title: `Synthetic ${item.id}`, categoryId: item.id, done: false, source: "manual" });
+    expect(getTask(task.id)?.categoryId).toBe(item.id);
+    updateTask(task.id, { title: "Edited synthetic task" });
+    expect(getTask(task.id)?.title).toBe("Edited synthetic task");
+    archiveTask(task.id); restoreTask(task.id);
+    expect(removeTask(task.id)).toEqual({ ok: true });
+    expect(getTask(task.id)).toBeNull();
+  });
   it("persists fields and filters", () => {
     const task = createTask({ id: "task-a", title: "Inspect fence", description: "North line", detail: "North line", done: false, dueDate: "2026-07-20", dueTime: "09:00", time: "09:00", assigneeIds: ["member-1"], categoryId: "inspection", priority: "high", visibility: "assigned", estimatedMinutes: 45, reminderMinutes: 60, recurrence: "weekly", source: "manual" });
     expect(getTask(task.id)?.assigneeIds).toEqual(["member-1"]);
@@ -35,6 +44,16 @@ describe("task repository CRUD", () => {
 
 describe("calendar event repository CRUD", () => {
   const input = { title: "Vet visit", description: "Annual visit", categoryId: "appointment", startDate: "2026-07-21", startTime: "13:00", endDate: "2026-07-21", endTime: "14:00", allDay: false, participantIds: ["member-1"], visibility: "household" as const, recurrence: "none" as const, reminderMinutes: 60, source: "manual" as const, sourceRecordId: null, sourceRoutineId: null, generated: false, linkedTaskIds: [], location: "Barn" };
+
+  it.each(categories.filter(item => item.event))("creates, edits, archives, restores, and removes event category $id", item => {
+    const event = createEvent({ ...input, categoryId: item.id });
+    expect(getEvent(event.id)?.categoryId).toBe(item.id);
+    updateEvent(event.id, { location: "Synthetic updated location" });
+    expect(getEvent(event.id)?.location).toBe("Synthetic updated location");
+    archiveEvent(event.id); restoreEvent(event.id);
+    expect(removeEvent(event.id)).toEqual({ ok: true });
+    expect(getEvent(event.id)).toBeNull();
+  });
 
   it("creates and edits standalone events", () => {
     const event = createEvent(input);

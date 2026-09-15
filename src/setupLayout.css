@@ -1,0 +1,65 @@
+/* Shared layout for all eight setup routes. Keep navigation labels visible. */
+.setup-workspace { width: 100%; min-width: 0; }
+.setup-workspace .setup-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  position: static;
+  margin: 0 0 28px;
+  overflow: visible;
+}
+.setup-workspace .setup-tabs a {
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px;
+  justify-content: flex-start;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.setup-workspace .setup-tabs a span { display: block; overflow-wrap: anywhere; }
+.setup-workspace .setup-tabs a svg { width: 18px; height: 18px; flex: none; }
+.setup-tabs a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.setup-tab-content, .setup-tab-content > * { width: 100%; min-width: 0; max-width: none; }
+.setup-tab-content .page-title { align-items: flex-start; gap: 16px; margin: 0 0 24px; }
+.setup-tab-content .page-title > div { min-width: 0; }
+.setup-tab-content .page-title h1 { line-height: 1.15; overflow-wrap: anywhere; }
+.setup-tab-content .page-title p { font-size: 14px; line-height: 1.55; margin-bottom: 0; }
+.setup-tab-content .external-services-page .page-title { margin-bottom: 0; }
+.setup-tab-content .network-option { padding: 20px; gap: 14px; margin: 0 0 16px; align-items: flex-start; }
+.setup-tab-content .network-option > div { min-width: 0; overflow-wrap: anywhere; }
+.setup-tab-content .network-option > svg { height: 24px; }
+.setup-tab-content .network-option b { font-size: 15px; line-height: 1.45; }
+.setup-tab-content .network-option span { font-size: 12px; line-height: 1.5; text-transform: none; letter-spacing: normal; margin-top: 5px; }
+.setup-tab-content .network-option p, .setup-tab-content .tailscale-guide p, .setup-tab-content .tailscale-guide li { font-size: 14px; line-height: 1.55; }
+.setup-tab-content .tailscale-guide { margin: 0 0 16px; }
+.setup-tab-content .tailscale-guide ol, .setup-tab-content .tailscale-guide ul { padding-left: 24px; }
+.setup-tab-content .tailscale-guide li + li { margin-top: 8px; }
+.setup-tab-content .module-page-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.setup-tab-content .settings-card-head { grid-template-columns: 40px minmax(0, 1fr) auto; }
+.setup-tab-content .settings-card-head > div { min-width: 0; }
+.setup-tab-content .setup-card-title > svg { width: 24px; height: 24px; flex: none; }
+.setup-tab-content .form-error { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.setup-tab-content .settings-card-head p, .setup-tab-content .setup-card-title p { font-size: 13px; line-height: 1.5; }
+.setup-tab-content :is(.backup-grid, .operations-grid, .remote-grid) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.setup-tab-content :is(.backup-panel, .backup-policy, .settings-card, .setup-card) { min-width: 0; }
+.setup-tab-content :is(.backup-panel, .backup-policy) { padding: 20px; }
+.setup-tab-content :is(.backup-panel, .account-auth-card) :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+.setup-tab-content .backup-grid > .backup-panel { display: flex; flex-direction: column; }
+.setup-tab-content .backup-grid > .backup-panel > button { align-self: flex-start; margin-top: auto; }
+.setup-tab-content .account-auth-card, .setup-tab-content .account-state { margin: 0 auto; width: 100%; max-width: 620px; }
+.setup-tab-content .account-auth-card input { font: inherit; }
+@media (max-width: 760px) {
+  .setup-workspace .setup-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 24px; }
+  .setup-workspace .setup-tabs a { font-size: 14px; min-height: 52px; padding: 8px; gap: 8px; }
+  .setup-tab-content .page-title { flex-wrap: wrap; }
+  .setup-tab-content .page-title h1 { font-size: 30px; }
+  .setup-tab-content .page-title p { font-size: 15px; }
+  .setup-tab-content .page-title > svg, .setup-tab-content .module-page-actions > svg { display: none; }
+  .setup-tab-content .form-error { font-size: 15px; }
+  .setup-tab-content .settings-card-head { grid-template-columns: 36px minmax(0, 1fr); padding: 16px; }
+  .setup-tab-content .settings-card-head .switch { grid-column: 1 / -1; }
+  .setup-tab-content :is(.backup-grid, .operations-grid, .remote-grid) { grid-template-columns: minmax(0, 1fr); }
+  .setup-tab-content :is(.backup-panel, .backup-policy, .account-auth-card, .account-state, .tailscale-guide, .network-option) { padding: 16px; }
+  .setup-tab-content .network-option span, .setup-tab-content .network-option p, .setup-tab-content .tailscale-guide p, .setup-tab-content .tailscale-guide li, .setup-tab-content .settings-card-head p, .setup-tab-content .setup-card-title p { font-size: 15px; line-height: 1.5; }
+  .setup-tab-content :is(input, select, textarea):not([type=checkbox]):not([type=radio]):not([type=color]) { font-size: 16px; }
+}

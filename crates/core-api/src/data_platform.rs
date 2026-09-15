@@ -477,6 +477,7 @@ fn level(user: &auth::UserRecord, owner: &str) -> i8 {
 }
 
 fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()> {
+    crate::location::validate_consent_write(user, value)?;
     if value.id.trim().is_empty()
         || value.owner.trim().is_empty()
         || value.record_type.trim().is_empty()
@@ -500,6 +501,12 @@ fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()>
         ));
     }
     if value.owner == "inventory" {
+        if !matches!(user.role.as_str(), "owner" | "parent") {
+            return Err(auth::api_error(
+                StatusCode::FORBIDDEN,
+                "Only a household manager can change inventory.",
+            ));
+        }
         crate::inventory::validate_write(value)
             .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
     }
@@ -876,6 +883,20 @@ async fn apply_browser_migration(
                 ));
             }
         }
+        let already_imported: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM browser_migration_items WHERE farm_context_id=? AND storage_key=? AND content_hash=?) OR EXISTS(SELECT 1 FROM data_operations WHERE farm_context_id=? AND operation_id=?)")
+            .bind(farm).bind(&item.storage_key).bind(&item.content_hash).bind(farm)
+            .bind(format!("migration:{}:{}", request.run_id, item.storage_key))
+            .fetch_one(&state.database).await.map_err(auth::internal_error)?;
+        if !already_imported {
+            for record in &item.records {
+                let collision: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM data_records WHERE farm_context_id=? AND (id=? OR (owner=? AND source_record_id IS NOT NULL AND source_owner IS ? AND source_record_id IS ? AND source_routine_id IS ?)))")
+                    .bind(farm).bind(&record.id).bind(&record.owner).bind(&record.source_owner).bind(&record.source_record_id).bind(&record.source_routine_id)
+                    .fetch_one(&state.database).await.map_err(auth::internal_error)?;
+                if collision {
+                    return Err(auth::api_error(StatusCode::CONFLICT, "Browser records overlap existing installed records. Automatic import was stopped to protect your saved work. Continue with installed records and keep the browser copy for review."));
+                }
+            }
+        }
     }
     sqlx::query("INSERT OR IGNORE INTO browser_migration_runs (id, farm_context_id, source_version, state, started_by_user_id) VALUES (?, ?, ?, 'running', ?)")
         .bind(&request.run_id).bind(farm).bind(&request.source_version).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
@@ -918,18 +939,9 @@ async fn apply_browser_migration(
             continue;
         }
         for record in &mut records {
-            record.expected_version = sqlx::query_scalar::<_, i64>(
-                "SELECT record_version FROM data_records WHERE id = ? AND farm_context_id = ? AND owner = ?",
-            )
-            .bind(&record.id)
-            .bind(farm)
-            .bind(&record.owner)
-            .fetch_optional(&state.database)
-            .await
-            .map_err(auth::internal_error)?;
-            if record.expected_version.is_none() {
-                record.expected_version = Some(0);
-            }
+            // Migration may create records, never overwrite them. The transaction
+            // rechecks this even if another client writes after preflight.
+            record.expected_version = Some(0);
         }
         let transaction_request = TransactionRequest {
             operation_id,
@@ -1494,6 +1506,65 @@ mod tests {
         let error = validate_write(&worker, &forbidden)
             .expect_err("view permission must not allow a write");
         assert_eq!(error.0, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn browser_migration_collision_preserves_installed_records_and_prevents_partial_import() {
+        let (state, actor, farm) = fixture().await;
+        let item = |key: &str, id: &str, title: &str, hash: &str| MigrationItem {
+            storage_key: key.to_owned(),
+            content_hash: hash.repeat(64),
+            authoritative_owner: "tasks".to_owned(),
+            records: vec![write(id, Some(0), title)],
+        };
+        apply_browser_migration(
+            &state,
+            &actor,
+            &farm,
+            MigrationRequest {
+                run_id: "migration:first".to_owned(),
+                source_version: "browser-v1".to_owned(),
+                items: vec![item(
+                    "homestead.chores.v1",
+                    "record:installed",
+                    "Installed work",
+                    "a",
+                )],
+            },
+        )
+        .await
+        .expect("initial import");
+        let result = apply_browser_migration(
+            &state,
+            &actor,
+            &farm,
+            MigrationRequest {
+                run_id: "migration:changed".to_owned(),
+                source_version: "browser-v1".to_owned(),
+                items: vec![
+                    item("homestead.tasks.v1", "record:new", "New browser work", "b"),
+                    item(
+                        "homestead.chores.v1",
+                        "record:installed",
+                        "Old browser copy",
+                        "c",
+                    ),
+                ],
+            },
+        )
+        .await;
+        assert_eq!(
+            result.err().expect("collision must stop import").0,
+            StatusCode::CONFLICT
+        );
+        let rows: Vec<(String, String)> =
+            sqlx::query_as("SELECT id, payload_json FROM data_records ORDER BY id")
+                .fetch_all(&state.database)
+                .await
+                .expect("saved records");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].0, "record:installed");
+        assert!(rows[0].1.contains("Installed work"));
     }
 
     #[tokio::test]

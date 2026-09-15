@@ -4,7 +4,7 @@ import { listAssets, openAsset } from "./assetStorage";
 import { listLocations, openLocationOnMap } from "./landModel";
 import { maintenanceReadingRequirement } from "./maintenanceStorage";
 import type { Participant } from "./participants";
-import { adjustTaskCompletionDuration, canParticipantViewTask, completeTaskOccurrence, effectiveCompletionDuration, type OperationResult } from "./taskOperations";
+import { adjustTaskCompletionDuration, canParticipantViewTask, completeTaskOccurrence, effectiveCompletionDuration, taskActionPermission, type OperationResult } from "./taskOperations";
 import { taskLinkWarnings } from "./taskAssetLocation";
 import type { OperationSurface, Task } from "./taskDomain";
 import { controlClass } from "./controlSystem";
@@ -20,19 +20,20 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
   const locations = listLocations({ includeArchived: true, viewer, authorizedLocationIds: task.assigneeIds.includes(viewer?.id ?? "") && task.derivedCurrentLocationId ? [task.derivedCurrentLocationId] : [] });
   const location = locations.find((item) => item.id === task.derivedCurrentLocationId);
   const warnings = taskLinkWarnings(task, viewer);
-  const canComplete = Boolean(actor?.active && (manager || task.assigneeIds.includes(actor.id)));
+  const completionPermission = taskActionPermission(task, { actorId: actor?.id, participants, surface }, "complete");
+  const canComplete = completionPermission.ok;
   const latestCompletion = task.completionHistory.at(-1);
   const workforce = Boolean(viewer && ["employee", "volunteer", "contractor"].includes(viewer.type));
 
   function startTimer() { const started = Date.now(); sessionStorage.setItem(timerKey, String(started)); setTimerStartedAt(started); setMessage("Timer started locally. You can keep working offline."); }
   function stopTimer() { if (!timerStartedAt) return; const minutes = Math.max(1, Math.round((Date.now() - timerStartedAt) / 60000)); setDuration(String(minutes)); sessionStorage.removeItem(timerKey); setTimerStartedAt(null); setMessage(`Timer stopped at ${minutes} minute${minutes === 1 ? "" : "s"}; review before submitting.`); }
   function complete() {
-    if (!canComplete) { setMessage(actor?.active === false ? "This participant is inactive and cannot complete new work." : "Only an active assignee or manager can complete this work."); return; }
+    if (!completionPermission.ok) { setMessage(completionPermission.message); return; }
     if (reading && meter.trim() === "") { setMessage(`Enter the current ${reading.kind} reading before completing.`); return; }
     const actualDurationMinutes = duration.trim() === "" ? null : Number(duration);
     if (actualDurationMinutes !== null && (!Number.isInteger(actualDurationMinutes) || actualDurationMinutes < 0)) { setMessage("Actual duration must be non-negative whole minutes."); return; }
     setSubmitting(true);
-    const result = completeTaskOccurrence(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
+    const result = completeTaskOccurrence(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, checkedSteps: checked, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
     setSubmitting(false);
     if (!result.ok) setMessage(result.message); else { sessionStorage.removeItem(timerKey); setMessage(result.task.verificationRequired ? "Submitted for manager verification." : "Work completed."); onResult(result); }
   }
@@ -45,7 +46,7 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
 
   if (workforce && viewer && !canParticipantViewTask(task, viewer)) return <section className="field-work-panel" aria-label="Field work unavailable"><p className="field-banner"><ShieldAlert />This work is not assigned or authorized for this participant.</p></section>;
   return <section className="field-work-panel" aria-label="Field work">
-    {!navigator.onLine && <p className="field-banner"><AlertTriangle />Offline: cached work details remain available; completion will use local storage.</p>}
+    {!navigator.onLine && <p className="field-banner"><AlertTriangle />Internet is unavailable. Saving work still requires your local Homestead OS service.</p>}
     <header><div><small className="field-context-label">Field context</small><span className={`field-priority ${task.priority}`}>{task.priority}</span><h3>{task.title}</h3></div><span className="field-status">{task.status.replaceAll("_", " ")}</span></header>
     <p className="field-instructions">{task.workInstructions || task.description || "No additional instructions."}</p>
     <div className="field-facts"><span><b>Due</b>{task.dueDate}{task.dueTime ? ` · ${task.dueTime}` : ""}</span><span><b>Estimated</b>{task.estimatedMinutes === null ? "Not set" : `${task.estimatedMinutes} min`}</span><span><b>Verification</b>{task.verificationRequired ? task.verificationState.replaceAll("_", " ") : "Not required"}</span></div>
@@ -57,8 +58,11 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
     {task.checklist.length > 0 && <fieldset className="field-checklist"><legend>Work steps</legend>{task.checklist.map((step) => <label key={step}><input type="checkbox" checked={checked.includes(step)} onChange={(event) => setChecked((current) => event.target.checked ? [...current, step] : current.filter((item) => item !== step))} /><span>{step}</span></label>)}</fieldset>}
     {manager && task.managerNotes && <p className="manager-only-note"><ShieldAlert /><span><b>Manager-only note</b>{task.managerNotes}</span></p>}
     {warnings.map((warning) => <p className="task-link-warning" key={warning.code + warning.recordId}>{warning.message} <code>{warning.recordId}</code></p>)}
-    {(task.status === "open" || task.status === "needs_rework") && <div className="field-completion"><h3><CheckCircle2 />Complete work</h3><label>Completion notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What was done, observed, or left for follow-up?" /></label>
+    {(task.status === "open" || task.status === "needs_rework") && <div className="field-completion"><h3><CheckCircle2 />Complete work</h3>
+      {!completionPermission.ok && <p role="status">{completionPermission.message}{completionPermission.code === "actor-unavailable" && <> <a href="#setup/users">Open sign in</a></>}</p>}
+      <details><summary>Add completion notes or time (optional)</summary><label>Completion notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What was done, observed, or left for follow-up?" /></label>
       <div className="field-duration"><label>Actual minutes<input type="number" min="0" step="1" value={duration} onChange={(event) => setDuration(event.target.value)} /></label>{timerStartedAt ? <button className={controlClass("secondary")} onClick={stopTimer}><Square />Stop timer</button> : <button className={controlClass("secondary")} onClick={startTimer}><Play />Start timer</button>}</div>
+      </details>
       {reading && <label>Current {reading.kind} reading<input type="number" min="0" step="any" value={meter} onChange={(event) => setMeter(event.target.value)} /><small>{reading.latest ? `Previous: ${reading.latest.value}` : "No prior reading"}</small></label>}
       <button className={controlClass("primary", "touch") + " field-submit"} disabled={!canComplete || submitting} aria-busy={submitting} onClick={complete}>{submitting ? "Saving…" : task.verificationRequired ? "Submit for verification" : "Complete work"}</button></div>}
     {manager && latestCompletion && <div className="duration-adjustment"><Clock3 /><label>Correct actual minutes<input type="number" min="0" step="1" value={duration} onChange={(event) => setDuration(event.target.value)} placeholder={String(effectiveCompletionDuration(task, latestCompletion.id) ?? "")} /></label><label>Audit reason<input value={notes} onChange={(event) => setNotes(event.target.value)} /></label><button className={controlClass("secondary")} onClick={adjustDuration}>Append correction</button></div>}

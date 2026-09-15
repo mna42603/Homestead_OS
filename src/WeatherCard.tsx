@@ -102,10 +102,10 @@ export function WeatherCard() {
       <div className="weather-note">
         <Leaf />
         <span>
-          <b>{forecast.stale ? "Offline forecast" : "Forecast updated"}</b>
+          <b>{forecast.stale ? "Showing saved forecast" : "Forecast updated"}</b>
           <small>
             {forecast.stale
-              ? `${forecast.staleReason || "Showing the last saved result"} (${ageLabel(forecast)})`
+              ? `${forecast.staleReason || "The latest weather could not be loaded."} Saved forecast: ${ageLabel(forecast)}.`
               : new Date(forecast.fetchedAt).toLocaleTimeString([], {
                   hour: "numeric",
                   minute: "2-digit",

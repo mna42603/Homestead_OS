@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
@@ -23,9 +23,9 @@ import {
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
 import { taskWorkLabel } from "./taskAssetLocation";
-import { createTask } from "./taskRepository";
-import { completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
-import { ensureTaskSchedule } from "./taskScheduleSync";
+import { completeTaskOccurrence, createManualTask, reopenTaskOccurrence, taskCreationPermission, taskNeedsCompletionDetails } from "./taskOperations";
+import { openTask } from "./taskNavigation";
+import { OperationalState } from "./OperationalState";
 import { createEvent, listEvents, type CalendarEvent } from "./eventRepository";
 import type { Task as Chore } from "./taskDomain";
 import { LivestockPage } from "./LivestockPage";
@@ -79,6 +79,7 @@ const siteFonts:Record<HomesteadProfile["brandFont"],{body:string;heading:string
 function setupTabForRoute(route: string): SetupTab {
   if (route === "landmap" || route === "setup/land") return "land";
   if (route === "weather-settings" || route === "setup/weather") return "weather";
+  if (route === "setup/external") return "external";
   if (route === "setup/users") return "users";
   if (route === "setup/backup") return "backup";
   if (route === "setup/network") return "network";
@@ -103,7 +104,7 @@ export function moduleSettingsRoute(route: string): ModuleSettingsRoute | null {
 
 function ModuleSettingsPage({ scope, section }: ModuleSettingsRoute) {
   const label = scope === "garden" ? "Garden" : scope === "livestock" ? "Livestock" : "Property & Equipment";
-  return <section><div className="page-title"><div><span className="eyebrow">{label} module</span><h1>{label} settings</h1><p>These settings use the shared homestead authority and keep detailed configuration focused one section at a time.</p></div></div><SettingsWorkflows scope={scope} section={section} onSectionChange={(next) => { window.location.hash = `${scope}/settings/${next}`; }} /></section>;
+  return <section className="module-settings-page"><div className="page-title"><div><span className="eyebrow">{label} module</span><h1>{label} settings</h1><p>Choose how this module works for your homestead. Configure one section at a time.</p></div></div><SettingsWorkflows scope={scope} section={section} onSectionChange={(next) => { window.location.hash = `${scope}/settings/${next}`; }} /></section>;
 }
 export function countRemaining<T extends {done:boolean}>(chores: T[]): number {
   return chores.filter((chore) => !chore.done).length;
@@ -146,12 +147,27 @@ export function App() {
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileNavigationRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const navigation = mobileNavigationRef.current;
+    if (!navigation) return;
+    const measure = () => document.documentElement.style.setProperty("--mobile-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(navigation);
+    window.addEventListener("resize", measure);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", measure); document.documentElement.style.removeProperty("--mobile-navigation-height"); };
+  }, []);
   const composerTriggerRef = useRef<HTMLButtonElement>(null);
   const composerDialogRef = useRef<HTMLFormElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const previousRouteRef = useRef<string | null>(null);
   const [composerMode, setComposerMode] = useState<"chooser" | "task" | "event" | null>(null);
   const [newChore, setNewChore] = useState("");
+  const [newChoreDate, setNewChoreDate] = useState("");
+  const [composerError, setComposerError] = useState("");
+  const quickTaskId = useRef<string | null>(null);
+  const quickTaskSubmitted = useRef(false);
   const [newEventTitle, setNewEventTitle] = useState("");
   const [newEventDate, setNewEventDate] = useState(() => dateOnlyFromLocalDate());
   const [newEventTime, setNewEventTime] = useState("");
@@ -163,6 +179,7 @@ export function App() {
   const [notificationRevision, setNotificationRevision] = useState(0);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
   const [platformState, setPlatformState] = useState<PlatformRuntimeState>(() => productionDataPlatform.state);
+  const [pendingSaves, setPendingSaves] = useState(() => productionDataPlatform.hasPendingWrites);
   const [eligibleModules, setEligibleModules] = useState(() => navigationEligibility(loadSessionAccount()));
   const [route, setRoute] = useState(
     () => canonicalNavigationRoute(normalizeDemoRoute(window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup"))),
@@ -207,10 +224,12 @@ export function App() {
     return () => window.removeEventListener("hearthland-notifications-change", refresh);
   }, []);
   useEffect(() => {
-    const refresh = () => setPlatformState(productionDataPlatform.state);
+    const refresh = () => { setPlatformState(productionDataPlatform.state); setPendingSaves(productionDataPlatform.hasPendingWrites); };
+    window.addEventListener("hearthland-data-platform-saving", refresh);
     window.addEventListener("hearthland-data-platform-ready", refresh);
     window.addEventListener("hearthland-data-platform-error", refresh);
     return () => {
+      window.removeEventListener("hearthland-data-platform-saving", refresh);
       window.removeEventListener("hearthland-data-platform-ready", refresh);
       window.removeEventListener("hearthland-data-platform-error", refresh);
     };
@@ -294,17 +313,26 @@ export function App() {
   const notifications = deriveNotifications(account, platformState);
   const unreadNotifications = unreadNotificationCount(notifications);
   const matchingSearchDestinations = matchingNavigationDestinations(eligibleModules, searchQuery);
+  const taskCreation = taskCreationPermission();
   void notificationRevision;
 
   function addChore(event: React.FormEvent) {
     event.preventDefault();
     const title = newChore.trim();
     if (!title) return;
-    const task=createTask({ id: crypto.randomUUID(), occurrenceId:crypto.randomUUID(), title, detail: "General / New task", dueDate:dateOnlyFromLocalDate(), time: "Today", done: false, tone: "sage", source:"manual" });
-    ensureTaskSchedule(task);
-    setChores(loadChores(initialChores));
-    setNewChore("");
-    closeComposer();
+    if (quickTaskSubmitted.current) return;
+    quickTaskId.current ??= crypto.randomUUID();
+    try {
+      createManualTask({ id: quickTaskId.current, occurrenceId: quickTaskId.current, title, description: "", dueDate:newChoreDate || dateOnlyFromLocalDate(), done: false, tone: "sage" }, { surface: "overview" });
+      quickTaskSubmitted.current = true;
+      setChores(loadChores(initialChores));
+      setNewChore("");
+      setNewChoreDate("");
+      setComposerError("");
+      closeComposer();
+    } catch (error) {
+      setComposerError(error instanceof Error ? error.message : "Task could not be saved. Your entry is still here.");
+    }
   }
 
   function addQuickEvent(event: React.FormEvent) {
@@ -377,7 +405,7 @@ export function App() {
           onClick={closeMenu}
         />
       )}
-      <nav className="mobile-navigation" aria-label="Mobile navigation">
+      <nav ref={mobileNavigationRef} className="mobile-navigation" aria-label="Mobile navigation">
         {eligibleModules.filter((item) => item.allowed).map((item) => {
           const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.inventory" ? Package : item.moduleId === "module.homeschool" ? BookOpen : WifiOff;
           const active = isPrimaryNavigationRouteActive(item, route);
@@ -403,6 +431,8 @@ export function App() {
           <div className="avatar">{avatar}</div>
         </header>
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
+          {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
+          {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
@@ -440,7 +470,7 @@ export function App() {
                   aria-label="Create task or event"
                   data-feedback-id="page.overview.primary-action" data-walkthrough-anchor="overview-create"
                   ref={composerTriggerRef}
-                  onClick={() => setComposerMode("chooser")}
+                  onClick={() => { quickTaskId.current = null; quickTaskSubmitted.current = false; setComposerError(""); setComposerMode("chooser"); }}
                 >
                   <CirclePlus />
                   Create
@@ -449,6 +479,7 @@ export function App() {
               {appRuntime.isDemo ? <DemoStoryPanel remaining={remaining} /> : <WeatherCard />}
 
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
+              {!taskCreation.ok && taskCreation.code === "actor-unavailable" && <OperationalState kind="restricted" title="Sign in to manage your work" detail={taskCreation.message} action={{label:"Open sign in",href:"#setup/users"}} />}
               <section className="section-head">
                 <div>
                   <h2>Today’s chores</h2>
@@ -468,8 +499,8 @@ export function App() {
                     data-demo-record-id={String(chore.id)}
                   >
                     <button
-                      aria-label={`${chore.done ? "Reopen" : "Complete"} ${chore.title}`}
-                      onClick={() => { const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); setChores(loadChores(initialChores)); }}
+                      aria-label={`${chore.done ? "Reopen" : taskNeedsCompletionDetails(chore) ? "Open work for" : "Complete"} ${chore.title}`}
+                      onClick={() => { if(!chore.done && taskNeedsCompletionDetails(chore)) { openTask(chore.id); return; } const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); setChores(loadChores(initialChores)); }}
                     >
                       {chore.done && <Check />}
                     </button>
@@ -485,7 +516,7 @@ export function App() {
 
               <MaintenanceOverview />
               <section className="section-head module-head"><div><h2>Upcoming events</h2><p>Standalone calendar events</p></div><a href="#calendar">Open calendar <ChevronRight /></a></section>
-              <div className="chores">{calendarEvents.filter(event=>event.startDate>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
+              <div className="chores">{calendarEvents.filter(event=>event.startDate>=dateOnlyFromLocalDate()).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
               <section className="section-head module-head">
                 <div>
                   <h2>Around the homestead</h2>
@@ -531,8 +562,13 @@ export function App() {
               <div className="quick-create-choices"><button type="button" className="control control-primary control-standard" onClick={() => setComposerMode("task")}><Check />Task<span>Work that needs to be completed</span></button><button type="button" className="control control-secondary control-standard" onClick={() => setComposerMode("event")}><CalendarDays />Calendar event<span>Something scheduled to happen</span></button></div>
               <div className="modal-actions"><button type="button" onClick={closeComposer}>Cancel</button></div>
             </> : composerMode === "task" ? <>
-              <span className="eyebrow">New task</span><h2 id="quick-task-composer-title">What needs doing?</h2><p>Title is required. If you do not choose a date, this task is due Today.</p><label>Task name<input autoFocus required value={newChore} onChange={(event) => setNewChore(event.target.value)} placeholder="e.g. Check pasture fence" maxLength={120} /></label>
-              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit">Create task</button></div>
+              <span className="eyebrow">New task</span><h2 id="quick-task-composer-title">What needs doing?</h2><p>Title is required. If you do not choose a date, this task is due Today.</p>
+              {!taskCreation.ok && <OperationalState kind="restricted" title="Task creation unavailable" detail={taskCreation.message} action={taskCreation.code === "actor-unavailable" ? {label:"Open sign in",href:"#setup/users"} : undefined} />}
+              <label>Task name<input autoFocus required value={newChore} onChange={(event) => setNewChore(event.target.value)} placeholder="e.g. Check pasture fence" maxLength={120} /></label>
+              <details><summary>Choose a different date</summary><label>Due date<input type="date" value={newChoreDate} onChange={event=>setNewChoreDate(event.target.value)}/></label></details>
+              {taskCreation.ok && <p>Recorded by {taskCreation.actor.displayName}. Assignment is optional and can be added in Tasks.</p>}
+              {composerError && <p role="alert" className="form-error">{composerError}</p>}
+              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit" disabled={!taskCreation.ok}>Create task</button></div>
             </> : <>
               <span className="eyebrow">New calendar event</span><h2 id="quick-event-composer-title">What is scheduled?</h2><label>Event title<input autoFocus required value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} placeholder="e.g. Farrier visit" maxLength={120} /></label><label>Date<input required type="date" value={newEventDate} onChange={(event) => setNewEventDate(event.target.value)} /></label><label><input type="checkbox" checked={newEventAllDay} onChange={(event) => setNewEventAllDay(event.target.checked)} /> All day</label>{!newEventAllDay && <label>Time<input type="time" value={newEventTime} onChange={(event) => setNewEventTime(event.target.value)} /></label>}
               <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit">Create event</button></div>

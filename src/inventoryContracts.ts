@@ -6,7 +6,7 @@ export type InventoryTransactionKind = "opening-balance" | "purchase" | "product
 export type InventoryDirection = "increase" | "decrease";
 export type InventoryRecordType = "inventory-item" | "inventory-lot" | "inventory-location" | "inventory-reservation" | "inventory-transaction";
 export type InventoryQuantity = { value: number; unit: string; dimension: InventoryQuantityKind; normalized: number };
-export type InventoryTransactionPayload = { id: string; kind: InventoryTransactionKind; direction: InventoryDirection; itemId: string; quantity: InventoryQuantity; occurredAt: string; lotId?: string | null; locationId?: string | null; reservationId?: string | null; correctionOfTransactionId?: string | null; documentId?: string | null };
+export type InventoryTransactionPayload = { id: string; kind: InventoryTransactionKind; direction: InventoryDirection; itemId: string; quantity: InventoryQuantity; occurredAt: string; lotId?: string | null; locationId?: string | null; reservationId?: string | null; correctionOfTransactionId?: string | null; documentId?: string | null; transferId?: string; reason?: string; expectedBalance?: number; observedBalance?: number };
 
 const prefix: Record<InventoryRecordType, string> = {
   "inventory-item": "inventory:item:", "inventory-lot": "inventory:lot:", "inventory-location": "inventory:location:", "inventory-reservation": "inventory:reservation:", "inventory-transaction": "inventory:transaction:",
@@ -17,6 +17,7 @@ const factors: Record<InventoryQuantityKind, Record<string, number>> = {
 };
 const incoming = new Set<InventoryTransactionKind>(["opening-balance", "purchase", "production", "transfer-in"]);
 const outgoing = new Set<InventoryTransactionKind>(["transfer-out", "consumption", "waste", "disposal"]);
+export const inventoryUnitsFor = (dimension: InventoryQuantityKind): string[] => Object.keys(factors[dimension]);
 
 export function inventoryRecordId(type: InventoryRecordType, stablePart: string) {
   const value = stablePart.trim();

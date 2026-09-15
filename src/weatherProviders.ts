@@ -26,6 +26,7 @@ async function coords(c: WeatherConfig) {
     u.searchParams.set("count", "1");
     u.searchParams.set("countryCode", "US");
     const r = await get(c.provider, u.toString());
+    if (!r.ok) throw new Error("Location lookup service is unavailable. Try again shortly; your saved location has not changed.");
     const d = (await r.json()) as { results?: Array<{ latitude: number; longitude: number; name: string; admin1?: string }> };
     if (r.ok && d.results?.[0]) return d.results[0];
   }

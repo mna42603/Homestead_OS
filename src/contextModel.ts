@@ -1,4 +1,5 @@
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 export const CONTEXT_REGISTRY_STORAGE_KEY = "hearthland.context.registry.v1";
 export const CONTEXT_SCHEMA_VERSION = 1;
 export const CONTEXT_PRODUCT_MODE = "single-farm-v1" as const;
@@ -76,6 +77,7 @@ export function loadContextRegistry(storage: Pick<Storage, "getItem" | "setItem"
   const registry = create();
   if (!(typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.writeDocument("context", CONTEXT_REGISTRY_STORAGE_KEY, "context-registry", registry))) {
     storage.setItem(CONTEXT_REGISTRY_STORAGE_KEY, JSON.stringify(registry));
+    if (create === createContextRegistry) rememberBootstrapDefault(storage, CONTEXT_REGISTRY_STORAGE_KEY);
   }
   return registry;
 }
@@ -153,7 +155,7 @@ export const BROWSER_CONTEXT_MIGRATION_TARGETS: ContextMigrationTarget[] = [
   { key: "hearthland.audit.v1", shape: "array" },
   { key: "hearthland.land.features.v1", shape: "array" },
   { key: "hearthland.garden.growing-areas.v2", shape: "document", collections: ["areas"] },
-  { key: "hearthland.garden.records.v1", shape: "document", collections: ["placements", "specimens", "plans", "riskObservations", "mitigationPlans"] },
+  { key: "hearthland.garden.records.v1", shape: "document", collections: ["placements", "specimens", "plans", "riskObservations", "mitigationPlans", "customPlants"] },
 ];
 
 export function migrateBrowserContextOwnership(storage: Pick<Storage, "getItem" | "setItem">, registry: ContextRegistry, targets = BROWSER_CONTEXT_MIGRATION_TARGETS) {

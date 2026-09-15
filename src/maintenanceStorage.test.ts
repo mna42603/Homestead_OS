@@ -1,5 +1,5 @@
-﻿// @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAsset, retireAsset, type AssetInput } from "./assetStorage";
 import { approveTaskCompletion, completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { getTask, listTasks, updateTask } from "./taskRepository";
@@ -7,7 +7,7 @@ import type { Participant } from "./participants";
 import { createMaintenancePlan, listMaintenanceCorrections, listMaintenanceHistory, listMaintenancePlans, listMeterReadings, recordMeterReading, synchronizeAssetMaintenance, synchronizeMaintenancePlan, updateMaintenancePlan, type MaintenanceInput } from "./maintenanceStorage";
 
 const owner: Participant = { id: "owner", accountId: "owner", displayName: "Owner", color: "#345", type: "owner", active: true, updatedAt: "", inactiveLabel: "Owner" };
-const context = { actorId: owner.id, participants: [owner], surface: "tasks" as const };
+const context = { actorId: owner.id, participants: [owner], surface: "tasks" as const, checkedSteps: ["Drain oil", "Refill"] };
 const assetInput = (name = "Utility tractor"): AssetInput => ({ categoryId: "tractors-power", subtypeId: "utility-tractor", assetTypeId: "utility-tractor", name, description: "", assetTag: "", manufacturer: "", model: "", serialNumber: "", vin: "", parentAssetId: null, relationshipType: null, currentLocationId: null, currentLocation: "", ownershipStatus: "owned", lifecycleStatus: "active", conditionRating: "good", acquisitionDate: "", acquisitionVendor: "", inServiceDate: "", acquisitionCostCents: null, currentEstimatedValueCents: null, attributes: {}, source: { owner: "property", recordId: null }, maintenanceRecordIds: [], receiptIds: [], documentIds: [] });
 function createTestAsset() { const result = createAsset(assetInput()); expect(result.ok).toBe(true); if (!result.ok) throw new Error(result.error.message); return result.value; }
 const planInput = (assetId: string, patch: Partial<MaintenanceInput> = {}): MaintenanceInput => ({ assetId, title: "Change engine oil", instructions: "Drain and replace oil.", intervalType: "calendar", intervalValue: 30, intervalUnit: "days", recurrenceAnchor: "2027-01-01", nextDueValue: null, nextDueDate: "2027-01-01", warningThreshold: 7, categoryId: "maintenance", priority: "normal", estimatedMinutes: 45, assigneeIds: [], visibility: "household", reminderMinutes: 1440, requiredParts: ["oil"], requiredTools: ["wrench"], checklist: ["Drain oil", "Refill"], enabled: true, verificationRequired: false, ...patch });
@@ -15,6 +15,16 @@ const planInput = (assetId: string, patch: Partial<MaintenanceInput> = {}): Main
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe("asset maintenance repository", () => {
+  it("records late-evening completion and the next service date in local calendar days", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 8, 13, 23, 30));
+    try {
+      const asset = createTestAsset();
+      expect(createMaintenancePlan(planInput(asset.id)).ok).toBe(true);
+      expect(completeTaskOccurrence(listTasks()[0].id, context).ok).toBe(true);
+      expect(listMaintenancePlans(asset.id)[0]).toMatchObject({ lastCompletedDate: "2026-09-13", nextDueDate: "2026-10-13" });
+    } finally { vi.useRealTimers(); }
+  });
   it("creates exactly one generated Task, updates untouched fields, and preserves Task overrides", () => {
     const asset = createTestAsset(), created = createMaintenancePlan(planInput(asset.id));
     expect(created.ok).toBe(true); if (!created.ok) return;

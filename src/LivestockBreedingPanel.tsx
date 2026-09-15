@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useState } from "react";
 import { Baby, Bird, CalendarRange, Egg, X } from "lucide-react";
 import { AccessibleDialog } from "./components/AccessibleDialog";
@@ -22,7 +23,7 @@ import "./livestockBreeding.css";
 import { listAssets, openAsset } from "./assetStorage";
 import { sessionLocationViewer } from "./landModel";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 
 export function LivestockBreedingPanel() {
   const animals = loadAnimalRecords();

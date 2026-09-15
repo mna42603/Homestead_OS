@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { allEvents, archiveEvent, createEvent, getEventByDedupKey, updateGeneratedEvent } from "./eventRepository";
 import { ensureTaskSchedule } from "./taskScheduleSync";
 import { createTask, getTaskByDedupKey, listTasks, updateTask } from "./taskRepository";
@@ -8,7 +9,7 @@ export type SourceSyncResult={ok:true;taskId:string|null;eventId:string|null;ded
 const sourceFields=["title","description","dueDate","dueTime","categoryId","recurrence","reminderMinutes","assigneeIds","visibility","verificationRequired","primaryAssetId","relatedAssetIds","sourceLocationId","workInstructions","requiredEquipment","requiredParts","checklist","priority","estimatedMinutes"];
 export const sourceDedupKey=(routine:SourceRoutine,output:"actionable"|"informational")=>[routine.source,routine.sourceRecordId,routine.sourceRoutineId,routine.sourceStageId??"-",output].join(":");
 const desired=(routine:SourceRoutine,output:"actionable"|"informational")=>routine.outputType===output||routine.outputType==="both";
-const isFuture=(date:string)=>!date||date>=new Date().toISOString().slice(0,10);
+const isFuture=(date:string)=>!date||date>=dateOnlyFromLocalDate(new Date());
 export function synchronizeSourceRoutine(routine:SourceRoutine):SourceSyncResult{
  if(!routine.sourceRecordId||!routine.sourceRoutineId||!routine.title.trim()||!routine.dueDate)return{ok:false,code:"malformed-source",message:"The source routine is missing a stable ID, title, or due date."};
  const taskKey=sourceDedupKey(routine,"actionable"),eventKey=sourceDedupKey(routine,"informational"),enabled=routine.enabled&&!routine.deleted;
@@ -16,7 +17,7 @@ export function synchronizeSourceRoutine(routine:SourceRoutine):SourceSyncResult
  if(enabled&&desired(routine,"actionable")){
   const controlled={title:routine.title.trim(),description:routine.description??"",detail:routine.description??"",dueDate:routine.dueDate,dueTime:routine.time??"",time:routine.time??"",categoryId:routine.category??"care",recurrence:routine.recurrence??"none",recurrenceIntervalDays:routine.intervalDays??null,recurrenceEndDate:routine.recurrenceEndDate??null,recurrenceCount:routine.recurrenceCount??null,reminderMinutes:routine.reminderMinutes??null,assigneeIds:routine.defaultAssigneeIds??[],visibility:routine.visibility??"household",verificationRequired:routine.verificationRequired??false,primaryAssetId:routine.primaryAssetId??null,relatedAssetIds:routine.relatedAssetIds??[],sourceLocationId:routine.sourceLocationId??null,workInstructions:routine.workInstructions??routine.description??"",requiredEquipment:routine.requiredEquipment??[],requiredParts:routine.requiredParts??[],checklist:routine.checklist??[],priority:routine.priority??"normal",estimatedMinutes:routine.estimatedMinutes??null,sourceEnabled:true,archived:false,status:"open" as const,syncStatus:"current" as const};
   if(!task)task=createTask({id:crypto.randomUUID(),occurrenceId:crypto.randomUUID(),done:false,tone:"sage",source:routine.source,sourceRecordId:routine.sourceRecordId,sourceRoutineId:routine.sourceRoutineId,sourceOutputType:routine.outputType,dedupKey:taskKey,generated:true,sourceControlledFields:sourceFields,userOverriddenFields:[],...controlled});
-  else{const patch=Object.fromEntries(Object.entries(controlled).filter(([name])=>!task!.userOverriddenFields.includes(name)));task=updateTask(task.id,{...patch,sourceOutputType:routine.outputType,sourceEnabled:true,syncStatus:task.userOverriddenFields.length?"overridden":"current"})??task}
+  else if(!task.done&&task.status!=="awaiting_verification"&&task.status!=="completed"){const patch=Object.fromEntries(Object.entries(controlled).filter(([name])=>!task!.userOverriddenFields.includes(name)));task=updateTask(task.id,{...patch,sourceOutputType:routine.outputType,sourceEnabled:true,syncStatus:task.userOverriddenFields.length?"overridden":"current"})??task}
   const linked=ensureTaskSchedule(task);if(!linked.ok)return{ok:false,code:"sync-conflict",message:linked.message};
  }else if(task&&!task.done&&isFuture(task.dueDate)){task=updateTask(task.id,{archived:true,status:"archived",sourceEnabled:false,syncStatus:"disabled",seriesArchived:true})??task;ensureTaskSchedule(task)}
  if(enabled&&desired(routine,"informational")){

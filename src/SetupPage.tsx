@@ -9,6 +9,7 @@ import { ExternalServicesPanel } from "./ExternalServicesPanel";
 import { UpdateCenter } from "./UpdateCenter";
 import { ConnectedAccessPanel } from "./ConnectedAccessPanel";
 import "./setupPage.css";
+import "./setupLayout.css";
 import { appRuntime } from "./demo/appMode";
 import { DemoUnavailable } from "./demo/DemoExperience";
 

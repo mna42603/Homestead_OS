@@ -2,6 +2,7 @@ import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 import { purposeIds, speciesIds } from "./livestockCatalog";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
@@ -216,7 +217,9 @@ export function initializeSettingsAuthority(storage: Pick<Storage, "getItem" | "
   }
   next.migratedLegacyKeys = [...new Set([...current.migratedLegacyKeys, ...pending])];
   next.updatedAt = stamp();
-  return write(storage, next);
+  const result = write(storage, next);
+  if (raw === null && legacyKeys.every(key => storage.getItem(key) === null)) rememberBootstrapDefault(storage, SETTINGS_STORAGE_KEY);
+  return result;
 }
 export const loadSettings = (storage: Pick<Storage, "getItem" | "setItem"> = localStorage) => initializeSettingsAuthority(storage);
 export function listModuleStates(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {

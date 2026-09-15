@@ -3,6 +3,7 @@ import { initializeContextAuthority } from "./contextModel";
 import { createLocation, type LocationInput } from "./landModel";
 import { assetStorageKeys, createAsset, findAssetBySource, initializeAssetRepository, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput } from "./assetStorage";
 import type { Participant, ParticipantType } from "./participants";
+import { assetRegistry } from "./assetConfig";
 
 class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> { values = new Map<string, string>(); writes = 0; getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.writes++; this.values.set(key, value); } }
 let storage: MemoryStorage;
@@ -12,6 +13,29 @@ const input = (name: string, extra: Partial<AssetInput> = {}): AssetInput => ({ 
 const participant = (id: string, type: ParticipantType): Participant => ({ id, accountId: id, displayName: id, color: "#000", type, active: true, updatedAt: "2026-01-01", inactiveLabel: id });
 
 describe("asset repository", () => {
+  it.each(assetRegistry.types)("creates, edits, retires, restores, and removes $id", type => {
+    const result = createAsset(input(`Synthetic ${type.name}`, { categoryId: type.categoryId, subtypeId: type.id, assetTypeId: type.id }), storage);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Asset creation failed");
+    const id = result.value.id;
+    expect(updateAsset(id, { name: `Edited ${type.name}` }, "Synthetic edit", storage).ok).toBe(true);
+    expect(retireAsset(id, "Synthetic retirement", storage).ok).toBe(true);
+    expect(restoreAsset(id, "Synthetic restore", storage).ok).toBe(true);
+    expect(protectedDeleteAsset(id, storage)).toMatchObject({ ok: false, error: { code: "protected" } });
+    expect(listAssets({}, storage).some(asset => asset.id === id)).toBe(true);
+    const removable = createAsset(input(`Unused ${type.name}`, { categoryId: type.categoryId, subtypeId: type.id, assetTypeId: type.id }), storage);
+    if (!removable.ok) throw new Error("Unused asset creation failed");
+    expect(protectedDeleteAsset(removable.value.id, storage).ok).toBe(true);
+    expect(listAssets({}, storage).some(asset => asset.id === removable.value.id)).toBe(false);
+  });
+  it.each(assetRegistry.ownership)("persists ownership option $id", option => {
+    const result = createAsset(input(`Synthetic ${option.id}`, { ownershipStatus: option.id }), storage);
+    expect(result).toMatchObject({ ok: true, value: { ownershipStatus: option.id } });
+  });
+  it.each(assetRegistry.lifecycle)("persists lifecycle option $id", option => {
+    const result = createAsset(input(`Synthetic ${option.id}`, { lifecycleStatus: option.id }), storage);
+    expect(result).toMatchObject({ ok: true, value: { lifecycleStatus: option.id } });
+  });
   it("idempotently migrates current and legacy Property records without shadow duplicates", () => {
     storage.setItem(assetStorageKeys.assets, JSON.stringify([{ id: "asset-existing", homesteadId: "local", assetTypeId: "utility-tractor", name: "Existing tractor", attributes: { model: "4020" } }]));
     storage.setItem(assetStorageKeys.legacyEquipment, JSON.stringify([{ id: 12, name: "Old tractor", kind: "tractor", makeModel: "Ford 8N", serialNumber: "SN-12" }, { id: "asset-existing", name: "Duplicate", kind: "tractor", makeModel: "", serialNumber: "" }]));

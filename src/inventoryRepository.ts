@@ -27,6 +27,7 @@ export class InventoryRepository {
   async createLot(farmContextId: string, input: { id: string; itemId: string; label: string }) { return this.write(farmContextId, [inventoryLotWrite(input)]); }
   async createLocation(farmContextId: string, input: { id: string; name: string; propertyLocationId?: string | null }) { return this.write(farmContextId, [inventoryLocationWrite(input)]); }
   async record(farmContextId: string, input: InventoryTransactionPayload) { return this.write(farmContextId, [inventoryTransactionWrite(input)]); }
+  async recordTogether(farmContextId: string, inputs: InventoryTransactionPayload[]) { return this.write(farmContextId, inputs.map(inventoryTransactionWrite)); }
   itemBalance(snapshot: InventorySnapshot, itemId: string) { return derivedInventoryBalance(snapshot.transactions, itemId); }
   lotBalance(snapshot: InventorySnapshot, lotId: string) { return snapshot.transactions.filter(transaction => transaction.lotId === lotId).reduce((total, transaction) => total + (transaction.direction === "increase" ? transaction.quantity.normalized : -transaction.quantity.normalized), 0); }
   private async records(farmContextId: string) {

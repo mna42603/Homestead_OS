@@ -17,6 +17,7 @@ export type WeatherObservation = Pick<
 > & { id: string };
 
 export type PlantWeatherSummary = {
+  unit: "°F" | "°C";
   observationCount: number;
   averageHigh: number | null;
   averageLow: number | null;
@@ -72,22 +73,24 @@ export function summarizeWeatherForPlants(
   history = readWeatherHistory(),
 ): PlantWeatherSummary {
   const recent = history.filter(
-    (item) => Date.now() - Date.parse(item.fetchedAt) <= 7 * 86_400_000,
+    (item) => Date.now() >= Date.parse(item.fetchedAt) && Date.now() - Date.parse(item.fetchedAt) <= 7 * 86_400_000 &&
+      [item.high, item.low, item.rainChance, item.windSpeed].every(Number.isFinite),
   );
   const fahrenheit = recent[0]?.unit !== "°C";
   const freeze = fahrenheit ? 32 : 0;
   const hot = fahrenheit ? 90 : 32;
-  const windy = fahrenheit ? 20 : 32;
   const average = (values: number[]) =>
     values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+  const temperature = (value: number, item: WeatherObservation) => item.unit === (fahrenheit ? "°F" : "°C") ? value : fahrenheit ? value * 9 / 5 + 32 : (value - 32) * 5 / 9;
   return {
+    unit: fahrenheit ? "°F" : "°C",
     observationCount: recent.length,
-    averageHigh: average(recent.map((item) => item.high)),
-    averageLow: average(recent.map((item) => item.low)),
+    averageHigh: average(recent.map((item) => temperature(item.high, item))),
+    averageLow: average(recent.map((item) => temperature(item.low, item))),
     rainRiskDays: recent.filter((item) => item.rainChance >= 50).length,
-    freezingNights: recent.filter((item) => item.low <= freeze).length,
-    hotDays: recent.filter((item) => item.high >= hot).length,
-    windyDays: recent.filter((item) => item.windSpeed >= windy).length,
+    freezingNights: recent.filter((item) => temperature(item.low, item) <= freeze).length,
+    hotDays: recent.filter((item) => temperature(item.high, item) >= hot).length,
+    windyDays: recent.filter((item) => item.windSpeed >= (item.windUnit === "mph" ? 20 : 32)).length,
   };
 }
 

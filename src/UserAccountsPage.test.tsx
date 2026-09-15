@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => {
     createAccount: vi.fn(),
     deactivateAccount: vi.fn(),
     logout: vi.fn(),
+    confirmAccountPassword: vi.fn(),
   };
 });
 
@@ -34,6 +35,7 @@ vi.mock("./userAccounts", () => ({
   createAccount: mocks.createAccount,
   deactivateAccount: mocks.deactivateAccount,
   logout: mocks.logout,
+  confirmAccountPassword: mocks.confirmAccountPassword,
 }));
 vi.mock("./identityManagementModel", () => ({ synchronizeAccountCache: vi.fn() }));
 vi.mock("./MembershipManagement", () => ({ MembershipManagement: () => null }));
@@ -52,6 +54,7 @@ beforeEach(() => {
   mocks.createAccount.mockReset().mockResolvedValue(mocks.account);
   mocks.deactivateAccount.mockReset().mockResolvedValue(undefined);
   mocks.logout.mockReset().mockResolvedValue(undefined);
+  mocks.confirmAccountPassword.mockReset().mockResolvedValue({ elevated_until: "2026-09-15" });
   document.body.innerHTML = "";
   host = document.createElement("div");
   document.body.append(host);
@@ -66,6 +69,21 @@ function setInput(input: HTMLInputElement, value: string) {
 }
 
 describe("account creation guidance", () => {
+  it("focuses deactivation confirmation and elevates before removing account access", async () => {
+    const other = { ...mocks.account, id: "other", display_name: "Other user", role: "employee" };
+    mocks.listAccounts.mockResolvedValueOnce([mocks.account, other]).mockResolvedValue([mocks.account, { ...other, active: false }]);
+    await act(async () => { root.render(<UserAccountsPage />); await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Deactivate Other user"]')!.click());
+    const form = document.querySelector<HTMLFormElement>('[aria-label="Confirm account deactivation"]')!, password = form.querySelector("input")!;
+    expect(document.activeElement).toBe(password);
+    await act(async () => setInput(password, "Synthetic-password"));
+    await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise(resolve => setTimeout(resolve, 0)); });
+    expect(mocks.confirmAccountPassword).toHaveBeenCalledWith("Synthetic-password");
+    expect(mocks.deactivateAccount).toHaveBeenCalledWith("other");
+    expect(mocks.confirmAccountPassword.mock.invocationCallOrder[0]).toBeLessThan(mocks.deactivateAccount.mock.invocationCallOrder[0]);
+    expect(document.querySelector('[aria-label="Confirm account deactivation"]')).toBeNull();
+    expect(document.body.textContent).toContain("history is retained");
+  });
   it("dismisses the account form with Escape", async () => {
     await act(async () => { root.render(<UserAccountsPage />); await new Promise((resolve) => setTimeout(resolve, 0)); });
     const add = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("Add account"))!;
@@ -97,6 +115,7 @@ describe("account creation guidance", () => {
     await act(async () => { setInput(inputs[0], "Taylor"); setInput(inputs[1], "taylor"); setInput(inputs[2], "correct-horse-battery"); });
     await act(async () => { document.querySelector<HTMLFormElement>(".account-modal")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); await new Promise((resolve) => setTimeout(resolve, 0)); });
     expect(mocks.createAccount).toHaveBeenCalled();
+    expect(mocks.confirmAccountPassword).toHaveBeenCalledOnce();
     expect(document.body.textContent).toContain("configured local account service");
     expect(document.body.textContent).not.toContain("VPN-connected device");
   });

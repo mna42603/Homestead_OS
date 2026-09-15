@@ -7,6 +7,23 @@ const viewports = [
   { name: "desktop-1366", width: 1366, height: 768 }, { name: "desktop-1440", width: 1440, height: 900 }, { name: "desktop-1920", width: 1920, height: 1080 },
 ];
 
+// These frontend journeys use deterministic API fixtures; they never require
+// or write to the household's running service. Unknown API calls are failures.
+test.beforeEach(async ({ page }) => {
+  await page.route("**/api/**", async route => {
+    const url = new URL(route.request().url());
+    const read = route.request().method() === "GET";
+    if (read && url.pathname === "/api/users") return route.fulfill({ json: [] });
+    if (read && url.pathname === "/api/auth/bootstrap-status") return route.fulfill({ json: { needs_owner: true } });
+    if (read && url.pathname === "/api/auth/me") return route.fulfill({ status: 401, json: { error: "Sign in required." } });
+    if (read && ["/api/backup-destinations", "/api/backups", "/api/restores", "/api/backup-policies", "/api/remote-backup-destinations"].includes(url.pathname)) return route.fulfill({ json: [] });
+    if (read && url.pathname === "/api/backup-health") return route.fulfill({ json: { status: "ok", databaseIntegrity: "ok", foreignKeyViolations: 0, destinationsUnavailable: 0, destinationsLowSpace: 0, missedSchedules: 0, missingAttachments: 0, orphanAttachmentMetadata: 0, orphanAttachmentFiles: 0, incompleteWrites: 0, activeIncompleteRuns: 0, storage: {} } });
+    if (read && url.pathname === "/api/documents") return route.fulfill({ json: [] });
+    if (read && url.pathname === "/api/entitlement") return route.fulfill({ json: { state: "invalid-recovery", coverageEndsAt: null, dataAccessGuarantee: "Local data, backup, export, restore, and recovery remain available." } });
+    throw new Error(`Missing browser API fixture: ${route.request().method()} ${url.pathname}`);
+  });
+});
+
 async function fixture(page: Page) {
   await page.addInitScript((value) => {
     if (sessionStorage.getItem("browser-fixture-initialized")) return;
@@ -20,7 +37,7 @@ async function visualFixture(page: Page) {
   await page.clock.install({ time: new Date("2026-08-04T12:00:00.000Z") });
   await fixture(page);
 }
-async function managerFixture(page: Page) {
+async function managerFixture(page: Page, withGardenArea = false) {
   const farmContextId = "farm:browser-qa", now = "2026-08-04T00:00:00.000Z", ownerId = "browser-qa-owner";
   const records: Array<Record<string, unknown>> = [];
   await page.route("**/api/data/context", route => route.fulfill({ json: { installationId: "installation:browser-qa", farmContextId } }));
@@ -42,14 +59,15 @@ async function managerFixture(page: Page) {
     const owner = new URL(route.request().url()).searchParams.get("owner");
     route.fulfill({ json: { items: records.filter(record => !owner || record.owner === owner), nextCursor: null, limit: 500 } });
   });
-  await page.addInitScript(({ farmContextId, now, ownerId, value }) => {
+  await page.addInitScript(({ farmContextId, now, ownerId, value, withGardenArea }) => {
     if (sessionStorage.getItem("browser-manager-fixture-initialized")) return;
     localStorage.clear(); sessionStorage.clear();
     const registry = { schemaVersion: 1, productMode: "single-farm-v1", installation: { id: "installation:browser-qa", label: "Browser fixture", createdAt: now }, households: [{ id: "household:browser-qa", installationId: "installation:browser-qa", name: "Browser household", status: "active", createdAt: now }], farms: [{ id: farmContextId, householdId: "household:browser-qa", name: "Browser farm", status: "active", createdAt: now, archivedAt: null }], properties: [{ id: "property:browser-qa", farmContextId, name: "Browser property", status: "active", createdAt: now, archivedAt: null }], memberships: [{ id: "membership:browser-qa", participantId: ownerId, farmContextId, roles: ["owner"], status: "active", createdAt: now, archivedAt: null }], activeFarmContextId: farmContextId, migratedLegacyAliases: ["local"], updatedAt: now };
     const account = { id: ownerId, username: "browser-owner", display_name: "Browser QA Owner", role: "owner", birth_date: null, sex: null, color: "#557a5a", permissions: { "*": "manage" }, active: true, created_at: now, updated_at: now };
     const identity = { schemaVersion: 1, farmContextId, accounts: { [ownerId]: { id: ownerId, status: "active", createdAt: now, updatedAt: now, username: account.username, role: account.role, permissions: account.permissions, displayName: account.display_name } }, participants: { [ownerId]: { id: ownerId, accountId: ownerId, farmContextId, displayName: account.display_name, color: account.color, type: "owner", status: "active", updatedAt: now, inactiveLabel: account.display_name } }, profiles: {}, migratedLegacyKeys: ["hearthland.participants.cache.v1", "hearthland.auth.account.v1"], updatedAt: now };
     localStorage.setItem("hearthland.context.registry.v1", JSON.stringify(registry)); localStorage.setItem("hearthland.identity.v1", JSON.stringify(identity)); localStorage.setItem("hearthland.homestead.profile.v1", JSON.stringify(value)); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(account)); sessionStorage.setItem("browser-manager-fixture-initialized", "true");
-  }, { farmContextId, now, ownerId, value: profile });
+    if (withGardenArea) localStorage.setItem("hearthland.garden.growing-areas.v2", JSON.stringify({ schemaVersion: 3, catalogVersion: "2026.07.19.4", migratedAt: now, catalogOverrides: [], areas: [{ id: "area:plant-trial", homesteadId: farmContextId, name: "Plant trial bed", description: "Synthetic browser fixture", typeId: "in-ground-garden", configurationSchemaVersion: 3, status: "active", shape: "rectangle", dimensions: { length: { value: 20, unit: "ft" }, width: { value: 4, unit: "ft" } }, quantity: 1, capacity: null, parentAreaId: null, mapLocationId: null, location: null, attributes: { sunlightHours: 8, soilPh: 6.5 }, tags: [], userOverrides: {}, createdAt: now, updatedAt: now, archivedAt: null, source: { kind: "user", sourceId: null } }] }));
+  }, { farmContextId, now, ownerId, value: profile, withGardenArea });
 }
 async function propertyExpenseFixture(page: Page) {
   await managerFixture(page);
@@ -69,6 +87,392 @@ function consoleAudit(page: Page) {
 }
 
 test.describe("critical production browser journeys", () => {
+  test("overnight homeschool records use saved learner names and cover progress, attendance, and evidence options", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production"); test.setTimeout(120_000);
+    await managerFixture(page);
+    await page.addInitScript(() => { const key = "hearthland.homestead.profile.v1", value = JSON.parse(localStorage.getItem(key)!); value.interests = [...new Set([...value.interests, "homeschooling"])]; localStorage.setItem(key, JSON.stringify(value)); });
+    await page.goto("/#homeschool"); await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByLabel("Family goals").fill("Synthetic daily reading"); await page.getByRole("button", { name: "Save household profile" }).click();
+    await page.getByRole("button", { name: "Add learner", exact: true }).click();
+    await page.getByRole("combobox", { name: "Participant", exact: true }).selectOption({ label: "Browser QA Owner" });
+    await page.getByRole("button", { name: "Create learner profile" }).click();
+    const panel = page.locator("section").filter({ has: page.getByRole("heading", { name: "Progress, evidence, and records", exact: true }) }).last();
+    const today = await page.evaluate(() => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; });
+    const models = ["completion", "time", "mastery", "grade", "competency", "narrative", "project"], confidence = ["not-rated", "emerging", "developing", "secure"];
+    for (const [index, model] of models.entries()) {
+      await panel.getByRole("button", { name: "Progress", exact: true }).click();
+      await expect(panel.getByRole("combobox", { name: "Learner", exact: true }).locator("option")).toHaveText("Browser QA Owner");
+      await panel.getByRole("combobox", { name: "Progress model", exact: true }).selectOption(model); await panel.getByRole("combobox", { name: "Confidence", exact: true }).selectOption(confidence[index % confidence.length]);
+      await expect(panel.getByLabel("Date", { exact: true })).toHaveValue(today);
+      await panel.getByLabel("Value", { exact: true }).fill(`Synthetic ${model}`); await panel.getByRole("button", { name: "Save", exact: true }).click();
+    }
+    for (const status of ["present", "field-learning", "excused", "absent"]) {
+      await panel.getByRole("button", { name: "Attendance", exact: true }).click(); await panel.getByRole("combobox", { name: "Status", exact: true }).selectOption(status); await panel.getByRole("button", { name: "Save", exact: true }).click();
+    }
+    for (const kind of ["work-sample", "photo", "file", "link", "note"]) {
+      await panel.getByRole("button", { name: "Evidence", exact: true }).click(); await panel.getByRole("combobox", { name: "Kind", exact: true }).selectOption(kind);
+      await panel.getByLabel("Label", { exact: true }).fill(`Synthetic ${kind}`); await panel.getByLabel("Local reference or link").fill("synthetic:local-evidence"); await panel.getByRole("button", { name: "Save", exact: true }).click();
+    }
+    await page.reload(); await expect(page.getByLabel("Family goals")).toHaveValue("Synthetic daily reading");
+    await expect(panel).toContainText("7 progress records"); await expect(panel).toContainText("4 attendance"); await expect(panel).toContainText("5 evidence items");
+    const downloads: string[] = []; page.on("download", download => downloads.push(download.suggestedFilename()));
+    await page.getByRole("button", { name: "Export records", exact: true }).click();
+    await expect.poll(() => downloads.length).toBe(2);
+    expect(downloads.some(name => name.endsWith(".json"))).toBe(true); expect(downloads.some(name => name.endsWith(".md"))).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 }); expect(await overflow(page)).toEqual([]);
+  });
+  test("overnight inventory exercises every quantity type, unit, and stock action", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production"); test.setTimeout(120_000);
+    await managerFixture(page, true); await page.goto("/#inventory");
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    const transactions: any[] = [];
+    page.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname === "/api/data/transactions") transactions.push(...(request.postDataJSON().writes ?? []).filter((write: any) => write.recordType === "inventory-transaction").map((write: any) => write.payload)); });
+    await page.getByRole("button", { name: "Add location", exact: true }).click();
+    await page.getByLabel("Storage location name").fill("Synthetic store"); await page.getByRole("button", { name: "Save location" }).click();
+    const types = [
+      { id: "count", canonical: "count", units: ["count", "dozen"] },
+      { id: "mass", canonical: "g", units: ["g", "kg", "oz", "lb"] },
+      { id: "volume", canonical: "liter", units: ["ml", "liter", "qt", "gal"] },
+      { id: "length", canonical: "ft", units: ["in", "ft", "m"] },
+    ];
+    for (const type of types) {
+      await page.getByRole("button", { name: "Add item", exact: true }).click();
+      await page.getByLabel("Item name", { exact: true }).fill(`Synthetic ${type.id}`);
+      await page.getByRole("combobox", { name: "Quantity type", exact: true }).selectOption(type.id);
+      await page.getByRole("button", { name: "Save item", exact: true }).click();
+      await expect(page.getByLabel("Inventory items")).toContainText(`Synthetic ${type.id}`);
+    }
+    for (const type of types) for (const unit of type.units) {
+      await page.getByRole("button", { name: "Record stock", exact: true }).click();
+      const form = page.locator(".inventory-transaction-form");
+      await form.getByRole("combobox", { name: "Item", exact: true }).selectOption({ label: `Synthetic ${type.id}` });
+      await expect(form.getByRole("combobox", { name: "Unit", exact: true })).toHaveValue(type.canonical);
+      expect(await form.getByRole("combobox", { name: "Unit", exact: true }).locator("option").evaluateAll(options => options.map(option => (option as HTMLOptionElement).value))).toEqual(type.units);
+      await form.getByRole("combobox", { name: "Unit", exact: true }).selectOption(unit);
+      await form.getByLabel("Amount", { exact: true }).fill("100");
+      await form.getByRole("button", { name: "Record transaction" }).click(); await expect(form).toHaveCount(0);
+    }
+    const actions = ["opening-balance", "purchase", "production", "transfer-out", "transfer-in", "consumption", "waste", "count-adjustment", "disposal"];
+    for (const action of actions) {
+      await page.getByRole("button", { name: "Record stock", exact: true }).click();
+      const form = page.locator(".inventory-transaction-form");
+      await form.getByRole("combobox", { name: "Item", exact: true }).selectOption({ label: "Synthetic count" });
+      await form.getByRole("combobox", { name: "Action", exact: true }).selectOption(action);
+      if (action === "count-adjustment") { await form.getByLabel("Observed stock", { exact: true }).fill("1"); await form.getByLabel("Reason for count").fill("Synthetic count review"); }
+      else await form.getByLabel("Amount", { exact: true }).fill("1");
+      await form.getByRole("button", { name: "Record transaction" }).click(); await expect(form).toHaveCount(0);
+    }
+    expect(new Set(transactions.map(transaction => transaction.kind))).toEqual(new Set(actions));
+    expect(transactions.filter(transaction => ["transfer-out", "consumption", "waste", "disposal", "count-adjustment"].includes(transaction.kind)).every(transaction => transaction.direction === "decrease")).toBe(true);
+    await page.reload(); await expect(page.getByLabel("Inventory items").locator("article")).toHaveCount(4);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.getByRole("button", { name: "Record stock", exact: true }).click(); expect(await overflow(page)).toEqual([]);
+  });
+  test("overnight minimum growing area saves without invented measurements and survives reload", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production");
+    const errors = consoleAudit(page); await fixture(page);
+    await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden");
+    await page.getByRole("button", { name: "Add growing area", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Add a growing area" });
+    await dialog.getByRole("button", { name: "Outdoor ground", exact: true }).click();
+    await dialog.getByRole("button", { name: "In-ground garden", exact: true }).click();
+    await dialog.locator('input[required]').fill("Synthetic first garden");
+    await expect(dialog.getByRole("checkbox", { name: /Add measurements and growing conditions later/ })).toBeChecked();
+    await dialog.getByRole("button", { name: "Save growing area", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Synthetic first garden/ }).first()).toBeVisible();
+    expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
+  });
+
+  test("overnight manual expense reuses the entered total and saves without OCR", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production");
+    const errors = consoleAudit(page); await fixture(page); await page.goto("/#property");
+    const form = page.locator(".receipt-panel");
+    await form.getByLabel("Vendor", { exact: true }).fill("Synthetic farm supply");
+    await form.getByLabel("Total", { exact: true }).fill("12.34");
+    await expect(form.locator(".allocation-editor").getByLabel("Amount", { exact: true })).toHaveValue("12.34");
+    await form.getByRole("checkbox", { name: /I checked the expense details/ }).check();
+    await form.getByRole("button", { name: "Save confirmed transaction" }).click();
+    await expect(page.locator(".expense-history")).toContainText("Synthetic farm supply");
+    await page.reload(); await expect(page.locator(".expense-history")).toContainText("Synthetic farm supply");
+    expect(errors).toEqual([]);
+  });
+  test("public plant collections search cover crops, calculate frost dates, and reuse sourced plants", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Uses authoritative farm fixture.");
+    test.setTimeout(90_000);
+    const errors = consoleAudit(page);
+    await managerFixture(page, true);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/#garden");
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Plant library", exact: true }).click();
+    await expect(page.getByRole("button", { name: "All plants & cover crops", exact: true })).toHaveAttribute("aria-pressed", "true");
+    const catalog = page.getByRole("region", { name: "Public plant reference catalog" });
+    await expect(catalog.getByRole("heading", { name: "18,112 matching records" })).toBeVisible({ timeout: 30_000 });
+    await catalog.getByRole("combobox", { name: "Plant group", exact: true }).selectOption("cover-crop");
+    await catalog.getByRole("combobox", { name: "Reference source", exact: true }).selectOption("openplantdb");
+    await expect(catalog.getByRole("heading", { name: "343 matching records" })).toBeVisible();
+    await catalog.getByRole("searchbox", { name: "Search plants", exact: true }).fill("winter rye");
+    await catalog.locator(".plant-planting-list button").filter({ has: page.getByText("Winter Rye (Cereal Rye)", { exact: true }) }).click();
+    const detail = catalog.getByRole("region", { name: "Selected public plant" });
+    await detail.getByLabel("First fall frost", { exact: true }).fill("2026-10-20");
+    await detail.getByLabel("Sowing date", { exact: true }).fill("2026-09-10");
+    await expect(detail).toContainText("2026-09-08 → 2026-11-03");
+    await expect(detail).toContainText("2026-09-15 → 2026-09-20");
+    await expect(detail).toContainText("A growth milestone is not a termination recommendation");
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = "auto"; window.scrollTo({ top: 0, behavior: "instant" }); });
+    await page.screenshot({ path: testInfo.outputPath("public-cover-crop-tablet.png"), fullPage: true, animations: "disabled" });
+    await detail.getByRole("button", { name: "Use this plant", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Winter Rye (Cereal Rye)", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Record a planting", exact: true }).click();
+    await page.getByLabel("Planting date", { exact: true }).fill("2026-09-10");
+    await page.getByRole("button", { name: "Save planting", exact: true }).click();
+    await page.getByLabel("Supplier or source name").fill("Cover crop cooperative");
+    await page.getByRole("button", { name: "Save planting source", exact: true }).click();
+    await page.getByRole("button", { name: "All plants & cover crops", exact: true }).click();
+    await catalog.getByRole("combobox", { name: "Collection", exact: true }).selectOption("taxonomy");
+    await expect(catalog.getByRole("heading", { name: "48,994 matching records" })).toBeVisible({ timeout: 30_000 });
+    await catalog.getByRole("searchbox", { name: "Search plants", exact: true }).fill("Abutilon americanum");
+    await catalog.locator(".plant-planting-list button").first().click();
+    await expect(detail).toContainText("No germination, growth, harvest, or frost timing is supplied");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    expect(await overflow(page)).toEqual([]);
+    await page.screenshot({ path: testInfo.outputPath("public-taxonomy-phone.png"), fullPage: true, animations: "disabled" });
+    await page.reload();
+    await page.getByRole("button", { name: "Plant library", exact: true }).click();
+    await page.getByRole("button", { name: /My plantings/ }).click();
+    await expect(page.locator(".plant-planting-list")).toContainText("Winter Rye (Cereal Rye)");
+    await expect(page.locator(".plant-planting-list")).toContainText("Cover crop cooperative");
+    expect(errors).toEqual([]);
+  });
+  test("plant library retains custom plants, source revisions, and harvest comparisons after reload", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Authoritative data fixture; demo catalog parity is checked separately.");
+    test.setTimeout(90_000);
+    const errors = consoleAudit(page);
+    await managerFixture(page, true);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.goto("/#garden");
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: "Plant library", exact: true }).click();
+    const library = page.locator(".plant-library");
+    await library.getByRole("button", { name: "Plants 19", exact: true }).click();
+    await expect(library.getByRole("heading", { name: "Tomato", exact: true })).toBeVisible();
+    await expect.poll(() => library.locator(".plant-hero img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("plant-library-tablet.png"), fullPage: true });
+    await library.getByRole("button", { name: "Add your own plant" }).click();
+    await library.getByLabel("Plant name", { exact: true }).fill("Family winter squash");
+    await library.getByLabel("Variety or cultivar").fill("Grandma's seed");
+    await library.getByRole("textbox", { name: "Growing notes", exact: true }).fill("Saved from the healthiest 2025 plants.");
+    await library.getByRole("button", { name: "Save plant", exact: true }).click();
+    await library.getByRole("button", { name: "Edit plant", exact: true }).click();
+    await library.getByRole("textbox", { name: "Growing notes", exact: true }).fill("Saved from 2025; allow room for vines.");
+    await library.getByRole("button", { name: "Save plant", exact: true }).click();
+    await expect(library.getByText("Your plant · revision 2", { exact: true })).toBeVisible();
+    await library.getByRole("button", { name: "Record a planting", exact: true }).click();
+    await library.getByLabel("Planting date", { exact: true }).fill("2026-05-10");
+    await library.getByLabel("Number planted", { exact: true }).fill("4");
+    await library.getByRole("button", { name: "Save planting", exact: true }).click();
+    await library.getByLabel("Supplier or source name").fill("Family seed reserve");
+    await library.getByLabel("Seed or plant lot").fill("2025-SQUASH-A");
+    await library.getByRole("button", { name: "Save planting source", exact: true }).click();
+    await library.getByLabel("Result date", { exact: true }).fill("2026-08-25");
+    await library.getByLabel("Harvest amount").fill("12");
+    await library.getByRole("button", { name: "Save result", exact: true }).click();
+    await library.getByLabel("Known supplier").selectOption("");
+    await library.getByLabel("Supplier or source name").fill("Neighbor's saved seed");
+    await library.getByLabel("Reason for this revision").fill("Corrected packet label for remaining observations");
+    await library.getByRole("button", { name: "Save new source revision" }).click();
+    await library.getByRole("button", { name: "Compare suppliers", exact: true }).click();
+    const original = library.locator(".plant-comparison-card").filter({ has: page.getByRole("heading", { name: "Family seed reserve", exact: true }) });
+    await expect(original).toContainText("12 kg");
+    await expect(original).toContainText("3 kg");
+    for (const width of [1024, 768, 390]) {
+      await page.setViewportSize({ width, height: width === 768 ? 1024 : 844 });
+      expect(await overflow(page)).toEqual([]);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({ path: testInfo.outputPath(`plant-comparison-${width}.png`), fullPage: true, animations: "disabled" });
+    }
+    await page.reload();
+    await page.getByRole("button", { name: "Plant library", exact: true }).click();
+    await library.getByRole("button", { name: /My plantings/ }).click();
+    await library.locator(".plant-planting-list button").filter({ hasText: "Family winter squash" }).click();
+    await expect(library.getByRole("heading", { name: "Source revision 2" })).toBeVisible();
+    await expect(library.locator(".plant-history")).toContainText("12 kg");
+    await expect(library.locator(".plant-history")).toContainText("Source v1");
+    expect(await overflow(page)).toEqual([]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: testInfo.outputPath("planting-source-phone.png"), fullPage: true, animations: "disabled" });
+    expect(errors).toEqual([]);
+  });
+  test("bundled plant profiles are available offline in demo compositions", async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    test.skip(testInfo.project.name === "production", "Production covered by the complete planting journey.");
+    if (testInfo.project.name === "hosted-demo") await page.route("**/__demo/access/session", route => route.fulfill({ json: { state: "authenticated", testerAccessId: "plant-fixture", alias: "Plant-tester", sessionExpiresAt: "2099-01-01T00:00:00Z", accessRoundId: "plant-round", checkedAt: "2026-09-09T00:00:00Z" } }));
+    await page.goto("/#garden");
+    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByRole("button", { name: /I understand/ }).click();
+    await page.getByRole("button", { name: "Plant library", exact: true }).click();
+    await page.getByRole("button", { name: "Plants 19", exact: true }).click();
+    await expect(page.locator(".plant-card")).toHaveCount(19);
+    await expect.poll(() => page.locator(".plant-hero img").evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await page.getByRole("button", { name: "All plants & cover crops", exact: true }).click();
+    const catalog = page.getByRole("region", { name: "Public plant reference catalog" });
+    await expect(catalog.getByRole("heading", { name: "18,112 matching records" })).toBeVisible({ timeout: 30_000 });
+    await catalog.getByRole("combobox", { name: "Collection", exact: true }).selectOption("taxonomy");
+    await expect(catalog.getByRole("heading", { name: "48,994 matching records" })).toBeVisible({ timeout: 30_000 });
+    await page.context().setOffline(true);
+    await catalog.getByRole("combobox", { name: "Collection", exact: true }).selectOption("growing");
+    await catalog.getByRole("searchbox", { name: "Search plants", exact: true }).fill("winter rye");
+    await expect(catalog.locator(".plant-planting-list button").first()).toBeVisible();
+    await page.getByRole("button", { name: /Add your own plant/ }).click();
+    await page.getByLabel("Plant name", { exact: true }).fill("Demo saved pumpkin");
+    await page.getByRole("button", { name: "Save plant", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Demo saved pumpkin", exact: true })).toBeVisible();
+    await page.context().setOffline(false);
+  });
+  test("weather scenes animate conditions and respect reduced motion", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Synthetic weather fixtures only.");
+    await managerFixture(page);
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto('/#setup/weather');
+    await page.getByRole('button',{name:'Skip',exact:true}).click();
+    await page.route('**/api/data/records/external-consent*', route => route.fulfill({status:404,json:{error:'Not found'}}));
+    await page.goto('/#setup/external');
+    const provider = page.locator('.external-provider').filter({hasText:'National Weather Service ·'}).first();
+    await provider.getByRole('checkbox').check();
+    await provider.getByRole('button',{name:'Approve',exact:true}).click();
+    await page.goto('/#setup/weather');
+    await page.locator('.weather-settings-page input[type="checkbox"]').first().focus();
+    await page.keyboard.press('Space');
+    await page.getByRole('button',{name:'Save settings',exact:true}).click();
+    await expect(page.getByText('Settings saved locally.',{exact:true})).toBeVisible();
+    for (const [code,condition] of [[0,'sunny'],[2,'partly-cloudy'],[3,'cloudy'],[61,'rain'],[75,'snow'],[95,'storm'],[45,'fog']] as const) {
+      await page.evaluate(weatherCode => localStorage.setItem('hearthland.weather.forecast.v1',JSON.stringify({provider:'nws',temperature:72,unit:'°F',high:78,low:58,weatherCode,fetchedAt:new Date().toISOString(),stale:false})),code);
+      await page.goto('/#calendar');
+      await page.getByRole('button',{name:'Tablet view',exact:true}).click();
+      await expect(page.locator('.weather-scene')).toHaveAttribute('data-condition',condition);
+      expect(await page.locator('.weather-scene').evaluate(root => [...root.querySelectorAll('*')].some(el => getComputedStyle(el).animationName !== 'none'))).toBeTruthy();
+      await page.locator('.animated-weather').screenshot({path:testInfo.outputPath(`weather-${condition}.png`)});
+      await page.emulateMedia({reducedMotion:'reduce'});
+      expect(await page.locator('.weather-scene').evaluate(root => [...root.querySelectorAll('*')].every(el => getComputedStyle(el).animationName === 'none'))).toBeTruthy();
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await page.getByRole('button',{name:'Exit tablet view',exact:true}).click();
+    }
+  });
+  test("household display shows real events and chores and supports day and remote navigation", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Uses synthetic authenticated data.");
+    test.setTimeout(90_000);
+    await managerFixture(page);
+    await page.clock.install({ time: new Date("2026-09-08T15:00:00Z") });
+    await page.setViewportSize({width:1024,height:768});
+    await page.goto("/#calendar");
+    await page.getByRole("button", {name:"Skip",exact:true}).click();
+    await page.getByRole("button", {name:"Plan event work",exact:true}).click();
+    let dialog = page.getByRole("dialog", {name:"Plan an event and its work"});
+    await dialog.getByRole("textbox", {name:"Title"}).fill("Harvest supper");
+    await dialog.getByLabel("First preparation Task").fill("Pick herbs for supper");
+    await dialog.getByLabel("Days before / after event").fill("0");
+    await dialog.getByRole("button", {name:"Save event",exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", {name:"Create event",exact:true}).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("textbox", {name:"Title"}).fill("A walk through the garden");
+    await dialog.getByRole("button", {name:"Save event",exact:true}).click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole("button", {name:"Tablet view",exact:true}).click();
+    await expect(page.locator(".display-agenda")).toContainText("Harvest supper");
+    await expect(page.locator(".display-chores")).toContainText("Pick herbs for supper");
+    await page.getByRole("button", {name:"Today",exact:true}).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("button", {name:"Next",exact:true})).toBeFocused();
+    for (const viewport of [{width:1024,height:768},{width:768,height:1024},{width:1920,height:1080},{width:390,height:844},{width:900,height:540}]) {
+      await page.setViewportSize(viewport);
+      expect(await overflow(page)).toEqual([]);
+      expect(await page.locator('.second-screen').evaluate(el => Math.abs(el.getBoundingClientRect().height - window.innerHeight))).toBeLessThanOrEqual(1);
+      expect(await page.locator('.display-clock').evaluate(el => el.getBoundingClientRect().top)).toBeLessThan(80);
+      const scrollingPanels = await page.locator('.second-screen').evaluate(root => [root,...root.querySelectorAll('.display-home,.display-planner,.display-agenda,.display-chores,.animated-weather,.animated-weather-copy')].filter(el => el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 1).map(el => ({name:el.className,height:el.clientHeight,content:el.scrollHeight})));
+      expect(scrollingPanels).toEqual([]);
+      await page.screenshot({path:testInfo.outputPath(`household-display-${viewport.width}.png`),fullPage:true});
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.getByRole('button',{name:'Next events',exact:true}).click();
+    await expect(page.locator('.display-agenda')).toContainText('A walk through the garden');
+    await page.getByRole('button',{name:'Chores · 1',exact:true}).click();
+    await expect(page.locator('.display-chore')).toBeVisible();
+    await page.getByRole('button',{name:'Calendar · 2',exact:true}).click();
+    await page.getByRole("button", {name:"Wednesday, September 9",exact:true}).click();
+    await expect(page.locator(".display-agenda")).not.toContainText("Harvest supper");
+    await page.getByRole("button", {name:"Create event",exact:true}).click();
+    await expect(page.getByRole("dialog").locator('input[type="date"]').first()).toHaveValue("2026-09-09");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", {name:"Create event",exact:true})).toBeFocused();
+  });
+  test("tablet calendar and module settings remain usable in both tablet orientations", async ({ page }, testInfo) => {
+    test.setTimeout(90_000);
+    test.skip(testInfo.project.name !== "production", "Uses an authenticated synthetic household.");
+    await managerFixture(page);
+    for (const viewport of [{ width: 1024, height: 768 }, { width: 768, height: 1024 }]) {
+      await page.setViewportSize(viewport);
+      await page.goto("/#calendar");
+      const skipIntro = page.getByRole("button", { name: "Skip", exact: true });
+      if (viewport.width === 1024) await skipIntro.click();
+      await page.getByRole("button", { name: "Tablet view", exact: true }).click();
+      await expect(page.locator(".calendar-tablet")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Everyone", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const calendar = page.locator(".calendar-tablet");
+      await expect(calendar.getByRole("button", { name: "Next", exact: true })).toHaveCSS("min-height", "56px");
+      await calendar.getByRole("button", { name: "Next", exact: true }).click();
+      await calendar.getByRole("button", { name: "Today", exact: true }).click();
+      expect(await overflow(page)).toEqual([]);
+      await page.screenshot({ path: testInfo.outputPath(`tablet-calendar-${viewport.width}.png`), fullPage: true });
+      await page.getByRole("button", { name: "Exit tablet view", exact: true }).click();
+      await expect(page.locator(".calendar-tablet")).toHaveCount(0);
+      for (const scope of ["livestock", "garden", "property"]) {
+        await page.goto(`/#${scope}/settings`);
+        await page.locator(".settings-readiness-open").first().click();
+        const tabs = page.getByRole("tab");
+        for (let index = 0; index < await tabs.count(); index++) {
+          await tabs.nth(index).click();
+          await expect(page.getByRole("tabpanel")).toBeVisible();
+          expect(await overflow(page)).toEqual([]);
+          const small = await page.locator(".module-settings-page").evaluate(root => Array.from(root.querySelectorAll("button,select")).filter(e => e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 44).map(e => e.textContent));
+          expect(small).toEqual([]);
+        }
+        await page.screenshot({ path: testInfo.outputPath(`settings-${scope}-${viewport.width}.png`), fullPage: true });
+      }
+    }
+  });
+  test("all setup tabs keep labels, forms, and actions aligned", async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    if (testInfo.project.name === "hosted-demo") await page.route("**/__demo/access/session", route => route.fulfill({ json: { state: "authenticated", testerAccessId: "layout-fixture", alias: "Layout-tester", sessionExpiresAt: "2099-01-01T00:00:00Z", accessRoundId: "layout-round", checkedAt: "2026-09-07T00:00:00Z" } }));
+    await fixture(page);
+    const routes = ["profile", "land", "weather", "external", "users", "backup", "network", "updates"];
+    for (const viewport of viewports.filter(value => [320, 390, 768, 1366].includes(value.width))) {
+      await page.setViewportSize(viewport);
+      for (const route of routes) {
+        await page.goto(`/#setup/${route}`);
+        const selected = page.locator(`.setup-tabs a[href="#setup/${route}"]`);
+        await expect(selected).toHaveAttribute("aria-current", "page");
+        await expect(page.locator(".setup-tab-content")).toBeVisible();
+        const skip = page.getByRole("button", { name: "Skip", exact: true });
+        if (await skip.isVisible()) await skip.click();
+        const acknowledge = page.getByRole("button", { name: /I understand/ });
+        if (await acknowledge.isVisible()) await acknowledge.click();
+        const issues = await page.evaluate(() => {
+          const root = document.querySelector(".setup-workspace")!;
+          const visible = (element: Element) => element.getBoundingClientRect().width > 0 && element.getBoundingClientRect().height > 0;
+          return {
+            hiddenLabels: [...root.querySelectorAll(".setup-tabs a span")].filter(element => !visible(element)).length,
+            overflow: [...root.querySelectorAll("input, select, textarea, button, .setup-tabs a, section, article")].filter(visible).filter(element => element.getBoundingClientRect().right > window.innerWidth + 1).map(element => element.tagName + "." + element.className).slice(0, 8),
+            smallActions: [...root.querySelectorAll("button, .setup-tabs a")].filter(visible).filter(element => element.getBoundingClientRect().height < 43).map(element => element.textContent?.trim()).slice(0, 8),
+          };
+        });
+        expect(issues, `${route} at ${viewport.width}px`).toEqual({ hiddenLabels: 0, overflow: [], smallActions: [] });
+        if ([390, 1366].includes(viewport.width)) await page.screenshot({ path: testInfo.outputPath(`setup-${route}-${viewport.width}.png`), fullPage: true });
+      }
+    }
+  });
   test("shell routes remain contained across the required viewport matrix", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page);
@@ -81,6 +485,15 @@ test.describe("critical production browser journeys", () => {
       await page.goBack(); await expect(page.getByRole("heading", { name: /Welcome to Browser QA Homestead/ })).toBeVisible();
     }
     expect(errors).toEqual([]);
+  });
+
+  test("setup opens External services without granting provider consent", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Provider consent belongs to the installed application.");
+    await fixture(page); await page.goto("/#setup/profile");
+    await page.getByRole("navigation", { name: "Homestead setup sections" }).getByRole("link", { name: "External services" }).click();
+    await expect(page).toHaveURL(/#setup\/external$/);
+    await expect(page.getByRole("heading", { name: "External services & consent" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Approve", exact: true }).first()).toBeDisabled();
   });
 
   test("primary navigation keeps hash, active state, keyboard activation, and route focus synchronized", async ({ page }, testInfo) => {
@@ -158,7 +571,8 @@ test.describe("critical production browser journeys", () => {
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 768, height: 1024 }); await page.goto("/#tasks");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click(); await expect(walkthrough).toHaveCount(0);
     const trigger = page.getByRole("button", { name: "Create task" }); await expect(trigger).toBeVisible(); await trigger.click();
-    const dialog = page.getByRole("dialog", { name: "Plan the work" }); await expect(dialog.getByLabel("Due date")).toHaveValue(new Date().toISOString().slice(0, 10));
+    const today = await page.evaluate(() => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; });
+    const dialog = page.getByRole("dialog", { name: "Plan the work" }); await expect(dialog.getByLabel("Due date")).toHaveValue(today);
     const title = dialog.getByRole("textbox", { name: "Title" }); await title.fill("Browser-only task"); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Tasks create, open, complete, and preserve an auditable lifecycle", async ({ page }, testInfo) => {
@@ -239,7 +653,7 @@ test.describe("critical production browser journeys", () => {
     const results = page.getByRole("region", { name: "Search results" }); const garden = results.getByRole("link", { name: "Garden" }); await expect(results).toBeVisible(); await expect(garden).toBeVisible(); await garden.click(); await expect(page).toHaveURL(/#garden$/); await expect(results).toHaveCount(0);
     await page.goto("/#overview"); await search.fill("garden"); await expect(results).toBeVisible(); const whatsNew = page.getByRole("button", { name: /Open What/ }); await whatsNew.click(); const walkthrough = page.getByRole("dialog"); await expect(walkthrough).toBeVisible(); await expect(results).toHaveCount(1); await page.keyboard.press("Escape"); await expect(walkthrough).toHaveCount(0); await expect(results).toBeVisible();
     await search.press("Escape"); await expect(results).toHaveCount(0); await expect(search).toHaveValue("");
-    await search.fill("no-browser-match"); await expect(page.getByRole("status")).toContainText("No available destinations match"); await search.press("Escape"); await expect(results).toHaveCount(0);
+    await search.fill("no-browser-match"); await expect(results.getByRole("status")).toContainText("No available destinations match"); await search.press("Escape"); await expect(results).toHaveCount(0);
     const notifications = page.getByRole("button", { name: "Notifications" }); await notifications.click();
     const panel = page.getByRole("region", { name: "Notifications and service health" }); await expect(panel).toBeVisible();
     await page.keyboard.press("Escape"); await expect(panel).toHaveCount(0); expect(await overflow(page)).toEqual([]);
@@ -252,6 +666,7 @@ test.describe("critical production browser journeys", () => {
     await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 }); await expect(page.evaluate(() => visualViewport?.scale ?? 1)).resolves.toBeGreaterThanOrEqual(1.9); await expect(page.locator(".app-shell-header")).toBeVisible(); await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 }); await cdp.send("Emulation.setDeviceMetricsOverride", { width: 195, height: 422, deviceScaleFactor: 1, mobile: false }); await expect(page.evaluate(() => innerWidth)).resolves.toBe(195); expect(await overflow(page)).toEqual([]); const create = page.getByRole("button", { name: "Create task or event" }); await expect(create).toBeVisible(); await create.click(); const dialog = page.getByRole("dialog"); await expect(dialog).toContainText("What do you want to create?"); await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(create).toBeFocused(); await cdp.send("Emulation.clearDeviceMetricsOverride"); expect(errors).toEqual([]);
   });
   test("retains the final #325 primary-route visual UAT pack", async ({ page }, testInfo) => {
+    test.setTimeout(120_000); // 24 full-page captures and route transitions per composition.
     test.skip(!["production", "demo"].includes(testInfo.project.name), "Primary-route visual pack covers production and browser-local demo; hosted demo has its dedicated composition gate.");
     await visualFixture(page);
     const routes = ["overview", "setup/profile", "tasks", "calendar", "livestock", "garden", "property", "weather-history"];
@@ -260,6 +675,13 @@ test.describe("critical production browser journeys", () => {
       await page.setViewportSize(viewport);
       for (const route of routes) {
         await page.goto(`/#${route}`);
+        if (testInfo.project.name === "demo") {
+          const walkthrough = page.getByRole("button", { name: "Skip", exact: true });
+          if (await walkthrough.isVisible()) await walkthrough.click();
+          const acknowledge = page.getByRole("button", { name: /I understand/ });
+          if (await acknowledge.isVisible()) await acknowledge.click();
+        }
+        await expect(page.getByRole("dialog")).toHaveCount(0);
         await expect(page).toHaveScreenshot(`uat-${testInfo.project.name}-${viewport.name}-${route.replace("/", "-")}.png`, { fullPage: true, maxDiffPixels: 100 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
       }
@@ -340,4 +762,3 @@ test.describe("critical production browser journeys", () => {
     const dialog = page.getByRole("dialog"); await expect(dialog).toBeVisible(); await dialog.getByRole("button", { name: "Next" }).press("Enter"); await expect(dialog).toContainText("Tasks are for work"); await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
 });
-

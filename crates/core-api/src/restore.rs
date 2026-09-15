@@ -141,13 +141,30 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/restores/{id}/rollback", post(rollback_restore))
 }
 
+pub(crate) async fn recover_interrupted(database: &SqlitePool) -> Result<u64, sqlx::Error> {
+    Ok(sqlx::query("UPDATE restore_runs SET status='failed', report_json=NULL, error_message='Recovery was interrupted. Its completion could not be verified. Use the recorded safety backup to roll back.' WHERE status='applying'")
+        .execute(database).await?.rows_affected())
+}
+
+async fn mark_failed(database: &SqlitePool, id: &str) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE restore_runs SET status='failed', report_json=NULL, error_message=COALESCE(error_message, 'Recovery did not finish. Use the recorded safety backup to roll back.') WHERE id=? AND status='applying'")
+        .bind(id).execute(database).await?;
+    Ok(())
+}
+
 async fn list_restores(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Json<Vec<serde_json::Value>>> {
     backup::manager_and_farm(&state, &headers).await?;
     let rows: Vec<(String,)> = sqlx::query_as(
-        "SELECT report_json FROM restore_runs WHERE report_json IS NOT NULL ORDER BY created_at DESC LIMIT 50",
+        "SELECT CASE WHEN status='failed' THEN json_object(
+          'restoreId',id,'status',status,'mode',mode,'sourceBackupId',source_backup_id,
+          'safetyBackupPath',safety_backup_path,'rollbackAvailable',json(CASE WHEN safety_backup_path IS NOT NULL THEN 'true' ELSE 'false' END),
+          'restoredRecords',NULL,'restoredAttachments',NULL,'keptCurrentConflicts',NULL,
+          'foreignKeyViolations',NULL,'missingAttachments',NULL,'ownerMemberships',NULL,
+          'migrationFrom',migration_from,'migrationTo',migration_to,'errorMessage',error_message)
+         ELSE report_json END FROM restore_runs WHERE report_json IS NOT NULL OR status='failed' ORDER BY created_at DESC LIMIT 50",
     )
     .fetch_all(&state.database)
     .await
@@ -216,8 +233,7 @@ async fn preview_restore(
         }
     }
     let archive = PathBuf::from(&request.archive_path);
-    let payload = backup::read_restore_payload(&archive, &request.passphrase)
-        .map_err(restore_validation_error)?;
+    let payload = read_available_backup(&archive, &request.passphrase)?;
     let source_farm = payload
         .manifest
         .farm_context_ids()
@@ -228,6 +244,21 @@ async fn preview_restore(
     let workspace = prepare_workspace(&state, &restore_id, &payload.database).await?;
     let source = open_source(&workspace).await?;
     validate_source(&source, &source_farm).await?;
+    if request.mode == RestoreMode::Selected {
+        let mut documents_present = false;
+        for owner in &request.selected_owners {
+            for (database, context) in [(&source, &source_farm), (&state.database, &farm)] {
+                let linked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM document_links WHERE farm_context_id=? AND owner=?)")
+                    .bind(context).bind(owner).fetch_one(database).await.map_err(auth::internal_error)?;
+                documents_present |= linked;
+            }
+        }
+        if documents_present {
+            source.close().await;
+            cleanup_workspace(&workspace);
+            return Err(selected_documents_error());
+        }
+    }
     let conflicts = if request.mode == RestoreMode::Selected {
         classify_conflicts(
             &state.database,
@@ -247,13 +278,18 @@ async fn preview_restore(
         &request.selected_owners,
     )
     .await?;
-    let attachment_count = count_selected(
-        &source,
-        "attachment_metadata",
-        &source_farm,
-        &request.selected_owners,
-    )
-    .await?;
+    let attachment_count = if request.mode == RestoreMode::Selected {
+        count_selected(
+            &source,
+            "attachment_metadata",
+            &source_farm,
+            &request.selected_owners,
+        )
+        .await?
+    } else {
+        // The archive includes shared document blobs as well as legacy attachments.
+        payload.attachments.len() as i64
+    };
     source.close().await;
     cleanup_workspace(&workspace);
     let confirmation = payload.manifest.backup_id().to_owned();
@@ -320,9 +356,7 @@ async fn apply_restore(
             ));
         }
     }
-    let payload =
-        backup::read_restore_payload(Path::new(&row.source_archive_path), &request.passphrase)
-            .map_err(restore_validation_error)?;
+    let payload = read_available_backup(Path::new(&row.source_archive_path), &request.passphrase)?;
     if payload.manifest.backup_id() != row.source_backup_id {
         return Err(auth::api_error(
             StatusCode::CONFLICT,
@@ -338,12 +372,19 @@ async fn apply_restore(
         &id,
     )
     .await?;
-    sqlx::query("UPDATE restore_runs SET status = 'applying', safety_backup_path = ? WHERE id = ?")
+    let claimed = sqlx::query("UPDATE restore_runs SET status = 'applying', safety_backup_path = ? WHERE id = ? AND status='previewed'")
         .bind(safety.to_string_lossy().as_ref())
         .bind(&id)
         .execute(&state.database)
         .await
         .map_err(auth::internal_error)?;
+    if claimed.rows_affected() != 1 {
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "This restore is already running or has finished.",
+        ));
+    }
+    let result = async {
     let workspace = prepare_workspace(&state, &id, &payload.database).await?;
     let source = open_source(&workspace).await?;
     validate_source(&source, &row.source_farm_context_id).await?;
@@ -432,6 +473,13 @@ async fn apply_restore(
     ).bind(serde_json::to_string(&report).map_err(auth::internal_error)?).bind(&id)
       .execute(&state.database).await.map_err(auth::internal_error)?;
     Ok(Json(report))
+    }.await;
+    if result.is_err() {
+        mark_failed(&state.database, &id)
+            .await
+            .map_err(auth::internal_error)?;
+    }
+    result
 }
 
 async fn rollback_restore(
@@ -441,8 +489,11 @@ async fn rollback_restore(
     Json(request): Json<RollbackRequest>,
 ) -> ApiResult<Json<RecoveryReport>> {
     backup::manager_and_farm(&state, &headers).await?;
+    auth::require_elevation(&state, &headers).await?;
     let row = restore_row(&state.database, &id).await?;
-    if row.status != "complete" || request.confirmation != format!("ROLLBACK {}", id) {
+    if !matches!(row.status.as_str(), "complete" | "failed")
+        || request.confirmation != format!("ROLLBACK {}", id)
+    {
         return Err(auth::api_error(
             StatusCode::CONFLICT,
             "Rollback confirmation or state is invalid.",
@@ -452,8 +503,16 @@ async fn rollback_restore(
         .safety_backup_path
         .clone()
         .ok_or_else(|| auth::api_error(StatusCode::CONFLICT, "No safety backup is recorded."))?;
-    let payload = backup::read_restore_payload(Path::new(&safety), &request.passphrase)
-        .map_err(restore_validation_error)?;
+    let payload = read_available_backup(Path::new(&safety), &request.passphrase)?;
+    let claimed = sqlx::query("UPDATE restore_runs SET status='applying',report_json=NULL,error_message=NULL WHERE id=? AND status=?")
+        .bind(&id).bind(&row.status).execute(&state.database).await.map_err(auth::internal_error)?;
+    if claimed.rows_affected() != 1 {
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "This recovery is already running or has finished.",
+        ));
+    }
+    let result = async {
     let source_farm = payload
         .manifest
         .farm_context_ids()
@@ -465,6 +524,7 @@ async fn rollback_restore(
     let farm = crate::context::active_farm_context(&state.database)
         .await
         .map_err(auth::internal_error)?;
+    stage_attachments(&state, &format!("{}-rollback", id), &payload.attachments)?;
     apply_database(
         &state,
         &workspace,
@@ -475,7 +535,6 @@ async fn rollback_restore(
         &HashMap::new(),
     )
     .await?;
-    stage_attachments(&state, &format!("{}-rollback", id), &payload.attachments)?;
     let restored_attachments =
         commit_attachments(&state, &format!("{}-rollback", id), &payload.attachments)?;
     cleanup_workspace(&workspace);
@@ -509,6 +568,13 @@ async fn rollback_restore(
         .bind(serde_json::to_string(&report).map_err(auth::internal_error)?).bind(&id)
         .execute(&state.database).await.map_err(auth::internal_error)?;
     Ok(Json(report))
+    }.await;
+    if result.is_err() {
+        mark_failed(&state.database, &id)
+            .await
+            .map_err(auth::internal_error)?;
+    }
+    result
 }
 
 async fn restore_row(database: &SqlitePool, id: &str) -> ApiResult<RestoreRow> {
@@ -521,6 +587,10 @@ async fn restore_row(database: &SqlitePool, id: &str) -> ApiResult<RestoreRow> {
 }
 
 async fn prepare_workspace(state: &AppState, id: &str, database: &[u8]) -> ApiResult<PathBuf> {
+    require_recovery_space(
+        Path::new(&state.data_directory),
+        (database.len() as u64).saturating_mul(2),
+    )?;
     let root = PathBuf::from(&state.data_directory)
         .join(".restore-staging")
         .join(id.replace(':', "-"));
@@ -748,6 +818,20 @@ async fn apply_full(
             "The installation context changed after preview; full restore was not applied.",
         ));
     }
+    // Farm identity travels with its records. Browser-derived record IDs, payloads,
+    // history and source links all embed it; changing only the partition column
+    // makes a successful transfer invisible to a fresh client.
+    let current_farm: String = sqlx::query_scalar("SELECT id FROM farm_contexts")
+        .fetch_one(&mut **transaction)
+        .await
+        .map_err(auth::internal_error)?;
+    if current_farm != target_farm && current_farm != source_farm {
+        return Err(auth::api_error(
+            StatusCode::CONFLICT,
+            "The active farm changed after preview.",
+        ));
+    }
+    let target_farm = current_farm.as_str();
     for table in [
         "data_record_history",
         "change_journal",
@@ -881,6 +965,27 @@ async fn apply_full(
             .fetch_one(&mut **transaction)
             .await
             .map_err(auth::internal_error)?;
+    if target_farm != source_farm {
+        // Include local operational tables (destinations, policies, checkpoints)
+        // so their references remain valid. Identifiers come only from SQLite's
+        // own schema and are quoted; values remain bound parameters.
+        let tables: Vec<String> = sqlx::query_scalar(
+            "SELECT m.name FROM sqlite_master m WHERE m.type='table' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) p WHERE p.name='farm_context_id')",
+        ).fetch_all(&mut **transaction).await.map_err(auth::internal_error)?;
+        for table in tables {
+            let quoted = table.replace('"', "\"\"");
+            sqlx::query(&format!(
+                "UPDATE \"{quoted}\" SET farm_context_id=? WHERE farm_context_id=?"
+            ))
+            .bind(source_farm)
+            .bind(target_farm)
+            .execute(&mut **transaction)
+            .await
+            .map_err(auth::internal_error)?;
+        }
+        sqlx::query("UPDATE farm_contexts SET id=?, name=(SELECT name FROM restore_source.farm_contexts WHERE id=?) WHERE id=?")
+            .bind(source_farm).bind(source_farm).bind(target_farm).execute(&mut **transaction).await.map_err(auth::internal_error)?;
+    }
     Ok((count, 0))
 }
 
@@ -910,6 +1015,10 @@ async fn copy_full_tables(
     Ok(())
 }
 
+fn selected_documents_error() -> (StatusCode, Json<auth::ErrorResponse>) {
+    auth::api_error(StatusCode::CONFLICT, "Selected recovery cannot safely restore shared documents. Use full replacement to restore records and their evidence together. No records were changed.")
+}
+
 async fn apply_selected(
     transaction: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     target: &str,
@@ -917,6 +1026,16 @@ async fn apply_selected(
     owners: &[String],
     resolutions: &HashMap<String, String>,
 ) -> ApiResult<(i64, i64)> {
+    // Recheck in the write transaction: documents may have been linked after
+    // preview. Never silently restore a record while skipping its evidence.
+    for owner in owners {
+        let linked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM document_links WHERE farm_context_id=? AND owner=?) OR EXISTS(SELECT 1 FROM restore_source.document_links WHERE farm_context_id=? AND owner=?)")
+            .bind(target).bind(owner).bind(source).bind(owner)
+            .fetch_one(&mut **transaction).await.map_err(auth::internal_error)?;
+        if linked {
+            return Err(selected_documents_error());
+        }
+    }
     let mut restored = 0;
     let mut kept = 0;
     for owner in owners {
@@ -1025,11 +1144,34 @@ async fn selected_attachment_paths(
     Ok(paths)
 }
 
+fn validate_recovery_space(available: u64, working_bytes: u64) -> ApiResult<()> {
+    let required = working_bytes.saturating_add(16 * 1024 * 1024);
+    if available < required {
+        return Err(auth::api_error(StatusCode::INSUFFICIENT_STORAGE, "There is not enough free space in the homestead data folder for recovery. Free space and try again; keep the backup and safety backup."));
+    }
+    Ok(())
+}
+
+fn require_recovery_space(root: &Path, working_bytes: u64) -> ApiResult<()> {
+    let available = fs4::available_space(root).map_err(|_| {
+        auth::api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The recovery data folder's free space could not be checked.",
+        )
+    })?;
+    validate_recovery_space(available, working_bytes)
+}
+
 fn stage_attachments(
     state: &AppState,
     id: &str,
     attachments: &[(String, Vec<u8>)],
 ) -> ApiResult<()> {
+    let bytes = attachments.iter().fold(0u64, |total, (_, bytes)| {
+        total.saturating_add(bytes.len() as u64)
+    });
+    // Account for both staged bytes and their final copy on the same volume.
+    require_recovery_space(Path::new(&state.data_directory), bytes.saturating_mul(2))?;
     let root = PathBuf::from(&state.data_directory)
         .join(".restore-staging")
         .join(id.replace(':', "-"))
@@ -1091,6 +1233,20 @@ fn cleanup_workspace(database_path: &Path) {
     }
 }
 
+fn read_available_backup(path: &Path, passphrase: &str) -> ApiResult<backup::RestorePayload> {
+    let metadata = fs::metadata(path).map_err(|error| auth::api_error(
+        if error.kind() == std::io::ErrorKind::NotFound { StatusCode::NOT_FOUND } else { StatusCode::SERVICE_UNAVAILABLE },
+        "The backup file is unavailable. Reconnect its destination or choose another saved backup, then try again.",
+    ))?;
+    if !metadata.is_file() {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "Choose an encrypted backup file, not a folder.",
+        ));
+    }
+    backup::read_restore_payload(path, passphrase).map_err(restore_validation_error)
+}
+
 fn restore_validation_error(_: String) -> (StatusCode, Json<auth::ErrorResponse>) {
     auth::api_error(
         StatusCode::UNPROCESSABLE_ENTITY,
@@ -1123,6 +1279,71 @@ mod tests {
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
     use tempfile::TempDir;
+
+    #[test]
+    fn recovery_space_accounts_for_staging_and_reserve() {
+        let reserve = 16 * 1024 * 1024;
+        assert_eq!(
+            validate_recovery_space(reserve + 99, 100).unwrap_err().0,
+            StatusCode::INSUFFICIENT_STORAGE
+        );
+        assert!(validate_recovery_space(reserve + 100, 100).is_ok());
+        assert!(validate_recovery_space(u64::MAX - 1, u64::MAX).is_err());
+    }
+
+    #[test]
+    fn missing_archive_is_distinguished_from_damaged_archive() {
+        let directory = tempfile::tempdir().unwrap();
+        let missing = directory.path().join("missing.age");
+        let error = read_available_backup(&missing, "synthetic passphrase")
+            .err()
+            .unwrap();
+        assert_eq!(error.0, StatusCode::NOT_FOUND);
+        assert!(error.1.error.contains("unavailable"));
+        fs::write(&missing, b"damaged synthetic archive").unwrap();
+        assert_eq!(
+            read_available_backup(&missing, "synthetic passphrase")
+                .err()
+                .unwrap()
+                .0,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            read_available_backup(directory.path(), "synthetic passphrase")
+                .err()
+                .unwrap()
+                .0,
+            StatusCode::BAD_REQUEST
+        );
+    }
+
+    #[tokio::test]
+    async fn restart_marks_only_unfinished_recovery_failed_and_retains_safety_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = file_database(&directory.path().join("restart.sqlite")).await;
+        for status in ["previewed", "applying", "complete", "rolled-back"] {
+            sqlx::query("INSERT INTO restore_runs(id,source_archive_path,source_backup_id,source_installation_id,source_farm_context_id,mode,status,migration_from,migration_to,safety_backup_path) VALUES(?, 'synthetic.age','backup:test','installation:test','farm:test','full',?,5,5,'safety.age')")
+                .bind(status).bind(status).execute(&database).await.unwrap();
+        }
+        assert_eq!(recover_interrupted(&database).await.unwrap(), 1);
+        assert_eq!(recover_interrupted(&database).await.unwrap(), 0);
+        let row: (String, String, String) = sqlx::query_as(
+            "SELECT status,safety_backup_path,error_message FROM restore_runs WHERE id='applying'",
+        )
+        .fetch_one(&database)
+        .await
+        .unwrap();
+        assert_eq!(row.0, "failed");
+        assert_eq!(row.1, "safety.age");
+        assert!(row.2.contains("interrupted"));
+        let unchanged: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM restore_runs WHERE id=status")
+                .fetch_one(&database)
+                .await
+                .unwrap();
+        assert_eq!(unchanged, 3);
+        database.close().await;
+    }
 
     async fn file_database(path: &Path) -> SqlitePool {
         let database = SqlitePoolOptions::new()
@@ -1181,6 +1402,56 @@ mod tests {
         .expect("seed history should insert");
 
         farm
+    }
+
+    #[tokio::test]
+    async fn selected_restore_rechecks_document_links_before_changing_records() {
+        for linked_in_source in [true, false] {
+            let directory = tempfile::tempdir().unwrap();
+            let source_path = directory.path().join("source.sqlite");
+            let source = file_database(&source_path).await;
+            let target = file_database(&directory.path().join("target.sqlite")).await;
+            let source_farm =
+                seed_owner_and_record(&source, "user:source", r#"{"title":"backup"}"#).await;
+            let target_farm =
+                seed_owner_and_record(&target, "user:target", r#"{"title":"current"}"#).await;
+            let (linked_database, linked_farm) = if linked_in_source {
+                (&source, &source_farm)
+            } else {
+                (&target, &target_farm)
+            };
+            sqlx::query("INSERT INTO documents(id,farm_context_id,privacy_class,category) VALUES('document:guard',?,'household','evidence')")
+                .bind(linked_farm).execute(linked_database).await.unwrap();
+            sqlx::query("INSERT INTO document_links(id,document_id,farm_context_id,owner,record_id) VALUES('link:guard','document:guard',?,'tasks','record:restore')")
+                .bind(linked_farm).execute(linked_database).await.unwrap();
+            source.close().await;
+            let state = AppState {
+                database: target,
+                client: reqwest::Client::new(),
+                data_directory: directory.path().to_string_lossy().into_owned(),
+            };
+            let error = apply_database(
+                &state,
+                &source_path,
+                &target_farm,
+                &source_farm,
+                &RestoreMode::Selected,
+                &["tasks".to_owned()],
+                &HashMap::new(),
+            )
+            .await
+            .unwrap_err();
+            assert_eq!(error.0, StatusCode::CONFLICT);
+            assert!(error.1.error.contains("shared documents"));
+            let unchanged: String = sqlx::query_scalar(
+                "SELECT payload_json FROM data_records WHERE id='record:restore'",
+            )
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+            assert_eq!(unchanged, r#"{"title":"current"}"#);
+            state.database.close().await;
+        }
     }
 
     #[test]
@@ -1292,7 +1563,7 @@ mod tests {
             "SELECT COUNT(*) FROM context_memberships m JOIN users u ON u.id=m.user_id
              WHERE m.farm_context_id=? AND u.role='owner' AND m.status='active'",
         )
-        .bind(&target_farm)
+        .bind(&source_farm)
         .fetch_one(&state.database)
         .await
         .expect("authorization should remain valid");
@@ -1414,7 +1685,7 @@ mod tests {
             "SELECT COUNT(*) FROM data_record_history
              WHERE farm_context_id=? AND record_id='record:restore'",
         )
-        .bind(&target_farm)
+        .bind(&source_farm)
         .fetch_one(&state.database)
         .await
         .expect("restored history should be queryable");

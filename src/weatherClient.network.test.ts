@@ -9,6 +9,11 @@ const config: WeatherConfig = { enabled:true, provider:"open_meteo", locationMod
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
 
 describe("Weather network privacy", () => {
+  it("reports a service failure separately from an unmatched location", async () => {
+    recordProviderConsent("open_meteo");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("Unavailable", { status: 503 }));
+    await expect(fetchOpenMeteo(config, true)).rejects.toThrow("Location lookup service is unavailable");
+  });
   it("geocodes a regional location instead of transmitting saved exact coordinates", async () => {
     recordProviderConsent("open_meteo");
     const fetcher = vi.spyOn(globalThis, "fetch")

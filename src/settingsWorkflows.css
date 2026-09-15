@@ -1,4 +1,43 @@
 .settings-workflows{display:grid;gap:1rem}.settings-workflows>*{min-width:0}
+.module-settings-page{width:100%;min-width:0}
+.module-settings-page .page-title{margin-bottom:24px}
+.module-settings-page .page-title p{font-size:14px;line-height:1.5;max-width:70ch}
+.module-settings-page .settings-workflows{gap:24px}
+.module-settings-page .module-settings-header,.module-settings-page .settings-readiness{padding:20px}
+.module-settings-page .module-settings-header>div{min-width:0}
+.module-settings-page .module-settings-header>.control{flex:none}
+.module-settings-page .settings-readiness-open{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,180px);gap:20px;align-items:start;padding:16px;text-align:left;white-space:normal}
+.module-settings-page .settings-readiness-open strong{white-space:normal;line-height:1.45;font-size:13px;text-align:right}
+.module-settings-page .settings-readiness-open b{font-size:15px;line-height:1.4}
+.module-settings-page :is(.module-settings-header p,.settings-readiness p,.settings-readiness-open small,.module-settings-configuration p,.settings-linked-workflow p,.settings-later-note){font-size:14px;line-height:1.5}
+.module-settings-page .settings-readiness-actions{gap:10px}
+.module-settings-page .settings-readiness-actions button{min-height:44px;padding:10px 14px}
+.module-settings-page .module-settings-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow:visible;padding:4px 0 12px}
+.module-settings-page .module-settings-tabs button{white-space:normal;min-height:52px;line-height:1.4;padding:10px}
+.module-settings-page .settings-workflow-card>:is(label,.settings-linked-workflow,.settings-later-note){display:grid;gap:8px;margin:20px;min-width:0}
+.module-settings-page .settings-workflow-card>label{font-size:14px;font-weight:600}
+.module-settings-page .settings-workflow-card>label small{font-size:13px;font-weight:400;line-height:1.45;color:var(--muted)}
+.module-settings-page .settings-workflow-card>label select{width:100%;min-height:48px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;background:white}
+.module-settings-page .setup-save{margin:0;padding:16px 0;border-top:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.module-settings-page .setup-save button{min-height:48px}
+@media(max-width:760px){.module-settings-page .settings-readiness-open{grid-template-columns:minmax(0,1fr);gap:10px}.module-settings-page .settings-readiness-open strong{text-align:left}.module-settings-page .module-settings-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.module-settings-page .module-settings-header{align-items:stretch;flex-direction:column}.module-settings-page .module-settings-header,.module-settings-page .settings-readiness{padding:16px}.module-settings-page .settings-readiness-actions button{flex:1}.module-settings-page .settings-workflow-card>:is(label,.settings-linked-workflow,.settings-later-note){margin:16px}.module-settings-page .settings-workflow-card>label select{font-size:16px}}
+.settings-workflows .settings-workflow-card{padding:0}
+.settings-workflow-card>:is(.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid){margin:20px}
+.settings-workflows .settings-workflow-card>h3{margin:24px 20px 12px}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice){display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;gap:12px;min-width:0;min-height:60px;padding:16px;text-align:left;line-height:1.45}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>input[type=checkbox]{width:20px;height:20px;min-height:20px;margin:1px 0 0;align-self:start}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>span{font-size:14px;overflow-wrap:anywhere}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice) small{font-size:13px;line-height:1.45}
+.settings-workflows .settings-choice{align-items:center}
+.settings-workflows .settings-choice>input[type=checkbox]{align-self:center;margin:0}
+.settings-workflows .settings-choice>svg{display:none}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice):has(input:checked){border-color:var(--primary,#2f5d50);background:color-mix(in srgb,var(--primary,#2f5d50) 7%,white)}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice):focus-within{outline:2px solid var(--primary,#2f5d50);outline-offset:2px}
+.settings-workflows .settings-module em{grid-column:2;font-size:11px;justify-self:start}
+.settings-workflows .settings-date-grid{gap:20px}
+.settings-workflows .settings-date-grid label{font-size:14px;line-height:1.45}
+.settings-workflows .settings-date-grid small{font-size:13px;line-height:1.45}
+@media(max-width:680px){.settings-workflow-card>:is(.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid){margin:16px}.settings-workflows .settings-workflow-card>h3{margin:24px 16px 12px}.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice){padding:14px}.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>span{font-size:15px}}
 .settings-workflow-card h3{margin:1.25rem 0 .65rem;font-size:1rem}
 .settings-module-grid,.settings-toggle-grid,.settings-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
 .settings-module,.settings-toggle,.settings-choice{display:flex;align-items:flex-start;gap:.7rem;padding:.8rem;border:1px solid var(--line,#d9ded7);border-radius:.8rem;background:var(--surface,#fff);cursor:pointer}

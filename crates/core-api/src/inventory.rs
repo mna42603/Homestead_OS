@@ -1,8 +1,8 @@
 use crate::{auth, data_platform::WriteRecord};
+#[cfg(test)]
 use axum::http::StatusCode;
 use serde_json::Value;
 use sqlx::{Sqlite, Transaction};
-use std::collections::HashMap;
 
 const ITEM: &str = "inventory-item";
 const LOT: &str = "inventory-lot";
@@ -75,6 +75,17 @@ pub(crate) fn validate_write(write: &WriteRecord) -> Result<(), String> {
             optional_reference(payload, "locationId", "inventory:location:")?;
             optional_reference(payload, "reservationId", "inventory:reservation:")?;
             let kind = required_text(payload, "kind")?;
+            let direction = required_text(payload, "direction")?;
+            if !matches!(direction, "increase" | "decrease")
+                || (matches!(
+                    kind,
+                    "opening-balance" | "purchase" | "production" | "transfer-in"
+                ) && direction != "increase")
+                || (matches!(kind, "transfer-out" | "consumption" | "waste" | "disposal")
+                    && direction != "decrease")
+            {
+                return Err("The stock direction does not match this action.".to_owned());
+            }
             if !matches!(
                 kind,
                 "opening-balance"
@@ -91,7 +102,9 @@ pub(crate) fn validate_write(write: &WriteRecord) -> Result<(), String> {
                 return Err("An inventory transaction kind is invalid.".to_owned());
             }
             quantity(payload)?;
-            required_text(payload, "occurredAt")?;
+            chrono::DateTime::parse_from_rfc3339(required_text(payload, "occurredAt")?).map_err(
+                |_| "Stock transactions need a valid date and time with timezone.".to_owned(),
+            )?;
             if kind == "correction" {
                 let prior = reference(
                     payload,
@@ -104,7 +117,10 @@ pub(crate) fn validate_write(write: &WriteRecord) -> Result<(), String> {
                             .to_owned(),
                     );
                 }
-            } else if payload.get("correctionOfTransactionId").is_some() {
+            } else if payload
+                .get("correctionOfTransactionId")
+                .is_some_and(|v| !v.is_null())
+            {
                 return Err(
                     "Only a correction transaction can reference a prior transaction.".to_owned(),
                 );
@@ -115,157 +131,16 @@ pub(crate) fn validate_write(write: &WriteRecord) -> Result<(), String> {
     Ok(())
 }
 
-/// Rejects broken aggregate links in the same atomic transaction or in the active
-/// farm context. This prevents a transaction from inventing a lot, item, location,
-/// or reservation reference while still permitting an item and its opening lot to
-/// be created together.
+#[path = "inventory_operations.rs"]
+mod operations;
+
 pub(crate) async fn validate_transaction(
     transaction: &mut Transaction<'_, Sqlite>,
     farm: &str,
     writes: &[WriteRecord],
 ) -> auth::ApiResult<()> {
-    let proposed: HashMap<&str, &str> = writes
-        .iter()
-        .filter(|write| write.owner == "inventory")
-        .map(|write| (write.id.as_str(), write.record_type.as_str()))
-        .collect();
-    for write in writes.iter().filter(|write| write.owner == "inventory") {
-        let payload = object(&write.payload, "Inventory payload")
-            .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
-        for (id, record_type) in references(write.record_type.as_str(), payload) {
-            if proposed.get(id).copied() == Some(record_type) {
-                continue;
-            }
-            let exists: i64 = sqlx::query_scalar(
-                "SELECT COUNT(*) FROM data_records WHERE id = ? AND farm_context_id = ? AND owner = 'inventory' AND record_type = ? AND status = 'active'",
-            )
-            .bind(id)
-            .bind(farm)
-            .bind(record_type)
-            .fetch_one(&mut **transaction)
-            .await
-            .map_err(auth::internal_error)?;
-            if exists == 0 {
-                return Err(auth::api_error(
-                    StatusCode::BAD_REQUEST,
-                    format!("Inventory reference {id} was not found in this farm."),
-                ));
-            }
-        }
-    }
-    validate_ledger_balances(transaction, farm, writes).await?;
-    Ok(())
+    operations::validate(transaction, farm, writes).await
 }
-
-async fn validate_ledger_balances(
-    transaction: &mut Transaction<'_, Sqlite>,
-    farm: &str,
-    writes: &[WriteRecord],
-) -> auth::ApiResult<()> {
-    let historical: Vec<String> = sqlx::query_scalar(
-        "SELECT payload_json FROM data_records WHERE farm_context_id = ? AND owner = 'inventory' AND record_type = 'inventory-transaction' AND status = 'active'",
-    )
-    .bind(farm)
-    .fetch_all(&mut **transaction)
-    .await
-    .map_err(auth::internal_error)?;
-    let mut balances = HashMap::<String, f64>::new();
-    for raw in historical {
-        let payload: Value = serde_json::from_str(&raw).map_err(auth::internal_error)?;
-        apply_balance(
-            &mut balances,
-            object(&payload, "Stored inventory transaction")
-                .map_err(|message| auth::api_error(StatusCode::CONFLICT, message))?,
-        )?;
-    }
-    for write in writes
-        .iter()
-        .filter(|write| write.owner == "inventory" && write.record_type == STOCK_TRANSACTION)
-    {
-        apply_balance(
-            &mut balances,
-            object(&write.payload, "Inventory transaction")
-                .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?,
-        )?;
-    }
-    Ok(())
-}
-
-fn apply_balance(
-    balances: &mut HashMap<String, f64>,
-    payload: &serde_json::Map<String, Value>,
-) -> auth::ApiResult<()> {
-    let item_id = reference(payload, "itemId", "inventory:item:")
-        .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
-    let amount = payload
-        .get("quantity")
-        .and_then(Value::as_object)
-        .and_then(|quantity| quantity.get("normalized"))
-        .and_then(Value::as_f64)
-        .ok_or_else(|| {
-            auth::api_error(
-                StatusCode::BAD_REQUEST,
-                "Inventory transaction quantity is invalid.",
-            )
-        })?;
-    let direction = required_text(payload, "direction")
-        .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
-    let delta = if direction == "increase" {
-        amount
-    } else {
-        -amount
-    };
-    apply_bucket(balances, format!("item:{item_id}"), delta)?;
-    if let Some(Value::String(lot_id)) = payload.get("lotId") {
-        apply_bucket(balances, format!("lot:{lot_id}"), delta)?;
-    }
-    Ok(())
-}
-
-fn apply_bucket(
-    balances: &mut HashMap<String, f64>,
-    bucket: String,
-    delta: f64,
-) -> auth::ApiResult<()> {
-    let next = balances.get(&bucket).copied().unwrap_or(0.0) + delta;
-    if next < -0.000_001 {
-        return Err(auth::api_error(
-            StatusCode::CONFLICT,
-            "This transaction would make inventory negative. Record an opening balance, correct the earlier transaction, or count the stock first.",
-        ));
-    }
-    balances.insert(bucket, if next.abs() < 0.000_001 { 0.0 } else { next });
-    Ok(())
-}
-fn references<'a>(
-    record_type: &str,
-    payload: &'a serde_json::Map<String, Value>,
-) -> Vec<(&'a str, &'static str)> {
-    let mut result = Vec::new();
-    let push = |result: &mut Vec<(&'a str, &'static str)>, key: &str, expected: &'static str| {
-        if let Some(Value::String(id)) = payload.get(key) {
-            result.push((id, expected));
-        }
-    };
-    match record_type {
-        LOT => push(&mut result, "itemId", ITEM),
-        RESERVATION => {
-            push(&mut result, "itemId", ITEM);
-            push(&mut result, "lotId", LOT);
-            push(&mut result, "locationId", LOCATION);
-        }
-        STOCK_TRANSACTION => {
-            push(&mut result, "itemId", ITEM);
-            push(&mut result, "lotId", LOT);
-            push(&mut result, "locationId", LOCATION);
-            push(&mut result, "reservationId", RESERVATION);
-            push(&mut result, "correctionOfTransactionId", STOCK_TRANSACTION);
-        }
-        _ => {}
-    }
-    result
-}
-
 fn object<'a>(value: &'a Value, label: &str) -> Result<&'a serde_json::Map<String, Value>, String> {
     value
         .as_object()
@@ -282,7 +157,7 @@ fn required_text<'a>(
         .ok_or_else(|| format!("Inventory payload requires {key}."))
 }
 fn optional_text(value: &serde_json::Map<String, Value>, key: &str) -> Result<(), String> {
-    if let Some(value) = value.get(key) {
+    if let Some(value) = value.get(key).filter(|value| !value.is_null()) {
         value
             .as_str()
             .filter(|value| !value.trim().is_empty())
@@ -308,7 +183,7 @@ fn optional_reference(
     key: &str,
     prefix: &str,
 ) -> Result<(), String> {
-    if value.get(key).is_some() {
+    if value.get(key).is_some_and(|v| !v.is_null()) {
         reference(value, key, prefix)?;
     }
     Ok(())
@@ -341,6 +216,10 @@ fn factor(dimension: &str, unit: &str) -> Option<f64> {
     }
 }
 fn quantity(payload: &serde_json::Map<String, Value>) -> Result<(), String> {
+    let allows_zero = payload
+        .get("kind")
+        .and_then(Value::as_str)
+        .is_some_and(|kind| matches!(kind, "count-adjustment" | "correction"));
     let value = payload
         .get("quantity")
         .and_then(Value::as_object)
@@ -348,14 +227,14 @@ fn quantity(payload: &serde_json::Map<String, Value>) -> Result<(), String> {
     let amount = value
         .get("value")
         .and_then(Value::as_f64)
-        .filter(|number| number.is_finite() && *number > 0.0)
+        .filter(|number| number.is_finite() && (*number > 0.0 || (allows_zero && *number == 0.0)))
         .ok_or_else(|| "Inventory quantity value must be a positive finite number.".to_owned())?;
     let dimension = required_text(value, "dimension")?;
     let unit = required_text(value, "unit")?;
     let normalized = value
         .get("normalized")
         .and_then(Value::as_f64)
-        .filter(|number| number.is_finite() && *number > 0.0)
+        .filter(|number| number.is_finite() && (*number > 0.0 || (allows_zero && *number == 0.0)))
         .ok_or_else(|| {
             "Inventory quantity normalized value must be a positive finite number.".to_owned()
         })?;

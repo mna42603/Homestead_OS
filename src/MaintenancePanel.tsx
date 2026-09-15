@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { dateOnlyFromLocalDate } from "./canonicalValues";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarClock, Gauge, Plus, Wrench } from "lucide-react";
 import type { FarmAsset } from "./assetStorage";
 import {
@@ -46,7 +47,7 @@ export function MaintenancePanel({ asset, canManage }: { asset: FarmAsset; canMa
     const nextDueDate = String(data.get("nextDueDate")) || null;
     const common = {
       title: String(data.get("title")), instructions: String(data.get("instructions")), intervalType,
-      intervalValue, intervalUnit: unit(intervalType), recurrenceAnchor: nextDueDate ?? new Date().toISOString().slice(0, 10),
+      intervalValue, intervalUnit: unit(intervalType), recurrenceAnchor: nextDueDate ?? dateOnlyFromLocalDate(new Date()),
       nextDueValue: ["hours", "mileage", "usage"].includes(intervalType) ? (editing?.nextDueValue ?? intervalValue) : null,
       nextDueDate, dueTime: String(data.get("dueTime")), warningThreshold: Number(data.get("warningThreshold")) || 7,
       reminderMinutes: String(data.get("reminderMinutes")) === "" ? null : Number(data.get("reminderMinutes")),

@@ -16,11 +16,12 @@
 .search-freshness { border-top: 1px solid var(--line); }
 
 @media (max-width: 620px) {
-  .content { padding-bottom: 156px; }
+  html { scroll-padding-bottom: calc(var(--mobile-navigation-height, 136px) + 24px); }
+  .app-main .content { padding-bottom: calc(var(--mobile-navigation-height, 136px) + 24px); }
   .search { min-width: 0; flex: 1; }
   .search-results { position: fixed; left: 12px; right: 12px; top: 58px; }
   .search-results a, .search-empty, .search-filters button, .search-freshness { font-size: 15px; line-height: 1.4; }
-  .mobile-navigation { position: fixed; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(60px, auto); left: 0; right: 0; bottom: 0; min-height: 136px; overflow-x: hidden; background: #fbfaf6; border-top: 1px solid var(--line); z-index: 14; padding: 4px; }
+  .mobile-navigation { position: fixed; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(60px, auto); left: 0; right: 0; bottom: 0; min-height: 136px; max-height: 40dvh; overflow-x: hidden; overflow-y: auto; background: #fbfaf6; border-top: 1px solid var(--line); z-index: 14; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); }
   .mobile-navigation a { min-width: 0; min-height: 52px; display: grid; place-items: center; align-content: center; gap: 2px; text-decoration: none; border-radius: 8px; color: #6f7c76; }
   .mobile-navigation a.active { background: #e6ede5; color: var(--green); }
   .mobile-navigation svg { width: 20px; height: 20px; }

@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { allEvents } from "./eventRepository";
 import { loadAnimalRecords, saveAnimalRecords } from "./livestockDomain";
 import { loadLivestockGroups, saveLivestockGroups } from "./livestockGroups";
@@ -132,7 +133,7 @@ export function deleteLivestockCareRoutine(
   return { ok: true, routine: next, replayed: false };
 }
 
-export function upcomingLivestockWork(recordId: string, asOf = new Date().toISOString().slice(0, 10)) {
+export function upcomingLivestockWork(recordId: string, asOf = dateOnlyFromLocalDate(new Date())) {
   const tasks = listTasks({}).filter((task) => task.source === "livestock" && task.sourceRecordId === recordId && !task.archived && !task.done && task.dueDate >= asOf);
   const events = allEvents().filter((item) => item.source === "livestock" && item.sourceRecordId === recordId && !item.archived && item.startDate >= asOf);
   return { tasks, events };

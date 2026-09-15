@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { createIndividualAnimal, type AnimalIdentity, type IndividualAnimalIntake } from "./livestockDomain";
+import { speciesCatalog, breedCatalog } from "./livestockCatalog";
 
 const intake = (overrides: Partial<IndividualAnimalIntake> = {}): IndividualAnimalIntake => ({
   id: "animal:juniper", name: "Juniper", speciesId: "sheep", breedId: "sheep-katahdin", breedDetail: { kind: "catalog", description: null }, sex: "Female",
@@ -11,6 +12,19 @@ const intake = (overrides: Partial<IndividualAnimalIntake> = {}): IndividualAnim
 });
 
 describe("individual animal intake", () => {
+  it.each(speciesCatalog)("accepts a minimal truthful entry for species $id", species => {
+    const result = createIndividualAnimal(intake({ speciesId: species.id, breedId: null, breedDetail: { kind: "unknown", description: null }, identifiers: [], birth: { precision: "unknown", exactDate: null, rangeStart: null, rangeEnd: null }, origin: { kind: "unknown", acquisitionDate: null, sourceSnapshot: "", birthReference: null, recordedAt: "2026-09-14T12:00:00Z" } }), []);
+    expect(result).toMatchObject({ ok: true, value: { speciesId: species.id, breedId: null, age: "Birth date unknown", identifiers: [] } });
+  });
+  it.each(breedCatalog)("keeps catalog breed $id attached to its species", breed => {
+    expect(createIndividualAnimal(intake({ speciesId: breed.speciesId, breedId: breed.id }), [])).toMatchObject({ ok: true, value: { speciesId: breed.speciesId, breedId: breed.id } });
+  });
+  it.each(["born-on-farm", "purchased-farm", "auction", "rescue-transfer", "other", "unknown"] as const)("preserves origin option %s", kind => {
+    expect(createIndividualAnimal(intake({ origin: { ...intake().origin, kind, birthReference: kind === "born-on-farm" ? "synthetic-birth" : null } }), [])).toMatchObject({ ok: true, value: { origin: { kind } } });
+  });
+  it.each(["farm-ear-tag", "official-tag", "rfid", "tattoo", "registration-number", "other"] as const)("preserves identifier option %s", type => {
+    expect(createIndividualAnimal(intake({ identifiers: [{ ...intake().identifiers[0], type }] }), [])).toMatchObject({ ok: true, value: { identifiers: [expect.objectContaining({ type })] } });
+  });
   it("creates a catalog-aware individual with truthful structured birth, origin, and identifier data", () => {
     const result = createIndividualAnimal(intake(), []);
     expect(result).toMatchObject({ ok: true, value: { id: "animal:juniper", tag: "E-104", breedId: "sheep-katahdin", age: "Estimated 2024-03-15", origin: { kind: "purchased-farm", sourceSnapshot: "Willow Creek Farm" }, identifiers: [expect.objectContaining({ type: "farm-ear-tag", color: "Blue", state: "active" })] } });

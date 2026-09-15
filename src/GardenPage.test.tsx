@@ -60,6 +60,9 @@ describe("Garden growing-area lifecycle UI", () => {
     expect(environmentButtons.every((button) => button.querySelector("svg"))).toBe(true);
     const inGround = environmentButtons.find((button) => button.textContent?.includes("In-ground garden"))!;
     await act(async () => inGround.click());
+    const later = [...document.querySelectorAll<HTMLLabelElement>("label")].find(label => label.textContent?.includes("Add measurements and growing conditions later"))!.querySelector<HTMLInputElement>("input")!;
+    expect(later.checked).toBe(true);
+    await act(async () => later.click());
     const labelFor = (name: string) => [...document.querySelectorAll("label")].find((label) => label.querySelector(".field-heading")?.textContent?.startsWith(name))!;
     expect(labelFor("Growing medium").querySelectorAll("option").length).toBeGreaterThan(1);
     expect(labelFor("Irrigation method").querySelectorAll("option").length).toBeGreaterThan(1);

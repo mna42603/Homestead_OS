@@ -1,4 +1,7 @@
 import { localApiRequest } from "./localApi";
+// These synchronous service operations finish only after verification. Aborting
+// the browser request does not cancel the underlying backup or restore.
+const verifiedOperation = { timeoutMs: null };
 
 export type BackupDestinationKind = "folder" | "removable-drive" | "mounted-nas" | "cloud-sync-folder";
 export type BackupDestination = {
@@ -39,7 +42,7 @@ export const listBackups = () => localApiRequest<BackupRun[]>("/api/backups");
 export const createFullBackup = (runId: string, destinationId: string, passphrase: string) =>
   localApiRequest<{ backupId: string; archivePath: string; manifest: BackupManifest }>("/api/backups", {
     method: "POST", body: JSON.stringify({ runId, destinationId, passphrase }),
-  });
+  }, verifiedOperation);
 export const cancelBackup = (runId: string) =>
   localApiRequest<void>("/api/backups/" + encodeURIComponent(runId) + "/cancel", { method: "POST" });
 
@@ -55,27 +58,27 @@ export type RestorePreview = {
   recordCount: number; attachmentCount: number; confirmation: string;
 };
 export type RecoveryReport = {
-  restoreId: string; status: "complete" | "rolled-back"; mode: string; sourceBackupId: string;
-  safetyBackupPath: string; restoredRecords: number; restoredAttachments: number;
-  keptCurrentConflicts: number; foreignKeyViolations: number; missingAttachments: number;
-  ownerMemberships: number; migrationFrom: number; migrationTo: number; rollbackAvailable: boolean;
+  restoreId: string; status: "complete" | "rolled-back" | "failed"; mode: string; sourceBackupId: string;
+  safetyBackupPath: string | null; restoredRecords: number | null; restoredAttachments: number | null;
+  keptCurrentConflicts: number | null; foreignKeyViolations: number | null; missingAttachments: number | null;
+  ownerMemberships: number | null; migrationFrom: number; migrationTo: number; rollbackAvailable: boolean; errorMessage?: string;
 };
 
 export const previewRestore = (input: {
   archivePath: string; passphrase: string; mode: RestorePreview["mode"]; selectedOwners: string[];
 }) => localApiRequest<RestorePreview>("/api/restores/preview", {
   method: "POST", body: JSON.stringify(input),
-});
+}, verifiedOperation);
 export const applyRestore = (
   id: string,
   input: { passphrase: string; safetyDestinationId: string; confirmation: string; resolutions: Record<string, "use-backup" | "keep-current"> },
 ) => localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/apply", {
   method: "POST", body: JSON.stringify(input),
-});
+}, verifiedOperation);
 export const rollbackRestore = (id: string, passphrase: string) =>
   localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/rollback", {
     method: "POST", body: JSON.stringify({ passphrase, confirmation: "ROLLBACK " + id }),
-  });
+  }, verifiedOperation);
 export const listRestoreReports = () => localApiRequest<RecoveryReport[]>("/api/restores");
 
 export type BackupPolicy = {
