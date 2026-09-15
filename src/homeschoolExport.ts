@@ -1,3 +1,4 @@
+import JSZip from "jszip";
 import { loadCompetencies } from "./homeschoolCompetencies";
 import { loadContentPacks } from "./homeschoolContentPacks";
 import { loadLearningActivities } from "./homeschoolIntegrations";
@@ -122,14 +123,20 @@ export function createHomeschoolExportFiles(actor: HomeschoolActor, storage: Sto
   };
 }
 
-export function downloadHomeschoolExport(actor: HomeschoolActor) {
-  const files = createHomeschoolExportFiles(actor);
-  for (const [fileName, content, type] of [[files.jsonFileName, files.json, "application/json"], [files.markdownFileName, files.markdown, "text/markdown"]] as const) {
-    const url = URL.createObjectURL(new Blob([content], { type: `${type};charset=utf-8` }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
+export async function createHomeschoolExportArchive(actor: HomeschoolActor, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  const files = createHomeschoolExportFiles(actor, storage);
+  const archive = new JSZip();
+  archive.file(files.jsonFileName, files.json);
+  archive.file(files.markdownFileName, files.markdown);
+  return { fileName: files.jsonFileName.replace(/\.json$/, ".zip"), data: await archive.generateAsync({ type: "arraybuffer" }) };
+}
+
+export async function downloadHomeschoolExport(actor: HomeschoolActor) {
+  const archive = await createHomeschoolExportArchive(actor);
+  const url = URL.createObjectURL(new Blob([archive.data], { type: "application/zip" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = archive.fileName;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

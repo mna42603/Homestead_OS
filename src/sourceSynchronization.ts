@@ -20,7 +20,8 @@ export function synchronizeSourceRoutine(routine:SourceRoutine):SourceSyncResult
   else {
    for (const occurrence of listTasks({}).filter(item => item.dedupKey === taskKey)) {
     if (occurrence.done || occurrence.status === "awaiting_verification" || occurrence.status === "completed" || (occurrence.archived && occurrence.seriesArchived && occurrence.sourceEnabled)) continue;
-    const patch = Object.fromEntries(Object.entries(controlled).filter(([name]) => !occurrence.userOverriddenFields.includes(name) && !(name === "dueDate" && occurrence.occurrenceNumber > 1)));
+    const occurrenceFields = {...controlled, status: occurrence.archived ? "open" as const : occurrence.status};
+    const patch = Object.fromEntries(Object.entries(occurrenceFields).filter(([name]) => !occurrence.userOverriddenFields.includes(name) && !(name === "dueDate" && occurrence.occurrenceNumber > 1)));
     const updated = updateTask(occurrence.id, {...patch, sourceOutputType:routine.outputType, sourceEnabled:true, seriesArchived:false, syncStatus:occurrence.userOverriddenFields.length?"overridden":"current"});
     if (updated) { ensureTaskSchedule(updated); if (updated.id === task.id) task = updated; }
    }

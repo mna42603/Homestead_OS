@@ -1,6 +1,7 @@
+import JSZip from "jszip";
 import { describe, expect, it } from "vitest";
 import { createLocalParticipant } from "./identityModel";
-import { buildHomeschoolExport, createHomeschoolExportFiles, renderHomeschoolExportMarkdown } from "./homeschoolExport";
+import { buildHomeschoolExport, createHomeschoolExportArchive, createHomeschoolExportFiles, renderHomeschoolExportMarkdown } from "./homeschoolExport";
 import { saveHouseholdEducationProfile, createLearnerProfile } from "./homeschoolProfiles";
 import { addResource } from "./homeschoolResources";
 import { createResourcePlan } from "./homeschoolResourcePlans";
@@ -14,7 +15,7 @@ class MemoryStorage {
 }
 
 describe("Homeschool local export", () => {
-  it("exports household-owned plans, corrections, provenance, content versions, and history without mutation", () => {
+  it("exports household-owned plans, corrections, provenance, content versions, and history without mutation", async () => {
     const storage = new MemoryStorage();
     const owner = createLocalParticipant({ displayName: "Owner", type: "owner" }, storage);
     const learner = createLocalParticipant({ displayName: "Learner", type: "dependent" }, storage);
@@ -35,6 +36,14 @@ describe("Homeschool local export", () => {
     expect(renderHomeschoolExportMarkdown(exported)).toContain("Content pack provenance");
     expect(files.json).toContain("Unknown field guide");
     expect(files.markdown).toContain("Plan overrides: 1");
+    const archive = await createHomeschoolExportArchive(actor, storage);
+    const zip = await JSZip.loadAsync(archive.data);
+    expect(archive.fileName).toMatch(/\.zip$/);
+    expect(Object.keys(zip.files)).toHaveLength(2);
+    const jsonName = Object.keys(zip.files).find(name => name.endsWith(".json"))!;
+    const reportName = Object.keys(zip.files).find(name => name.endsWith(".md"))!;
+    expect(JSON.parse(await zip.file(jsonName)!.async("string")).documents.resourcePlans.plans[plan.id].overrides).toBe("Use a slower pace");
+    expect(await zip.file(reportName)!.async("string")).toContain("Content pack provenance");
   });
 
   it("does not allow a learner to export household education records", () => {

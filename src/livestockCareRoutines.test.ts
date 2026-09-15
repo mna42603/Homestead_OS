@@ -47,6 +47,13 @@ beforeEach(() => {
 });
 
 describe("configurable livestock care routine lifecycle", () => {
+  it("preserves a rejected task's rework state when source work is refreshed", () => {
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("review-state"), recurrence: "none" }, localStorage);
+    const task = listTasks({})[0];
+    updateTask(task.id, { status: "needs_rework" });
+    synchronizeLivestockRecord(loadAnimalRecords(localStorage)[0]);
+    expect(getTask(task.id)?.status).toBe("needs_rework");
+  });
   it("preserves advanced recurrence dates across reordered storage, resync, disable, and re-enable", () => {
     const target = { type: "animal" as const, id: animal.id };
     createLivestockCareRoutine(target, { ...baseRoutine("daily-reload"), recurrence: "daily", verificationRequired: false }, localStorage);

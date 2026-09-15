@@ -2,11 +2,29 @@
 
 The previous roadmap handoff did not prove every function or every calendar side effect. This follow-up uses the Browser skill to operate the real installed service with synthetic records through visible UI controls. It does not seed domain records through fixtures or bypass the forms. Physical devices remain a separate gate.
 
+## Current status — incomplete, browser interaction blocked
+
+This pass created real synthetic entries through the installed UI in Tasks/Calendar, Garden, Livestock, Property, Inventory, setup and Homeschool. Several scheduling, authority, live-refresh and usability defects were fixed. It does **not** establish that every function works.
+
+At the manual event deletion check, Chrome's native confirmation stalled browser control. Accepting it through the supported browser tool timed out; subsequent page inspection also timed out. The owner has been asked to dismiss the confirmation for **QA veterinary appointment (copy)**. The deletion is **unverified**, and the browser-dependent remainder below is pending.
+
+Latest validation: production build passed; network boundary passed; **813 frontend tests passed, 3 skipped**; subsequent export archive and mapping/recurrence checks passed **11 tests**. Rust workspace **66 passed**. Saved SQLite integrity is **ok**. A consistent synthetic database snapshot is retained at `artifacts/user-acceptance-checkpoint-20260915.db`. Supplemental read-only audit verifies education collection counts and persisted maintenance/education dates. This snapshot and audit do not count as a UI backup/restore pass.
+
+Latest UI is copied only to the isolated installation (build14). The original roadmap4 ZIP is unchanged and lacks these fixes. No replacement package or release is claimed ready.
+
+### Exact remaining gates
+
+- Resume native deletion confirmation; finish manual Task create/edit/recurrence/checklist/assignment, event recurrence, generated-record deletion protection, filters and tablet/keyboard/phone layouts.
+- Complete Garden archive/restore/dependency handling, occupancy moves, perennial specimen records, response-plan acceptance and recalculation combinations.
+- Complete livestock group count/transfer/split/merge/promotion, animal profile/weight, incubation/hatch/offspring, housing movement, meat production/corrections, additional clinical/withdrawal types and sales preparation.
+- Complete asset edit/retire/restore/dependency protection, usage-based maintenance, shared document/receipt uploads/downloads, accountant export and mapped-location workflows.
+- Complete scoped account/role testing, remaining education import/correction cases, actual single-ZIP browser export and readable report inspection, weather/configured-provider and notification/search checks.
+- Complete app-managed backup/restore and service restart using this full user-created dataset; then rebuild and validate a replacement second-PC package. Physical second PC and phone/tablet remain user-run gates.
 ## Live environment
 
 Isolated installation: `artifacts/user-acceptance-f53a1c52e55b4b7d9a32d6d52e77e272`. Started from roadmap4, then updated only this installation's UI while fixing reproduced bugs. `artifacts/current-user-acceptance.json` tracks its current port. Original browser origin `http://127.0.0.1:50205` retains a conflicting policy copy created by the defect below; no browser data was discarded and the startup bypass was not used.
 
-## Completed observations so far
+## Initial observations (later retests and fixes follow)
 
 | Workflow | User actions and observed result |
 | --- | --- |
@@ -61,3 +79,23 @@ Isolated installation: `artifacts/user-acceptance-f53a1c52e55b4b7d9a32d6d52e77e2
 This remains an IN-PROGRESS report. Unrun workflows above are not passes. Current UI build9 is copied only into the isolated test installation. No release or published candidate has been replaced.
 
 Build9 verification: network boundary passed; 199 frontend test files passed, 3 skipped; 811 tests passed, 3 skipped. All four inventory balances survived a full page reload after production corrections and other shared writes. Transfer-in also preserved the 7,000 g total. No pending-save banner or migration conflict on reload.
+
+## Live observations through 12:06 local
+
+- Owner roster now active/assignable, with a membership-create audit; existing lifecycle preservation covered in regression. Created QA Learner, member relationship and guardian-dependent link to synthetic owner.
+- Homeschool profile, learner, notebook resource, school year (September 15–December 18), term, reusable plan, course and two-session unit saved. Acceptance created exactly two Tasks and one begins-event. Calendar: September 15 completed session one and milestone, September 18 rescheduled session two (originally September 16). Re-review created no duplicates. Learner assignment and 20-minute duration correct.
+- All seven progress models saved and read back after reload. Attendance, note evidence, 0.25 credit and portfolio saved. Added visible history because prior UI only showed counts. Mapping previously required raw IDs; now selects saved targets by name, and notebook mapping saved. Guidance check-in now selects named course. Profile/task completion and learning progress are separate records; Task completion alone did not automatically add a progress record.
+- Reviewed pasted resource corrected title before acceptance. Created one lesson structure item, accepted two text-imported items, saved template and reused plan as distinct copy. Created learner-safe coop activity. Installed/disabled/enabled/removed locally authored empty synthetic metadata pack; no external provider content fetched.
+- Export initially delivered only JSON while UI claimed JSON plus Markdown (browser multiple-download behavior). Changed to one ZIP with both files; downloaded ZIP verification pending. Original JSON file inspected and contains all nine education document sections.
+- Garden area copy preserved configuration without copying plan/task/occupancy. Corrected fresh indoor seed-start guidance now includes transplant and contains neither false vegetative warning nor undefined dates. Original accepted plan retains its historical recommendation snapshot; its Start seed actual date correctly shows September 15 from Calendar completion.
+- Declined a new draft: zero linked Tasks. Edited second area to 12 by 4 feet/full sun: 48.0 sq ft. Saved unclassified leaf observation. Created custom plant and ten-plant manual planting, supplier/lot v1, 8/10 germination, 2.5 lb harvest, observed issue. Correction workflow requires explicitly voiding original then adding replacement; after void and 3 lb replacement supplier total is 1.36 kg, germination 80%, one issue. Revised source to v2; v1 evidence remains attributed to v1 while v2 correctly has no results. Added explanatory correction text to avoid accidentally double-counting a replacement. Marked manual planting complete.
+
+Remaining matrix remains active: broad lifecycle, map, documents, UI responsiveness, permissions, weather, final dataset backup and restart checks still need completion. No all-functions pass claimed.
+
+### Calendar manual lifecycle observations before browser block
+
+Moved QA veterinary appointment from September 15 to September 19; retained 11:30 and assigned Synthetic User Tester. Duplicate created separate `(copy)` event. Archive removed it from active view; archived filter showed it after refresh. Restore returned it to active view. Delete opened native confirmation; outcome remains unverified because browser control stalled. No recurrence or tablet acceptance inferred from these actions.
+
+### Supplemental persistence audit
+
+`artifacts/user-qa-persistence13.json`: seven education progress models, one attendance/evidence/credit/portfolio each, three resource structure items, two independent resource plans, one competency mapping and one check-in. Database contains completed maintenance Task/event September 15 and next Task/event September 22; education completed session September 15 and open rescheduled session September 18. ZIP-generation regression opens the produced archive and verifies exactly two files with readable report and original JSON data. Actual browser ZIP download remains pending.
