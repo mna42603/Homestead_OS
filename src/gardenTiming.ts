@@ -196,7 +196,7 @@ export function calculateCropTiming(request: CropTimingRequest): CropTimingResul
   const hardening = asRange(overrides.hardeningDays, crop.hardeningDays);
   const maturity = asRange(overrides.daysToMaturity, crop.daysToMaturity);
   const methods = variety?.propagationMethodIds ?? crop.propagationMethodIds ?? agricultureRegistry.plantById.get(crop.id)?.propagationMethodIds ?? [];
-  const transplanted = methods.some((id) => id === "transplant" || id === "purchased-transplant");
+  const transplanted = methods.some((id) => id === "transplant" || id === "purchased-transplant" || id === "indoor-seed-start");
   const seedStarted = methods.includes("indoor-seed-start");
   const directSown = methods.includes("direct-sow");
   const warnings: TimingWarning[] = [];

@@ -41,7 +41,14 @@ function audit(actorId: string, subjectId: string, action: ManagementAction, rea
 
 export function synchronizeAccountCache(accounts: UserAccount[], actorId: string, storage: Pick<Storage, 'getItem' | 'setItem'> = localStorage) {
   for (const account of accounts) upsertAccountSnapshot(account, storage);
-  actorParticipant(actorId, storage);
+  const actor = actorParticipant(actorId, storage);
+  // The account service has already established ownership. Supply its missing
+  // local farm membership once, while preserving every prior lifecycle choice.
+  const signedInOwner = accounts.find(account => account.id === actorId && account.active && account.role === 'owner');
+  if (signedInOwner && !listMembershipParticipants(storage).some(row => row.membership.participantId === actor.id)) {
+    createMembership({ participantId: actor.id, roles: ['owner'], actorId: actor.id }, storage);
+    audit(actor.id, actor.id, 'membership-create', 'Linked the authenticated installation owner to the local farm.', storage);
+  }
   audit(actorId, actorId, 'account-cache-refresh', `Refreshed ${accounts.length} account snapshot${accounts.length === 1 ? '' : 's'} from the account service.`, storage);
 }
 

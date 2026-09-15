@@ -8,7 +8,7 @@ import { loadLivestockMovements, moveLivestockHousing, visibleLivestockHousing, 
 
 export function LivestockHousingPanel() {
   const [revision, setRevision] = useState(0), viewer = useMemo(sessionLocationViewer, [revision]);
-  const animals = useMemo(loadAnimalRecords, [revision]), groups = useMemo(loadLivestockGroups, [revision]);
+  const animals = loadAnimalRecords(), groups = loadLivestockGroups();
   const locations = useMemo(() => listLocations({ viewer }), [viewer, revision]);
   const assets = useMemo(() => listAssets({ viewer }).filter((item) => ["livestock-equipment", "buildings", "water"].includes(item.categoryId)), [viewer, revision]);
   const movements = useMemo(() => loadLivestockMovements(), [revision]);

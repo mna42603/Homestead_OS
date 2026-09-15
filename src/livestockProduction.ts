@@ -1,4 +1,5 @@
 import { policyPermissionFor } from "./authorizationPolicy";
+import { livestockAuthorityStorage } from "./livestockStorage";
 import { activeFarmContextId } from "./contextModel";
 import { listIdentityParticipants } from "./identityModel";
 import { getCapabilityState } from "./settingsRegistry";
@@ -91,7 +92,7 @@ export const loadProductionCorrections = (storage: Pick<Storage, "getItem"> = li
 
 export function livestockProductionPermission(account: UserAccount | null, action: "view" | "manage", storage: Store = localStorage) {
   if (!account?.active) return false;
-  const level = policyPermissionFor(account, "livestock", storage);
+  const level = policyPermissionFor(account, "livestock", livestockAuthorityStorage(storage));
   return ["owner", "parent"].includes(account.role)
     ? action === "view" ? level !== "none" : level === "participate" || level === "manage"
     : action === "view" ? level === "view" || level === "participate" || level === "manage" : level === "participate" || level === "manage";
@@ -100,7 +101,7 @@ const requirePermission = (account: UserAccount | null, action: "view" | "manage
   if (!livestockProductionPermission(account, action, storage)) throw new Error("Livestock production permission is required.");
 };
 export function productionPurposeEnabled(purpose: "eggs" | "meat", storage: Store = localStorage) {
-  const state = getCapabilityState("capability.production-purposes", storage);
+  const state = getCapabilityState("capability.production-purposes", livestockAuthorityStorage(storage));
   return state.enabled && Array.isArray(state.value) && state.value.includes(purpose);
 }
 const whole = (value: number) => Number.isInteger(value) && value >= 0;
@@ -114,7 +115,7 @@ function validateEgg(input: Omit<EggProductionEntry, GeneratedBaseKeys | "flockC
   const sharedStore = storage === livestockStorage ? globalThis.localStorage : storage;
   if (!input.housingId || !loadAssets(sharedStore).some((item) => item.id === input.housingId && !item.archivedAt && item.lifecycleStatus !== "retired")) return "Choose an available shared housing asset.";
   if (input.collectorParticipantId) {
-    const participant = listIdentityParticipants(storage).find((item) => item.id === input.collectorParticipantId);
+    const participant = listIdentityParticipants(livestockAuthorityStorage(storage)).find((item) => item.id === input.collectorParticipantId);
     if (!participant || participant.status !== "active") return "Collector participant is unavailable.";
   }
   if (input.incubationBatchId && !loadIncubationBatches(storage).some((batch) => batch.id === input.incubationBatchId)) return "Incubation batch not found.";
@@ -285,6 +286,6 @@ export function deriveMeatCohortSummary(groupId: string, entries: LivestockProdu
     targetProcessingDate: meat.map((item) => item.targetProcessingDate).filter(Boolean).at(-1) ?? "",
     outcomes: meat.map((item) => item.outcome).filter(Boolean),
     inventoryReferenceIds: [...new Set(meat.flatMap((item) => item.inventoryReferenceIds))],
-    farmContextId: activeFarmContextId(storage as Store),
+    farmContextId: activeFarmContextId(livestockAuthorityStorage(storage as Store)),
   };
 }

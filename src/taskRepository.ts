@@ -46,7 +46,7 @@ export function listTasks(filter: TaskFilter = {}) {
 export const getTask = (id: string) => read().find(task => task.id === id) ?? null;
 export const getTaskBySchedule = (id: string) => read().find(task => task.scheduleId === id) ?? null;
 export const getTaskByOccurrence = (occurrenceId: string) => read().find(task => task.occurrenceId === occurrenceId) ?? null;
-export const getTaskByDedupKey = (dedupKey: string) => read().find(task => task.dedupKey === dedupKey) ?? null;
+export const getTaskByDedupKey = (dedupKey: string) => read().filter(task => task.dedupKey === dedupKey).sort((a, b) => a.occurrenceNumber - b.occurrenceNumber || a.createdAt.localeCompare(b.createdAt))[0] ?? null;
 
 export function createTask(input: LegacyTask) {
   assertCapabilityAvailable("capability.task-lifecycle", loadSessionAccount());

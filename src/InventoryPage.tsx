@@ -18,18 +18,18 @@ export function InventoryPage() {
   const account = loadSessionAccount(), manager = account?.role === "owner" || account?.role === "parent";
   const refresh = async () => { if (!account || appRuntime.isDemo) { setLoading(false); return; } setLoading(true); try { const context = await new DataPlatformClient().context(); setSnapshot(await repository.snapshot(context.farmContextId)); setError(""); } catch (reason) { setError(reason instanceof Error ? reason.message : "Inventory could not be loaded."); } finally { setLoading(false); } };
   useEffect(() => { void refresh(); }, []);
-  const add = async (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!manager || !account) return; const form = new FormData(event.currentTarget), name = String(form.get("name") ?? "").trim(), quantityKind = String(form.get("quantityKind") ?? "count") as InventoryQuantityKind; if (!name || saveLock.current) return; saveLock.current = true; setSaving(true); try { const context = await new DataPlatformClient().context(); await repository.createItem(context.farmContextId, { id: inventoryRecordId("inventory-item", crypto.randomUUID()), name, quantityKind }); setAdding(false); setNotice(`${name} was added to local inventory.`); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : "The item could not be saved."); } finally { saveLock.current = false; setSaving(false); } };
+  const add = async (event: React.FormEvent<HTMLFormElement>) => { event.preventDefault(); if (!manager || !account) return; const form = new FormData(event.currentTarget), name = String(form.get("name") ?? "").trim(), quantityKind = String(form.get("quantityKind") ?? "count") as InventoryQuantityKind; if (!name || saveLock.current) return; saveLock.current = true; setSaving(true); setNotice(""); setError(""); try { const context = await new DataPlatformClient().context(); await repository.createItem(context.farmContextId, { id: inventoryRecordId("inventory-item", crypto.randomUUID()), name, quantityKind }); setAdding(false); setNotice(`${name} was added to local inventory.`); await refresh(); } catch (reason) { setError(reason instanceof Error ? reason.message : "The item could not be saved."); } finally { saveLock.current = false; setSaving(false); } };
   const addLocation = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!manager || saveLock.current) return;
     const name = String(new FormData(event.currentTarget).get("locationName") ?? "").trim(); if (!name) return;
-    saveLock.current = true; setSaving(true);
+    saveLock.current = true; setSaving(true); setNotice(""); setError("");
     try { const context = await new DataPlatformClient().context(); await repository.createLocation(context.farmContextId, { id: inventoryRecordId("inventory-location", crypto.randomUUID()), name }); setAddingLocation(false); await refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Location could not be saved."); }
     finally { saveLock.current = false; setSaving(false); }
   };
   const record = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault(); if (!manager || !account || saveLock.current) return;
-    const form = new FormData(event.currentTarget); saveLock.current = true; setSaving(true);
+    const form = new FormData(event.currentTarget); saveLock.current = true; setSaving(true); setNotice(""); setError("");
     try {
       const writes = inventoryEntryWrites(snapshot, { itemId: String(form.get("itemId")), kind: String(form.get("kind")) as InventoryTransactionKind, value: Number(form.get("value")), unit: String(form.get("unit")), locationId: String(form.get("locationId") ?? ""), fromLocationId: String(form.get("fromLocationId") ?? ""), toLocationId: String(form.get("toLocationId") ?? ""), reason: String(form.get("reason") ?? "") });
       const context = await new DataPlatformClient().context(); await repository.recordTogether(context.farmContextId, writes);

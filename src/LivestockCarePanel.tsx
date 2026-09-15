@@ -27,8 +27,10 @@ export function LivestockCarePanel() {
     ...animals.map((item) => ({ type: "animal" as const, id: item.id, label: item.name })),
     ...groups.map((item) => ({ type: "group" as const, id: item.id, label: item.name })),
   ];
-  const [target, setTarget] = useState<LivestockRoutineTarget>(targets[0] ? { type: targets[0].type, id: targets[0].id } : { type: "animal", id: "" });
-  const [routines, setRoutines] = useState(() => target.id ? listLivestockCareRoutines(target) : []);
+  const [selectedTarget, setTarget] = useState<LivestockRoutineTarget>({ type: "animal", id: "" });
+  const target = targets.find(item => item.type === selectedTarget.type && item.id === selectedTarget.id) ?? targets[0] ?? { type: "animal" as const, id: "" };
+  const routines = target.id ? listLivestockCareRoutines(target) : [];
+  const [, setRevision] = useState(0);
   const [editing, setEditing] = useState<LivestockCareRoutine | null | undefined>(undefined);
   const [kind, setKind] = useState<LivestockCareRoutine["kind"]>("inspection");
   const [title, setTitle] = useState("");
@@ -47,7 +49,7 @@ export function LivestockCarePanel() {
   function choose(value: string) {
     const [type, id] = value.split(":target:");
     const next = { type: type as LivestockRoutineTarget["type"], id };
-    setTarget(next); setRoutines(listLivestockCareRoutines(next)); setEditing(undefined);
+    setTarget(next); setEditing(undefined);
   }
   function openCreate() {
     setEditing(null); setKind("inspection"); setTitle(""); setDescription(""); setDueDate(today());
@@ -61,7 +63,7 @@ export function LivestockCarePanel() {
     setOutputType(routine.outputType); setAssigneeIds(routine.assigneeIds);
     setVerificationRequired(routine.verificationRequired); setError("");
   }
-  function refresh() { setRoutines(listLivestockCareRoutines(target)); }
+  function refresh() { setRevision(value => value + 1); }
   function save() {
     const fields = {
       kind, title, description, dueDate, time, recurrence,

@@ -9,6 +9,17 @@ const input = () => ({ operationId: "acquisition:forty-sheep", groupId: "group:f
 
 describe("bulk livestock acquisition", () => {
   beforeEach(() => { storage = new MemoryStorage(); });
+  it("retains hatch dates and the first care reminder without duplicating acquisition", () => {
+    const request = { ...input(), firstCare: { title: "Inspect arrivals", dueDate: "2026-08-05" }, hatchRange: { start: "2026-05-01", end: "2026-05-07" } };
+    expect(createBulkAcquisition(request, storage)).toMatchObject({ ok: true, value: { hatchRange: request.hatchRange, careRoutines: [{ title: "Inspect arrivals", dueDate: "2026-08-05", enabled: true, outputType: "actionable" }] } });
+    expect(createBulkAcquisition(request, storage)).toMatchObject({ ok: true, replayed: true });
+    expect(loadLivestockGroups(storage)[0].careRoutines).toHaveLength(1);
+  });
+  it("rejects incomplete care and hatch dates before saving the acquisition", () => {
+    expect(createBulkAcquisition({ ...input(), firstCare: { title: "Inspect", dueDate: "" } }, storage)).toMatchObject({ ok: false });
+    expect(createBulkAcquisition({ ...input(), hatchRange: { start: "2026-05-01", end: "" } }, storage)).toMatchObject({ ok: false });
+    expect(loadLivestockGroups(storage)).toHaveLength(0);
+  });
   it("records a 40-animal acquisition once without inventing 40 individual rows", () => {
     const first = createBulkAcquisition(input(), storage), replay = createBulkAcquisition(input(), storage);
     expect(first).toMatchObject({ ok: true, replayed: false, value: { id: "group:fall-sheep", bulkAcquisition: { origin: "auction", identificationStage: "group-managed", sourceSnapshot: "County sale barn" } } });

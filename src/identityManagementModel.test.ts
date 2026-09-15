@@ -24,8 +24,17 @@ describe('privacy-safe identity management', () => {
     expect(managedParticipantRoster(owner.id, localStorage)).toContainEqual(expect.objectContaining({
       id: owner.id,
       accountStatus: 'linked-cached',
+      assignable: true,
+      membership: expect.objectContaining({ roles: ['owner'], status: 'active' }),
       displayName: 'Owner',
     }));
+  });
+  it('does not duplicate or reactivate an existing owner membership during refresh', () => {
+    synchronizeAccountCache([owner], owner.id, localStorage);
+    const membership = managedParticipantRoster(owner.id, localStorage).find(row => row.id === owner.id)!.membership!;
+    changeManagedMembership(membership.id, owner.id, { status: 'inactive' }, owner.id, 'Explicit membership decision', localStorage);
+    synchronizeAccountCache([owner], owner.id, localStorage);
+    expect(managedParticipantRoster(owner.id, localStorage).find(row => row.id === owner.id)).toMatchObject({ assignable: false, membership: { id: membership.id, status: 'inactive' } });
   });
   it('shows cached safe roster data without inventing fallback users', () => {
     const child = createLocalParticipant({ displayName: 'Child', type: 'dependent' }, localStorage);

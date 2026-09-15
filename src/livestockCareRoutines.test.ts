@@ -15,7 +15,9 @@ import {
   type LivestockCareRoutine,
 } from "./livestockCareRoutines";
 import { completeTaskOccurrence } from "./taskOperations";
-import { getTask, listTasks, updateTask } from "./taskRepository";
+import { getTask, listTasks, updateTask, replaceTasks } from "./taskRepository";
+import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
+import { loadAnimalRecords } from "./livestockDomain";
 import type { Participant } from "./participants";
 
 const animal: AnimalIdentity = {
@@ -45,6 +47,26 @@ beforeEach(() => {
 });
 
 describe("configurable livestock care routine lifecycle", () => {
+  it("preserves advanced recurrence dates across reordered storage, resync, disable, and re-enable", () => {
+    const target = { type: "animal" as const, id: animal.id };
+    createLivestockCareRoutine(target, { ...baseRoutine("daily-reload"), recurrence: "daily", verificationRequired: false }, localStorage);
+    const original = listTasks({})[0];
+    expect(completeTaskOccurrence(original.id, { actorId: owner.id, participants: [owner], surface: "calendar" })).toMatchObject({ ok: true });
+    const completed = getTask(original.id)!;
+    const next = listTasks({}).find(item => item.occurrenceNumber === 2)!;
+    expect(next.dueDate).toBe("2026-08-16");
+    replaceTasks([...listTasks({})].reverse());
+    expect(synchronizeLivestockRecord(loadAnimalRecords(localStorage)[0])).toEqual([expect.objectContaining({ ok: true })]);
+    expect(getTask(next.id)?.dueDate).toBe("2026-08-16");
+    expect(getTask(original.id)?.completionHistory).toEqual(completed.completionHistory);
+    updateLivestockCareRoutine(target, "daily-reload", { enabled: false }, "Pause care", localStorage);
+    expect(getTask(next.id)).toMatchObject({ archived: true, sourceEnabled: false });
+    expect(getTask(original.id)).toMatchObject({ done: true, archived: false });
+    updateLivestockCareRoutine(target, "daily-reload", { enabled: true }, "Resume care", localStorage);
+    expect(getTask(next.id)).toMatchObject({ dueDate: "2026-08-16", archived: false, seriesArchived: false });
+    expect(completeTaskOccurrence(next.id, { actorId: owner.id, participants: [owner], surface: "calendar" })).toMatchObject({ ok: true });
+    expect(listTasks({}).find(item => item.occurrenceNumber === 3)?.dueDate).toBe("2026-08-17");
+  });
   it("does not create routines or outputs merely because livestock records exist", () => {
     expect(listLivestockCareRoutines({ type: "animal", id: animal.id }, localStorage)).toEqual([]);
     expect(listTasks({})).toEqual([]);

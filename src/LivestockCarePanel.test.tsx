@@ -31,6 +31,17 @@ beforeEach(() => {
 afterEach(async () => root.unmount());
 
 describe("Livestock care routine editor", () => {
+  it("enables care for the first animal added while the workspace is open", async () => {
+    saveAnimalRecords([], localStorage);
+    await act(async () => root.render(<LivestockCarePanel />));
+    const add = () => [...host.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Add routine"))!;
+    expect(add().disabled).toBe(true);
+    saveAnimalRecords([animal], localStorage);
+    await act(async () => root.render(<LivestockCarePanel />));
+    expect(add().disabled).toBe(false);
+    await act(async () => add().click());
+    expect(document.body.querySelector('[aria-labelledby="livestock-care-routine-title"]')).toBeTruthy();
+  });
   it("names compact routine actions and keeps the enable action working", async () => {
     createLivestockCareRoutine({ type: "animal", id: animal.id }, {
       id: "hazel-care", kind: "inspection", title: "Hazel morning check", description: "",
