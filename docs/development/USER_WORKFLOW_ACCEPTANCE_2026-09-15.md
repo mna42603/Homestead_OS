@@ -2,15 +2,15 @@
 
 The previous roadmap handoff did not prove every function or every calendar side effect. This follow-up uses the Browser skill to operate the real installed service with synthetic records through visible UI controls. It does not seed domain records through fixtures or bypass the forms. Physical devices remain a separate gate.
 
-## Current status — incomplete, browser interaction blocked
+## Current status — incomplete; additional live workflows tested
 
 This pass created real synthetic entries through the installed UI in Tasks/Calendar, Garden, Livestock, Property, Inventory, setup and Homeschool. Several scheduling, authority, live-refresh and usability defects were fixed. It does **not** establish that every function works.
 
-At the manual event deletion check, Chrome's native confirmation stalled browser control. Accepting it through the supported browser tool timed out; subsequent page inspection also timed out. The owner has been asked to dismiss the confirmation for **QA veterinary appointment (copy)**. The deletion is **unverified**, and the browser-dependent remainder below is pending.
+At the manual event deletion check, Chrome's native confirmation stalled browser control. Accepting it through the supported browser tool timed out; subsequent page inspection also timed out. The owner dismissed the confirmation. Live inspection confirmed **QA veterinary appointment (copy)** was deleted and the original remains on September 19 at 11:30. Testing resumed; remaining gates are still pending.
 
 Latest validation: production build passed; network boundary passed; **813 frontend tests passed, 3 skipped**; subsequent export archive and mapping/recurrence checks passed **11 tests**. Rust workspace **66 passed**. Saved SQLite integrity is **ok**. A consistent synthetic database snapshot is retained at `artifacts/user-acceptance-checkpoint-20260915.db`. Supplemental read-only audit verifies education collection counts and persisted maintenance/education dates. This snapshot and audit do not count as a UI backup/restore pass.
 
-Latest UI is copied only to the isolated installation (build14). The original roadmap4 ZIP is unchanged and lacks these fixes. No replacement package or release is claimed ready.
+Latest UI is copied only to the isolated installation (build17). The original roadmap4 ZIP is unchanged and lacks these fixes. No replacement package or release is claimed ready.
 
 ### Exact remaining gates
 
@@ -99,3 +99,21 @@ Moved QA veterinary appointment from September 15 to September 19; retained 11:3
 ### Supplemental persistence audit
 
 `artifacts/user-qa-persistence13.json`: seven education progress models, one attendance/evidence/credit/portfolio each, three resource structure items, two independent resource plans, one competency mapping and one check-in. Database contains completed maintenance Task/event September 15 and next Task/event September 22; education completed session September 15 and open rescheduled session September 18. ZIP-generation regression opens the produced archive and verifies exactly two files with readable report and original JSON data. Actual browser ZIP download remains pending.
+
+
+## Resumed user acceptance — September 15 afternoon
+
+- Manual Task: created QA weekly gate inspection, September 15, high priority, 15 minutes, owner assigned, QA coop asset, weekly recurrence, one-day reminder, instructions/safety note and two checklist steps. Calendar placement correct. Completed both steps from Calendar; history records actor and calendar origin. Next occurrence appears September 22. Tablet day view and person filter show exactly the assigned chore.
+- Group lifecycle: acquired two birds (total 30), transferred two between flocks, promoted one to QA Ruby, split one and merged three remaining replacement birds. Total stayed 30, with two individuals and 28 group-managed; merged source is zero and disabled. QA Ruby weight 4.5 lb and note saved.
+- Meat production: three-bird weight sample 12 lb shows 4.00 lb average; feed use five lb appears in summary. Target processing September 24 saves but creates **no Calendar output**: open scheduling gap. Mortality 100 rejected without negative counts; valid two reduced cohort 15→13, correction to one restored 14 and retains two total production corrections.
+- Breeding: poultry parent picker incorrectly offered a cow; fixed picker and domain validation to require matching species/lifecycle. Removed blanket mammal duration default; explicit duration is required. Live retest offers QA Ruby only for poultry and rejects missing duration. Regression rejects mismatched parent without creating records/tasks/events.
+- Hatch: August 26 + explicit 21 days ±1 gives September 15–17 window. Created ten-egg batch, candling eight fertile/two removed, lockdown, seven hatched, 70% displayed. Created QA seven chick cohort. Repeating cohort generation is rejected because no hatch remainder remains. Batch UI currently dates stages to today; historical set/stage date entry remains a usability gap.
+- Property: QA irrigation pump immediately appeared in total and expense selector. Ten-hour maintenance threshold triggers work at reading ten; completion advances next threshold to twenty with reading/history retained. **Delete unused incorrectly deleted this referenced synthetic asset.** Fixed dependency check to consult maintenance plans/history/readings, tasks, calendar and livestock links, plus shared document check in installed UI. Original deleted asset remains evidence; no hidden restoration or reseeding was performed.
+- Protection retest: created QA protected pump and September 18 maintenance. Delete unused now returns protected and retains asset. Retirement retains identity/history and disables work; restore returns September 18 Task to Calendar. Linked maintenance count now derives actual plans (latest display retest pending).
+- Location/movement: created logical QA poultry yard without real coordinates, saved alias/description; moved production flock there with QA coop asset. Named location/housing and immutable Unassigned→QA poultry yard history displayed. Aerial map remains untested because no address/provider configured.
+- Export: user confirms only the original 16:58 JSON exists. Build17 adds a visible Download Homeschool ZIP link after preparation, retaining one archive with JSON/report. Actual ZIP download/readback remains unverified. Browser security policy blocks chrome://downloads; no workaround attempted.
+- Build17 passed; focused asset/breeding tests 96 passed. Full frontend suite: **818 passed, 3 skipped**; network boundary passed; Rust formatting passed (Rust code unchanged since 66 passing workspace tests). No all-functions pass or replacement package readiness is claimed.
+
+- App-managed full encrypted backup completed and verified at 100%; restore validation with an incorrect passphrase failed as expected. Correct passphrase produced a temporary-workspace preview of 135 records, zero attachments, schema 6 to 6, no ambiguous conflicts. Restore **was not applied**: current synthetic account password is unavailable after browser-session resets. Account administration and a new backup under a known test account are the next steps. The temporary backup passphrase also did not survive the later browser reset; this encrypted archive is test evidence, not a deliverable recovery copy.
+- Browser interaction stalled again around discarding restore preview/navigating to Users & access. No JavaScript dialog was reported. Owner asked to check for a native Save As/download prompt; cause remains unconfirmed. Do not count these pending actions as passes.
+- A consistent local SQLite checkpoint of the current synthetic test installation is retained at `artifacts/user-acceptance-checkpoint-build17.db`, integrity ok. It is independent of the app-managed encrypted-backup test and is not a substitute for UI restore acceptance.

@@ -13,6 +13,19 @@ const input = (name: string, extra: Partial<AssetInput> = {}): AssetInput => ({ 
 const participant = (id: string, type: ParticipantType): Participant => ({ id, accountId: id, displayName: id, color: "#000", type, active: true, updatedAt: "2026-01-01", inactiveLabel: id });
 
 describe("asset repository", () => {
+  it.each([
+    ["hearthland.property.maintenance.v1", { plans: [{ assetId: "protected-asset" }], history: [], readings: [] }],
+    ["hearthland.property.maintenance.v1", { plans: [], history: [{ assetId: "protected-asset" }], readings: [] }],
+    ["homestead.chores.v1", [{ primaryAssetId: "protected-asset", done: true }]],
+    ["homestead.livestock.groups.v1", [{ housingAssetIds: ["protected-asset"] }]],
+  ])("protects operational references in %s", (key, records) => {
+    const created = createAsset(input("Used asset", { id: "protected-asset" }), storage);
+    expect(created.ok).toBe(true);
+    storage.setItem(key as string, JSON.stringify(records));
+    expect(protectedDeleteAsset("protected-asset", storage)).toMatchObject({ ok: false, error: { code: "protected" } });
+    expect(listAssets({}, storage).some(asset => asset.id === "protected-asset")).toBe(true);
+  });
+
   it.each(assetRegistry.types)("creates, edits, retires, restores, and removes $id", type => {
     const result = createAsset(input(`Synthetic ${type.name}`, { categoryId: type.categoryId, subtypeId: type.id, assetTypeId: type.id }), storage);
     expect(result.ok).toBe(true);

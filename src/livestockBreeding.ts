@@ -151,12 +151,18 @@ export function createBreedingRecord(
   const existing = records.find((item) => item.operationId === input.operationId);
   if (existing) return { ok: true, value: existing, replayed: true, syncResults: [] };
   if (!speciesDefinition(input.speciesId)) return { ok: false, error: "Choose a catalog species." };
-  const animalIds = new Set(loadAnimalRecords(storage).map((item) => item.id));
+  const animals = loadAnimalRecords(storage);
+  const animalIds = new Set(animals.map((item) => item.id));
   const groups = loadLivestockGroups(storage);
   const groupIds = new Set(groups.map((item) => item.id));
   if (input.parentAnimalIds.some((id) => !animalIds.has(id)) || input.parentGroupIds.some((id) => !groupIds.has(id))) return { ok: false, error: "A selected parent is unavailable." };
   if (input.breedingGroupId && !groupIds.has(input.breedingGroupId)) return { ok: false, error: "Breeding group not found." };
   if (!input.parentAnimalIds.length && !input.parentGroupIds.length && !input.breedingGroupId) return { ok: false, error: "Choose known parents or a parent herd/flock." };
+  if (speciesDefinition(input.speciesId)!.poultry !== (input.lifecycle === "poultry-hatch")) return { ok: false, error: "Choose a lifecycle that matches the species." };
+  if (input.parentAnimalIds.some(id => animals.find(animal => animal.id === id)?.speciesId !== input.speciesId)
+    || [...input.parentGroupIds, ...(input.breedingGroupId ? [input.breedingGroupId] : [])].some(id => !groups.find(group => group.id === id)?.composition.some(item => item.speciesId === input.speciesId && item.count > 0))) {
+    return { ok: false, error: "Parents must match the selected species." };
+  }
   const basisDate = input.serviceDate || input.exposureDate;
   let expectedWindow: BreedingRecord["expectedWindow"];
   try { expectedWindow = calculateExpectedWindow(basisDate, input.durationDays, input.toleranceDays); }

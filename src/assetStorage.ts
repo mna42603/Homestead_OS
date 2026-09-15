@@ -1,3 +1,4 @@
+import { hasOperationalAssetReferences } from "./assetDependencies";
 import { assetRegistry } from "./assetConfig";
 import { activeFarmContextId, assertContextAccess, loadContextRegistry, migrateOwnedRecord } from "./contextModel";
 import { getLocation } from "./landModel";
@@ -170,7 +171,7 @@ export function listAssets(input: { includeArchived?: boolean; categoryId?: stri
 }
 export function protectedDeleteAsset(id: string, storage: StorageLike = localStorage): Result<{ id: string }> {
   const assets = loadAssets(storage), current = assets.find((item) => item.id === id); if (!current) return fail("not-found", "Asset not found.");
-  const referenced = assets.some((item) => item.parentAssetId === id) || read<ExpenseTransaction>(assetStorageKeys.expenses, storage).some((expense) => expense.allocations.some((allocation) => allocation.assetId === id)) || current.history.length > 0 || current.source.owner !== "property" || current.maintenanceRecordIds.length > 0 || current.receiptIds.length > 0 || current.documentIds.length > 0;
+  const referenced = hasOperationalAssetReferences(id, storage) || assets.some((item) => item.parentAssetId === id) || read<ExpenseTransaction>(assetStorageKeys.expenses, storage).some((expense) => expense.allocations.some((allocation) => (allocation.assetId === id || allocation.relatedAssetIds?.includes(id)))) || current.history.length > 0 || current.source.owner !== "property" || current.maintenanceRecordIds.length > 0 || current.receiptIds.length > 0 || current.documentIds.length > 0;
   if (referenced) return fail("protected", "Asset is protected by hierarchy, history, source migration, expenses, maintenance, receipts, or documents. Retire it instead.");
   saveAssets(assets.filter((item) => item.id !== id), storage); return { ok: true, value: { id } };
 }
