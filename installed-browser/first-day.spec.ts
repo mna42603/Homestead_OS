@@ -33,8 +33,8 @@ test("first owner saves setup, completes work, and recovers access through the i
   const recovery=page.getByRole("region",{name:"Owner recovery key"});
   await recovery.getByLabel("Your current password").fill(password);
   await recovery.getByRole("button",{name:"Create recovery key",exact:true}).click();
-  await expect(recovery.getByLabel("Your recovery key",{exact:true})).toBeVisible();
-  const key=await recovery.getByLabel("Your recovery key",{exact:true}).inputValue();
+  await expect(recovery.getByRole("textbox",{name:"Your recovery key",exact:true})).toBeVisible();
+  const key=await recovery.getByRole("textbox",{name:"Your recovery key",exact:true}).inputValue();
   expect(key).toMatch(/^[a-f0-9]{64}$/);
   await recovery.getByRole("button",{name:"I have saved my recovery key"}).click();
   await page.goto("/#setup/profile"); await dismissWalkthrough(page);

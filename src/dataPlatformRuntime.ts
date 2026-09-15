@@ -253,6 +253,7 @@ export class DataPlatformRuntime {
   }
 
   async flush() {
+    if (this.state === "starting" && this.startPromise) await this.startPromise;
     await this.pending;
     if (this.state === "blocked") throw new Error(this.error ?? "The data platform is blocked.");
   }

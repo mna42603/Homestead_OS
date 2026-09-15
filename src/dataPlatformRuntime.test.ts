@@ -25,6 +25,21 @@ const record = (payload: object, version = 1): DataRecord => ({
 describe("production data platform runtime", () => {
   beforeEach(() => localStorage.clear());
 
+  it("does not report writes flushed while startup migration is still pending", async () => {
+    let ready!: (context: { installationId: string; farmContextId: string }) => void;
+    const context=new Promise<{ installationId: string; farmContextId: string }>(resolve => { ready=resolve; });
+    const runtime=new DataPlatformRuntime({context:()=>context,migrate:vi.fn(),list:async()=>page(),transact:vi.fn()});
+    const started=runtime.start(localStorage);
+    let flushed=false;
+    const pending=runtime.flush().then(()=>{flushed=true;});
+    await Promise.resolve();
+    expect(flushed).toBe(false);
+    ready({installationId:"installation:home",farmContextId:"farm:home"});
+    await started; await pending;
+    expect(flushed).toBe(true);
+    expect(runtime.state).toBe("authoritative");
+  });
+
   it("retains failed and queued saves without falling back, and retries the same operation ID", async () => {
     const original = record({ id: "task-1", title: "Before" });
     const transact = vi.fn().mockRejectedValueOnce(new Error("Service stopped"))

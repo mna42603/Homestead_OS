@@ -13,6 +13,8 @@ import { useModalSurface } from './components/AccessibleDialog';
 import './userAccounts.css';
 import { AccountSecurity } from './AccountSecurity';
 import { confirmAccountPassword } from './userAccounts';
+import { productionDataPlatform } from './dataPlatformRuntime';
+import { appRuntime } from './demo/appMode';
 
 const roles: Array<{ id: AccountRole; label: string; detail: string }> = [
   { id: 'owner', label: 'Owner', detail: 'Full control, including recovery of another owner. Choose a trusted person.' },
@@ -39,6 +41,9 @@ export function UserAccountsPage() {
   useModalSurface(adding, closeAccountForm, accountDialogRef);
 
   async function loadUsers(signedIn: UserAccount) {
+    // Authentication also starts migration in main.tsx. Join that same startup
+    // before updating identity, so the retired browser snapshot stays immutable.
+    if (!appRuntime.isDemo) await productionDataPlatform.start(localStorage);
     setAccount(signedIn);
     const nextAccounts = signedIn.role === 'owner' || signedIn.role === 'parent' ? await listAccounts() : [signedIn];
     setAccounts(nextAccounts);

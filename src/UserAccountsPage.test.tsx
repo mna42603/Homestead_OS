@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => {
     deactivateAccount: vi.fn(),
     logout: vi.fn(),
     confirmAccountPassword: vi.fn(),
+    startPlatform: vi.fn(),
+    synchronizeAccountCache: vi.fn(),
   };
 });
 
@@ -37,7 +39,8 @@ vi.mock("./userAccounts", () => ({
   logout: mocks.logout,
   confirmAccountPassword: mocks.confirmAccountPassword,
 }));
-vi.mock("./identityManagementModel", () => ({ synchronizeAccountCache: vi.fn() }));
+vi.mock("./identityManagementModel", () => ({ synchronizeAccountCache: mocks.synchronizeAccountCache }));
+vi.mock("./dataPlatformRuntime", () => ({ productionDataPlatform: { start: mocks.startPlatform } }));
 vi.mock("./MembershipManagement", () => ({ MembershipManagement: () => null }));
 
 import { UserAccountsPage } from "./UserAccountsPage";
@@ -48,6 +51,8 @@ let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   mocks.bootstrapStatus.mockReset().mockResolvedValue({ needs_owner: false });
+  mocks.startPlatform.mockReset().mockResolvedValue(undefined);
+  mocks.synchronizeAccountCache.mockReset();
   mocks.currentAccount.mockReset().mockResolvedValue(mocks.account);
   mocks.loadSessionAccount.mockReset().mockReturnValue(mocks.account);
   mocks.listAccounts.mockReset().mockResolvedValue([mocks.account]);
@@ -69,6 +74,16 @@ function setInput(input: HTMLInputElement, value: string) {
 }
 
 describe("account creation guidance", () => {
+  it("does not update identity or enable account management until migration finishes", async () => {
+    let ready!: () => void;
+    mocks.startPlatform.mockImplementation(() => new Promise<void>(resolve => { ready=resolve; }));
+    await act(async () => { root.render(<UserAccountsPage />); });
+    expect(mocks.synchronizeAccountCache).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Add account");
+    await act(async () => { ready(); });
+    expect(mocks.synchronizeAccountCache).toHaveBeenCalledWith([mocks.account],mocks.account.id);
+    expect(document.body.textContent).toContain("Add account");
+  });
   it("focuses deactivation confirmation and elevates before removing account access", async () => {
     const other = { ...mocks.account, id: "other", display_name: "Other user", role: "employee" };
     mocks.listAccounts.mockResolvedValueOnce([mocks.account, other]).mockResolvedValue([mocks.account, { ...other, active: false }]);
