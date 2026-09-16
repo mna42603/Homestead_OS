@@ -43,11 +43,15 @@ export function initializePolicyAuthority(storage: Pick<Storage, "getItem" | "se
   let document = raw === null ? defaultDocument(farmContextId) : validate(JSON.parse(raw) as unknown, farmContextId);
     if (typeof localStorage !== "undefined" && storage === localStorage && productionDataPlatform.state === "starting") return document;
     let changed = raw === null;
+  let mayPersist = true;
   try {
     const current = JSON.parse(sessionStorage.getItem("hearthland.auth.account.v1") ?? "null") as Record<string, unknown> | null;
+    // A restricted installed session can read its service-issued permissions,
+    // but cannot persist a migration into the shared identity authority.
+    mayPersist = !(storage === localStorage && ["authoritative", "blocked"].includes(productionDataPlatform.state) && current && !manager(current));
     if (current && typeof current.id === "string" && !document.migratedLegacyAccountIds.includes(current.id)) { migrateAccount(document, current, farmContextId); changed = true; }
   } catch { /* A missing session is safe and remains deny-by-default. */ }
-    const saved = changed ? write(storage, document) : document;
+    const saved = changed && mayPersist ? write(storage, document) : document;
     if (raw === null && !Object.keys(document.grants).length && !document.audit.length && !document.migratedLegacyAccountIds.length) rememberBootstrapDefault(storage, key);
     return saved;
 }

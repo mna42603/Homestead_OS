@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { activeFarmContextId } from "./contextModel";
 import { checkPolicy, grantPolicy, initializePolicyAuthority, listPolicyGrants, policyPermissionFor, revokePolicy } from "./authorizationPolicy";
 
@@ -8,6 +9,22 @@ const worker = { id: "account-worker", username: "worker", display_name: "Worker
 afterEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe("authorization policy authority", () => {
+  it("reads installed limited permissions without queuing an unauthorized identity write", () => {
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner));
+    initializePolicyAuthority(localStorage);
+    const before = localStorage.getItem("hearthland.authorization.v1");
+    const limited = { ...worker, permissions: { tasks: "participate" } };
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(limited));
+    const priorState = productionDataPlatform.state;
+    productionDataPlatform.state = "authoritative";
+    const write = vi.spyOn(productionDataPlatform, "writeDocument");
+    try {
+      expect(checkPolicy({ subjectId: worker.id, action: "participate", moduleId: "tasks" }).allowed).toBe(true);
+      expect(checkPolicy({ subjectId: worker.id, action: "manage", moduleId: "setup" }).allowed).toBe(false);
+      expect(write).not.toHaveBeenCalled();
+      expect(localStorage.getItem("hearthland.authorization.v1")).toBe(before);
+    } finally { write.mockRestore(); productionDataPlatform.state = priorState; }
+  });
   it("migrates legacy account permissions and denies unknown subjects by default", () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner));
     const document = initializePolicyAuthority(localStorage);

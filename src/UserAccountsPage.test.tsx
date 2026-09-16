@@ -84,6 +84,20 @@ describe("account creation guidance", () => {
     expect(mocks.synchronizeAccountCache).toHaveBeenCalledWith([mocks.account],mocks.account.id);
     expect(document.body.textContent).toContain("Add account");
   });
+  it("lets a limited account sign out without writing shared identity or listing other accounts", async () => {
+    const child = { ...mocks.account, id: "child", display_name: "Child", role: "child", permissions: { tasks: "participate" } };
+    mocks.currentAccount.mockResolvedValue(child);
+    mocks.loadSessionAccount.mockReturnValue(child);
+    await act(async () => { root.render(<UserAccountsPage />); });
+    expect(mocks.synchronizeAccountCache).not.toHaveBeenCalled();
+    expect(mocks.listAccounts).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("Signed in as child");
+    expect(document.body.textContent).not.toContain("Add account");
+    const signOut = [...document.querySelectorAll("button")].find(button => button.textContent === "Sign out")!;
+    await act(async () => signOut.click());
+    expect(mocks.logout).toHaveBeenCalledOnce();
+    expect(document.body.textContent).toContain("Sign in to manage users");
+  });
   it("focuses deactivation confirmation and elevates before removing account access", async () => {
     const other = { ...mocks.account, id: "other", display_name: "Other user", role: "employee" };
     mocks.listAccounts.mockResolvedValueOnce([mocks.account, other]).mockResolvedValue([mocks.account, { ...other, active: false }]);

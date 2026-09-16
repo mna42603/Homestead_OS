@@ -47,7 +47,7 @@ export function UserAccountsPage() {
     setAccount(signedIn);
     const nextAccounts = signedIn.role === 'owner' || signedIn.role === 'parent' ? await listAccounts() : [signedIn];
     setAccounts(nextAccounts);
-    synchronizeAccountCache(nextAccounts, signedIn.id);
+    if (signedIn.role === 'owner' || signedIn.role === 'parent') synchronizeAccountCache(nextAccounts, signedIn.id);
     setServiceAvailable(true);
     setMode('ready');
   }

@@ -9,6 +9,13 @@ const account = { id: "owner-1", username: "owner", display_name: "Owner", role:
 const restricted = { id: "worker-1", username: "worker", display_name: "Worker", role: "employee" as const, birth_date: null, sex: null, color: "#345678", permissions: {}, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
 
 describe("navigation eligibility", () => {
+  it("keeps self-service accounts reachable without granting setup access", () => {
+    initializeSettingsAuthority(localStorage);
+    expect(navigationEligibilityForRoute("setup/users", restricted, localStorage)?.allowed).toBe(true);
+    for (const route of ["setup/profile", "setup/backup", "setup/network"]) {
+      expect(navigationEligibilityForRoute(route, restricted, localStorage)).toMatchObject({ allowed: false, reason: "unauthorized" });
+    }
+  });
   it("uses one registry decision for enabled modules and permissions", () => {
     initializeSettingsAuthority(localStorage);
     expect(navigationEligibility(account, localStorage).find((item) => item.moduleId === "module.garden")?.allowed).toBe(true);

@@ -60,6 +60,9 @@ export function navigationEligibility(account: UserAccount | null, storage: Pick
 }
 
 export function navigationEligibilityForRoute(route: string, account: UserAccount | null, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, client: NavigationClient = "desktop") {
+  // Every account must be able to reach its own password and sign-out controls.
+  // UserAccountsPage separately restricts account and membership management.
+  if (route === "setup/users") return { ...routes["module.setup"], route, label: "My account", allowed: true, reason: "enabled" as const };
   const moduleRoute = route.replace(/\/settings(?:\/[^/]+)?$/, "");
   const definition = route === "setup" || route.startsWith("setup/") ? routes["module.setup"] : Object.values(routes).find((item) => item.route === moduleRoute || item.aliases?.includes(route) || item.routableAliases?.includes(route));
   return definition ? navigationEligibility(account, storage, client).find((item) => item.moduleId === definition.moduleId) ?? null : null;

@@ -10,6 +10,7 @@ import { UpdateCenter } from "./UpdateCenter";
 import { ConnectedAccessPanel } from "./ConnectedAccessPanel";
 import "./setupPage.css";
 import "./setupLayout.css";
+import { canAccess, loadSessionAccount } from "./userAccounts";
 import { appRuntime } from "./demo/appMode";
 import { DemoUnavailable } from "./demo/DemoExperience";
 
@@ -31,6 +32,8 @@ function NetworkSetup() {
 }
 
 export function SetupPage({ tab, onReplayWalkthrough }: { tab: SetupTab; onReplayWalkthrough?: () => void }) {
+  const account = loadSessionAccount();
+  const visibleTabs = !account || canAccess(account, "setup") ? tabs : tabs.filter(item => item.id === "users");
   const explanations: Record<Exclude<SetupTab, "profile">, [string, string]> = {
     land: ["Land mapping is unavailable in preview", "The demo does not contact map, imagery, geocoding, or property-data providers."],
     weather: ["Live weather is unavailable in preview", "The demo does not contact weather, geocoding, or hardiness-zone providers."],
@@ -43,5 +46,5 @@ export function SetupPage({ tab, onReplayWalkthrough }: { tab: SetupTab; onRepla
   const content = appRuntime.isDemo && tab !== "profile" && tab !== "updates"
     ? <DemoUnavailable title={explanations[tab][0]}>{explanations[tab][1]}</DemoUnavailable>
     : tab==="land"?<LandMapPage/>:tab==="weather"?<WeatherSettings/>:tab==="external"?<ExternalServicesPanel/>:tab==="users"?<UserAccountsPage/>:tab==="backup"?<BackupSettings/>:tab==="network"?<NetworkSetup/>:tab==="updates"?<UpdateCenter onReplayWalkthrough={onReplayWalkthrough}/>:<OnboardingPage/>;
-  return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{tabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} aria-label={item.label} aria-current={tab===item.id ? "page" : undefined} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
+  return <div className="setup-workspace" data-feedback-id="page.setup.root"><nav className="setup-tabs" aria-label="Homestead setup sections" data-feedback-id="setup.tabs">{visibleTabs.map((item)=>{const Icon=item.icon;return <a className={tab===item.id?"active":""} aria-label={item.label} aria-current={tab===item.id ? "page" : undefined} href={"#setup/"+item.id} key={item.id}><Icon/><span>{item.label}</span></a>})}</nav><div className="setup-tab-content">{content}</div></div>;
 }
