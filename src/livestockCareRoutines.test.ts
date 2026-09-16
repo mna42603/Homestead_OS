@@ -47,6 +47,18 @@ beforeEach(() => {
 });
 
 describe("configurable livestock care routine lifecycle", () => {
+  it.each(["merged", "closed"])("retires future group care when a group is %s without deleting history", status => {
+    const source = { id: "group-lifecycle", status: "active", careRoutines: [{ ...baseRoutine("future-care"), outputType: "both" as const }] };
+    synchronizeLivestockRecord(source);
+    const task = listTasks({})[0], event = allEvents()[0];
+    synchronizeLivestockRecord({ ...source, status });
+    expect(getTask(task.id)).toMatchObject({ archived: true, sourceEnabled: false });
+    expect(allEvents().find(item => item.id === event.id)?.archived).toBe(true);
+    synchronizeLivestockRecord({ ...source, status });
+    expect(listTasks({})).toHaveLength(1);
+    expect(allEvents()).toHaveLength(1);
+  });
+
   it("preserves a rejected task's rework state when source work is refreshed", () => {
     createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("review-state"), recurrence: "none" }, localStorage);
     const task = listTasks({})[0];

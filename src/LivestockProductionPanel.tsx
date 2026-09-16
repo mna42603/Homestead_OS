@@ -15,6 +15,7 @@ import {
   productionPurposeEnabled,
   recordEggProduction,
   recordMeatProduction,
+  synchronizeMeatProcessingTargets,
   type LivestockProductionEntry,
 } from "./livestockProduction";
 import "./livestockProduction.css";
@@ -67,13 +68,14 @@ export function LivestockProductionPanel() {
   const eggGroups = groups.filter((group) => group.purposeIds.includes("eggs"));
 
   function refresh() {
+    synchronizeMeatProcessingTargets();
     setEntries(effectiveProductionEntries());
     setCorrectionCount(loadProductionCorrections().length);
   }
   function open(next: "egg" | "meat") {
     const group = next === "egg" ? eggGroups[0] : meatGroups[0]; setMode(next); setGroupId(group?.id ?? "");
     if (next === "egg") setHousingId(group?.housingAssetIds?.[0] ?? housingAssets[0]?.id ?? "");
-    setDate(today()); setNotes(""); setError("");
+    setDate(today()); setProcessingDate(""); setNotes(""); setError("");
   }
   function saveEgg() {
     const result = recordEggProduction({
@@ -102,6 +104,7 @@ export function LivestockProductionPanel() {
   }
   function openCorrection(entry: LivestockProductionEntry) {
     setSelected(entry); setNotes(entry.notes); setCorrectionReason("");
+    setProcessingDate(entry.type === "meat" ? entry.targetProcessingDate : "");
     setCorrectedMortality(entry.type === "meat" && entry.mortality ? String(entry.mortality.quantity) : "");
     setError(""); setMode("correct");
   }
@@ -109,7 +112,7 @@ export function LivestockProductionPanel() {
     if (!selected) return;
     const replacement: LivestockProductionEntry = selected.type === "meat" && selected.mortality
       ? { ...selected, notes, mortality: { ...selected.mortality, quantity: Number(correctedMortality) } }
-      : { ...selected, notes };
+      : selected.type === "meat" ? { ...selected, notes, targetProcessingDate: processingDate } : { ...selected, notes };
     const result = correctProductionEntry({ operationId: crypto.randomUUID(), targetEntryId: selected.id, replacement, reason: correctionReason }, account);
     if (!result.ok) { setError(result.error); return; }
     refresh(); setMode(null);
@@ -125,7 +128,7 @@ export function LivestockProductionPanel() {
     {mode && <AccessibleDialog titleId="livestock-production-entry-title" onClose={() => setMode(null)} className="garden-modal production-form"><button type="button" className="modal-close" aria-label="Close production entry editor" onClick={() => setMode(null)}><X /></button><span className="eyebrow">Authoritative production entry</span><h2 id="livestock-production-entry-title">{mode === "egg" ? "Record egg collection" : mode === "meat" ? "Record meat cohort event" : "Append correction"}</h2>
       {mode === "egg" && eggGroups.length === 0 && <p role="status">Add a flock with the Eggs production purpose before recording collection.</p>}{mode === "egg" && housingAssets.length === 0 && <p role="status">Add a housing asset in Property before recording collection.</p>}{mode === "meat" && meatGroups.length === 0 && <p role="status">Add a group with the Meat production purpose before recording an event.</p>}{mode === "egg" && <div className="form-grid"><label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Flock<select value={groupId} onChange={(event) => { const id = event.target.value; setGroupId(id); setHousingId(groups.find((item) => item.id === id)?.housingAssetIds?.[0] ?? ""); }}>{eggGroups.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></label><label>Housing asset (required)<select value={housingId} onChange={(event) => setHousingId(event.target.value)}><option value="">Choose housing</option>{housingAssets.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label><label>Collector (optional)<select value={collectorId} onChange={(event) => setCollectorId(event.target.value)}><option value="">Not attributed</option>{participants.map((item) => <option value={item.id} key={item.id}>{item.displayName}</option>)}</select></label><label>Total collected<input type="number" min="0" value={total} onChange={(event) => setTotal(event.target.value)} /></label><label>Clean<input type="number" min="0" value={clean} onChange={(event) => setClean(event.target.value)} /></label><label>Dirty<input type="number" min="0" value={dirty} onChange={(event) => setDirty(event.target.value)} /></label><label>Cracked<input type="number" min="0" value={cracked} onChange={(event) => setCracked(event.target.value)} /></label><label>Damaged<input type="number" min="0" value={damaged} onChange={(event) => setDamaged(event.target.value)} /></label><label>Retained<input type="number" min="0" value={retained} onChange={(event) => setRetained(event.target.value)} /></label><label>Sold<input type="number" min="0" value={sold} onChange={(event) => setSold(event.target.value)} /></label><label>Household used<input type="number" min="0" value={householdUsed} onChange={(event) => setHouseholdUsed(event.target.value)} /></label><label>Discarded<input type="number" min="0" value={discarded} onChange={(event) => setDiscarded(event.target.value)} /></label><label>Grade (optional)<input value={grade} onChange={(event) => setGrade(event.target.value)} /></label><label>Size (optional)<input value={size} onChange={(event) => setSize(event.target.value)} /></label></div>}
       {mode === "meat" && <div className="form-grid"><label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label><label>Cohort<select value={groupId} onChange={(event) => setGroupId(event.target.value)}>{meatGroups.map((group) => <option value={group.id} key={group.id}>{group.name}</option>)}</select></label><label>Event<select value={meatEvent} onChange={(event) => setMeatEvent(event.target.value as typeof meatEvent)}><option value="start">Cohort start</option><option value="weight">Weight</option><option value="feed">Feed use</option><option value="mortality">Mortality</option><option value="processing">Target processing</option><option value="outcome">Outcome</option></select></label>{meatEvent === "start" && <label>Start count<input type="number" min="1" value={total} onChange={(event) => setTotal(event.target.value)} /></label>}{meatEvent === "weight" && <><label>Sample count<input type="number" min="1" value={sampleCount} onChange={(event) => setSampleCount(event.target.value)} /></label><label>Total sample weight (lb)<input type="number" min="0" step="0.01" value={weightTotal} onChange={(event) => setWeightTotal(event.target.value)} /></label></>}{meatEvent === "feed" && <><label>Feed used (lb)<input type="number" min="0" step="0.01" value={feedQuantity} onChange={(event) => setFeedQuantity(event.target.value)} /></label><label>Expense reference<input value={expenseId} onChange={(event) => setExpenseId(event.target.value)} /></label></>}{meatEvent === "mortality" && <label>Mortality count<input type="number" min="1" value={mortalityQuantity} onChange={(event) => setMortalityQuantity(event.target.value)} /></label>}<label>Target processing<input type="date" value={processingDate} onChange={(event) => setProcessingDate(event.target.value)} /></label>{meatEvent === "outcome" && <label>Outcome<input value={outcome} onChange={(event) => setOutcome(event.target.value)} /></label>}<label>Inventory references<input value={inventoryRefs} onChange={(event) => setInventoryRefs(event.target.value)} placeholder="Comma-separated IDs" /></label></div>}
-      {mode === "correct" && <div className="form-grid">{selected?.type === "meat" && selected.mortality && <label>Corrected mortality<input type="number" min="0" value={correctedMortality} onChange={(event) => setCorrectedMortality(event.target.value)} /></label>}<label className="wide">Corrected notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label><label className="wide">Correction reason<input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} /></label></div>}
+      {mode === "correct" && <div className="form-grid">{selected?.type === "meat" && !selected.mortality && <label>Corrected target processing<input type="date" value={processingDate} onChange={(event) => setProcessingDate(event.target.value)} /></label>}{selected?.type === "meat" && selected.mortality && <label>Corrected mortality<input type="number" min="0" value={correctedMortality} onChange={(event) => setCorrectedMortality(event.target.value)} /></label>}<label className="wide">Corrected notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label><label className="wide">Correction reason<input value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} /></label></div>}
       {(mode === "egg" || mode === "meat") && <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} /></label>}{error && <p className="form-error" role="alert">{error}</p>}<div className="modal-actions"><button type="button" onClick={() => setMode(null)}>Cancel</button><button className="primary" disabled={mode === "egg" ? !eggGroups.some(group => group.id === groupId) || !housingAssets.some(asset => asset.id === housingId) : mode === "meat" ? !meatGroups.some(group => group.id === groupId) : false} onClick={mode === "egg" ? saveEgg : mode === "meat" ? saveMeat : saveCorrection}>Save immutable entry</button></div>
     </AccessibleDialog>}
   </section>;

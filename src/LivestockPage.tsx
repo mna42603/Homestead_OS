@@ -1,3 +1,4 @@
+import { synchronizeMeatProcessingTargets } from "./livestockProduction";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRightLeft, CirclePlus, HeartPulse, Search, Tag, Users, X } from "lucide-react";
@@ -131,6 +132,7 @@ export function LivestockPage() {
     const nextGroups = loadLivestockGroups();
     nextAnimals.forEach(synchronizeLivestockRecord);
     nextGroups.forEach(synchronizeLivestockRecord);
+    synchronizeMeatProcessingTargets();
     setMigrationResult(result);
     setAnimals(nextAnimals);
     setGroups(nextGroups);
@@ -161,7 +163,10 @@ export function LivestockPage() {
   const reconciliation = reconcileLivestock(groups, adjustments, animals);
 
   function refreshGroups() {
-    setGroups(loadLivestockGroups());
+    const nextGroups = loadLivestockGroups();
+    nextGroups.forEach(synchronizeLivestockRecord);
+    synchronizeMeatProcessingTargets();
+    setGroups(nextGroups);
     setAdjustments(loadCountAdjustments());
     setAnimals(loadAnimalRecords());
   }
