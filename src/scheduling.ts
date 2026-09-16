@@ -202,7 +202,7 @@ function generated(source: ScheduleSource, id: string, routines: ScheduledRoutin
     updatedAt: "",
   }));
 }
-export function moduleScheduleItems(animals: unknown[] = [], areas: GrowingArea[] = loadGrowingAreas(), assets: FarmAsset[] = loadAssets()) {
+export function moduleScheduleItems(animals: unknown[] = [], areas: GrowingArea[] = productionDataPlatform.canReadOwner("garden") ? loadGrowingAreas() : [], assets: FarmAsset[] = productionDataPlatform.canReadOwner("property") ? loadAssets() : []) {
   const livestock = animals.flatMap(animal => {
     const record = animal as { id?: string; careRoutines?: unknown };
     return record.id ? generated("livestock", record.id, routinesFrom(record.careRoutines)).filter(item => {

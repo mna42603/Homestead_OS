@@ -283,6 +283,10 @@ struct DataContract {
 struct DataContext {
     installation_id: String,
     farm_context_id: String,
+    restricted: bool,
+    readable_owners: Vec<String>,
+    writable_owners: Vec<String>,
+    shared_documents: Vec<Value>,
 }
 
 type ApiResult<T> = auth::ApiResult<T>;
@@ -308,16 +312,55 @@ async fn data_context(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> ApiResult<Json<DataContext>> {
-    let (_actor, farm) = actor_and_farm(&state, &headers, None).await?;
-    let installation_id =
+    let (actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    let installation_id: String =
         sqlx::query_scalar("SELECT installation_id FROM active_contexts WHERE farm_context_id = ?")
             .bind(&farm)
             .fetch_one(&state.database)
             .await
             .map_err(auth::internal_error)?;
+    let restricted = !matches!(actor.role.as_str(), "owner" | "parent");
+    let owners = [
+        "context",
+        "identity",
+        "settings",
+        "tasks",
+        "calendar",
+        "scheduling",
+        "audit",
+        "garden",
+        "property",
+        "livestock",
+        "weather",
+        "homeschool",
+        "documents",
+        "inventory",
+        "accounting",
+    ];
+    let readable_owners = owners
+        .iter()
+        .filter(|owner| level(&actor, owner) >= 1)
+        .map(|owner| (*owner).to_owned())
+        .collect();
+    let writable_owners = owners
+        .iter()
+        .filter(|owner| level(&actor, owner) >= 2)
+        .map(|owner| (*owner).to_owned())
+        .collect();
+    let shared_documents = if restricted {
+        crate::restricted_bootstrap::documents(&state.database, &actor, &farm, &installation_id)
+            .await
+            .map_err(auth::internal_error)?
+    } else {
+        vec![]
+    };
     Ok(Json(DataContext {
         installation_id,
         farm_context_id: farm,
+        restricted,
+        readable_owners,
+        writable_owners,
+        shared_documents,
     }))
 }
 

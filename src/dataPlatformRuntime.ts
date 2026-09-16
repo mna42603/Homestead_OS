@@ -63,6 +63,8 @@ export class DataPlatformRuntime {
   private startPromise: Promise<void> | null = null;
   private pending: Promise<void> = Promise.resolve();
   private readonly queuedWrites: Array<() => Promise<void>> = [];
+  get isRestricted() { return this.contextValue?.restricted === true; }
+  canReadOwner(owner: DataOwner) { return !this.isRestricted || this.contextValue?.readableOwners?.includes(owner) === true; }
   get hasPendingWrites() { return this.queuedWrites.length > 0; }
 
   constructor(private readonly client: RuntimeClient = defaultClient()) {}
@@ -83,7 +85,7 @@ export class DataPlatformRuntime {
 
   private async initialize(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">) {
     this.contextValue = await this.client.context();
-    const migrationStorage = storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId
+    const migrationStorage = this.isRestricted || storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId
       ? { length: 0, key: () => null, getItem: () => null }
       : storage;
     let plan = await planBrowserMigration(migrationStorage, this.contextValue.farmContextId);
@@ -106,7 +108,7 @@ export class DataPlatformRuntime {
       for (const item of plan.items) retired[item.storageKey] = item.contentHash;
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify(retired));
     }
-    for (const owner of platformOwners) await this.hydrate(owner);
+    for (const owner of this.contextValue.readableOwners ?? platformOwners) await this.hydrate(owner);
     if (supersededDefaults.size) {
       const retired = JSON.parse(storage.getItem(RETIRED_BROWSER_SOURCES_KEY) ?? "{}");
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify({ ...retired, ...Object.fromEntries(supersededDefaults) }));
@@ -149,6 +151,9 @@ export class DataPlatformRuntime {
 
   readSourceCollection<T extends object>(owner: DataOwner, sourceKey: string): T[] | null {
     if (!this.contextValue || !["authoritative", "blocked"].includes(this.state)) return null;
+    const shared = this.contextValue.sharedDocuments?.find(item => item.owner === owner && item.sourceKey === sourceKey);
+    if (shared) return [structuredClone(shared.payload as T)];
+    if (this.contextValue.readableOwners && !this.contextValue.readableOwners.includes(owner)) return [];
     const viewKey = `${owner}:${sourceKey}`;
     const optimistic = this.sourceViews.get(viewKey);
     if (optimistic) return optimistic.map(value => structuredClone(value as T));
@@ -159,7 +164,9 @@ export class DataPlatformRuntime {
   }
 
   readDocument<T extends object>(owner: DataOwner, sourceKey: string): T | null {
-    return this.readSourceCollection<T>(owner, sourceKey)?.[0] ?? null;
+    const value = this.readSourceCollection<T>(owner, sourceKey)?.[0];
+    if (!value && this.isRestricted && !this.contextValue?.readableOwners?.includes(owner)) throw new Error("This account cannot read that document.");
+    return value ?? null;
   }
 
   writeDocument(owner: DataOwner, sourceKey: string, recordType: string, value: object): boolean {
@@ -169,6 +176,8 @@ export class DataPlatformRuntime {
   writeSourceCollection(owner: DataOwner, sourceKey: string, recordType: string, values: object[]): boolean {
     if (this.state === "blocked") throw new Error("Saving is paused. Retry the pending changes before entering more work.");
     if (this.state !== "authoritative" || !this.contextValue) return false;
+    if (this.contextValue.sharedDocuments?.some(item => item.owner === owner && item.sourceKey === sourceKey)) throw new Error("This startup view is read-only.");
+    if (this.contextValue.writableOwners && !this.contextValue.writableOwners.includes(owner)) throw new Error("This account cannot change that record owner.");
     const desired = structuredClone(values);
     this.views.set(owner, desired);
     this.sourceViews.set(`${owner}:${sourceKey}`, desired);

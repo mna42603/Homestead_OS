@@ -39,7 +39,7 @@ export type DataWrite = {
 };
 
 export type DataPage = { items: DataRecord[]; nextCursor: string | null; limit: number };
-export type DataContext = { installationId: string; farmContextId: string };
+export type DataContext = { installationId: string; farmContextId: string; restricted?: boolean; readableOwners?: DataOwner[]; writableOwners?: DataOwner[]; sharedDocuments?: Array<{ owner: DataOwner; sourceKey: string; payload: object }> };
 export type DataTransactionResult = { operationId: string; records: DataRecord[]; replayed: boolean };
 export type JournalEntry = { position: number; operationId: string; owner: DataOwner; recordType: string; recordId: string; recordVersion: number; action: string; changedByUserId: string | null; changedAt: string };
 export type JournalPage = { items: JournalEntry[]; highWatermark: number; nextPosition: number };

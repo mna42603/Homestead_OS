@@ -27,6 +27,7 @@ mod location;
 mod migration_compatibility;
 mod remote_backup;
 mod restore;
+mod restricted_bootstrap;
 mod security_events;
 mod storage;
 mod weather;

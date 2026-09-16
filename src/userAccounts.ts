@@ -1,4 +1,5 @@
 
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { LocalApiError, localApiRequest } from "./localApi";
 export { LocalApiError, localApiRequest } from "./localApi";
 
@@ -71,6 +72,7 @@ export async function login(username: string, password: string) {
 }
 
 export async function logout() {
+  if (productionDataPlatform.hasPendingWrites) await productionDataPlatform.flush();
   try {
     await localApiRequest<void>("/api/auth/logout", { method: "POST" });
   } finally {

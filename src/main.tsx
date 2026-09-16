@@ -1,5 +1,6 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { UserAccountsPage } from "./UserAccountsPage";
 import { App } from "./App";
 import { installRandomUuidCompatibility } from "./browserCompatibility";
 import { appRuntime } from "./demo/appMode";
@@ -36,7 +37,7 @@ const root = createRoot(document.getElementById("root")!);
 function render() {
   root.render(
     <React.StrictMode>
-      {startupFailure
+      {!demoStorage && !loadSessionAccount() ? <UserAccountsPage /> : startupFailure
         ? <StartupRecovery error={startupFailure} retry={start} />
         : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
     </React.StrictMode>,
@@ -46,9 +47,13 @@ function render() {
 async function start() {
   startupFailure = "";
   try {
-    initializeContextAuthority(localStorage);
-    initializeSettingsAuthority(localStorage);
-    if (!appRuntime.isDemo && loadSessionAccount()) await productionDataPlatform.start(localStorage);
+    if (appRuntime.isDemo) {
+      initializeContextAuthority(localStorage);
+      initializeSettingsAuthority(localStorage);
+    } else if (loadSessionAccount()) {
+      // Hydrate the authenticated scope before rendering or reading browser snapshots.
+      await productionDataPlatform.start(localStorage);
+    }
   } catch (error) {
     if (!loadSessionAccount()) window.location.hash = "#setup/users";
     else startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
@@ -62,9 +67,12 @@ if (!appRuntime.isDemo) {
     await productionDataPlatform.flush();
     return !hasPendingLocalMutations();
   };
+  const initialAccountId = loadSessionAccount()?.id ?? null;
   window.addEventListener("hearthland-auth-change", () => {
-    if (loadSessionAccount() && ["compatibility", "blocked"].includes(productionDataPlatform.state)) {
-      void start();
+    if ((loadSessionAccount()?.id ?? null) !== initialAccountId) {
+      // Unmount immediately; a fresh JS context cannot reuse another user's caches.
+      root.render(<main role="status">Changing account…</main>);
+      window.location.reload();
     }
   });
 }

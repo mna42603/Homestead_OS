@@ -196,3 +196,26 @@ describe("production data platform runtime", () => {
     });
   });
 });
+
+
+it("hydrates only authorized owners and keeps restricted startup projections read-only", async () => {
+  localStorage.clear();
+  localStorage.setItem("hearthland.unknown-private-owner.v1", "PRIVATE");
+  const list = vi.fn(async ({owner}: {owner?: string}) => page(owner === "tasks" ? [record({id:"task-1",title:"Allowed"})] : []));
+  const migrate = vi.fn(), transact = vi.fn();
+  const runtime = new DataPlatformRuntime({
+    context: async () => ({ installationId:"installation:home", farmContextId:"farm:home", restricted:true, readableOwners:["tasks"], writableOwners:["tasks"], sharedDocuments:[{owner:"identity",sourceKey:"self",payload:{id:"self"}}] }),
+    list, migrate, transact,
+  });
+  await runtime.start(localStorage);
+  expect(list.mock.calls.map(call=>call[0].owner)).toEqual(["tasks"]);
+  expect(migrate).not.toHaveBeenCalled();
+  expect(runtime.readCollection("property")).toEqual([]);
+  expect(runtime.readDocument("identity","self")).toEqual({id:"self"});
+  expect(()=>runtime.readDocument("identity","other-person")).toThrow(/cannot read/);
+  expect(()=>runtime.writeDocument("identity","self","identity",{id:"other"})).toThrow(/read-only/);
+  expect(()=>runtime.writeDocument("property","asset","asset",{id:"asset"})).toThrow(/cannot change/);
+  expect(runtime.hasPendingWrites).toBe(false);
+  expect(transact).not.toHaveBeenCalled();
+  expect(localStorage.getItem("hearthland.unknown-private-owner.v1")).toBe("PRIVATE");
+});
