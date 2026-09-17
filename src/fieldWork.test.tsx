@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAsset, type AssetInput } from "./assetStorage";
 import { FieldWorkPanel } from "./FieldWorkPanel";
 import { createMaintenancePlan, listMaintenanceHistory, listMeterReadings, type MaintenanceInput } from "./maintenanceStorage";
@@ -22,6 +23,15 @@ const task = (id: string, patch: Partial<Task> = {}) => createTask({ id, occurre
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 
 describe("mobile field work", () => {
+  it("rejects a denied scheduling write before recording any completion", () => {
+    const work = task("denied-schedule");
+    const permission = vi.spyOn(productionDataPlatform, "canWriteOwner").mockImplementation(owner => owner !== "scheduling");
+    try {
+      expect(completeTaskOccurrence(work.id, { ...context(worker.id), checkedSteps: ["Inspect", "Repair"] })).toMatchObject({ ok: false, code: "unauthorized" });
+      expect(getTask(work.id)?.done).toBe(false);
+      expect(getTask(work.id)?.completionHistory).toHaveLength(0);
+    } finally { permission.mockRestore(); }
+  });
   it("limits workforce visibility to assigned or created work", () => {
     const assigned = task("assigned"), unrelated = task("unrelated", { assigneeIds: [], visibility: "workforce", creatorId: owner.id }), created = task("created", { assigneeIds: [], creatorId: worker.id });
     expect(canParticipantViewTask(assigned, worker)).toBe(true);

@@ -65,6 +65,7 @@ export class DataPlatformRuntime {
   private readonly queuedWrites: Array<() => Promise<void>> = [];
   get isRestricted() { return this.contextValue?.restricted === true; }
   canReadOwner(owner: DataOwner) { return !this.isRestricted || this.contextValue?.readableOwners?.includes(owner) === true; }
+  canWriteOwner(owner: DataOwner) { return !this.contextValue?.writableOwners || this.contextValue.writableOwners.includes(owner); }
   get hasPendingWrites() { return this.queuedWrites.length > 0; }
 
   constructor(private readonly client: RuntimeClient = defaultClient()) {}

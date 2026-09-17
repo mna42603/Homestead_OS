@@ -1,3 +1,4 @@
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { cachedParticipants, type Participant } from "./participants";
 import { loadSessionAccount } from "./userAccounts";
 import { ensureTaskSchedule } from "./taskScheduleSync";
@@ -43,6 +44,7 @@ export function taskActionPermission(task: Task, context: Context, action: "comp
   const { actorId, actor } = participantContext(context);
   if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to perform this action.");
   if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
+  if (!productionDataPlatform.canWriteOwner("tasks") || !productionDataPlatform.canWriteOwner("scheduling")) return fail("unauthorized", "This account cannot save linked task and calendar changes. Ask an owner to complete or update this task.");
   if (!canParticipantViewTask(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
   if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
   if (action === "complete") { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }

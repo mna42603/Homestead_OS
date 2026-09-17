@@ -33,9 +33,11 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
     const actualDurationMinutes = duration.trim() === "" ? null : Number(duration);
     if (actualDurationMinutes !== null && (!Number.isInteger(actualDurationMinutes) || actualDurationMinutes < 0)) { setMessage("Actual duration must be non-negative whole minutes."); return; }
     setSubmitting(true);
-    const result = completeTaskOccurrence(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, checkedSteps: checked, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
-    setSubmitting(false);
-    if (!result.ok) setMessage(result.message); else { sessionStorage.removeItem(timerKey); setMessage(result.task.verificationRequired ? "Submitted for manager verification." : "Work completed."); onResult(result); }
+    try {
+      const result = completeTaskOccurrence(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, checkedSteps: checked, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
+      if (!result.ok) setMessage(result.message); else { sessionStorage.removeItem(timerKey); setMessage(result.task.verificationRequired ? "Submitted for manager verification." : "Work completed."); onResult(result); }
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Saving failed. Refresh to check the task before trying again."); }
+    finally { setSubmitting(false); }
   }
 
   function adjustDuration() {
