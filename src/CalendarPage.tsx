@@ -41,6 +41,7 @@ import { useModalSurface } from "./components/AccessibleDialog";
 import { OperationalState } from "./OperationalState";
 import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
 import { createEventPlan, createEventPlanTemplate, getEventPlan, recordEventPlanReview, useEventPlanAgain, type EventPlanRecurrence } from "./eventPlans";
+import { eventOccurrenceDates, occurrenceEndDate } from "./eventOccurrences";
 import "./calendar.css";
 import "./tabletCalendar.css";
 import { SecondScreen } from "./SecondScreen";
@@ -59,6 +60,7 @@ const blank = () => ({
   participantIds: [] as string[],
   visibility: "household" as TaskVisibility,
   recurrence: "none" as RecurrenceRule,
+  recurrenceIntervalDays: "",
   reminderMinutes: "",
   location: "",
 });
@@ -189,12 +191,12 @@ export function CalendarPage() {
       .filter(
         (e) => !workforce || !viewer || e.participantIds.includes(viewer.id),
       )
-      .map((e) => ({
-        key: `event:${e.id}`,
+      .flatMap((e) => (e.generated ? [e.startDate] : eventOccurrenceDates(e, iso(week), iso(new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6)))).map((date) => ({
+        key: `event:${e.id}:${date}`,
         kind: "event" as const,
         id: e.id,
         title: e.title,
-        date: e.startDate,
+        date,
         time: e.allDay ? "" : e.startTime,
         categoryId: e.categoryId,
         participantIds: e.participantIds,
@@ -202,7 +204,7 @@ export function CalendarPage() {
         maintenance:
           e.source === "property" &&
           Boolean(e.sourceRoutineId?.startsWith("maintenance-plan:")),
-      })),
+      }))),
     ...infos
       .filter((i) => !workforce || !viewer || i.assigneeIds.includes(viewer.id))
       .map((i) => ({
@@ -274,6 +276,7 @@ export function CalendarPage() {
       participantIds: event.participantIds,
       visibility: event.visibility,
       recurrence: event.recurrence,
+      recurrenceIntervalDays: String(event.recurrenceIntervalDays ?? ""),
       reminderMinutes:
         event.reminderMinutes === null ? "" : String(event.reminderMinutes),
       location: event.location,
@@ -303,6 +306,10 @@ export function CalendarPage() {
       setError("Event title is required.");
       return;
     }
+    if (draft.recurrence === "interval" && (!Number.isInteger(Number(draft.recurrenceIntervalDays)) || Number(draft.recurrenceIntervalDays) < 1)) {
+      setError("Choose a custom interval in whole days greater than zero.");
+      return;
+    }
     const start = `${draft.startDate}T${draft.allDay ? "00:00" : draft.startTime || "00:00"}`,
       end = `${draft.endDate || draft.startDate}T${draft.allDay ? "23:59" : draft.endTime || draft.startTime || "23:59"}`;
     if (end < start) {
@@ -321,6 +328,7 @@ export function CalendarPage() {
       participantIds: draft.participantIds,
       visibility: draft.visibility,
       recurrence: draft.recurrence,
+      recurrenceIntervalDays: draft.recurrence === "interval" ? Number(draft.recurrenceIntervalDays) : null,
       reminderMinutes:
         draft.reminderMinutes === "" ? null : Number(draft.reminderMinutes),
       source: "manual" as const,
@@ -567,13 +575,14 @@ export function CalendarPage() {
             </span>
             <h2 id="calendar-event-detail-title">{detail.title}</h2>
             <p>{detail.description || "No description."}</p>
+            {detail.recurrence !== "none" && <p>Editing, archiving, or deleting this event applies to the entire repeating series.</p>}
             <dl>
               <dt>When</dt>
               <dd>
-                {detail.startDate}{" "}
+                {selected?.date ?? detail.startDate}{" "}
                 {detail.allDay ? "All day" : detail.startTime}
                 {detail.endDate
-                  ? ` through ${detail.endDate} ${detail.endTime}`
+                  ? ` through ${occurrenceEndDate(detail, selected?.date ?? detail.startDate)} ${detail.endTime}`
                   : ""}
               </dd>
               <dt>Category</dt>
@@ -597,7 +606,7 @@ export function CalendarPage() {
                   : `${detail.reminderMinutes} minutes before`}
               </dd>
               <dt>Repeats</dt>
-              <dd>{detail.recurrence}</dd>
+              <dd>{detail.recurrence}{detail.recurrence === "interval" ? ` (${detail.recurrenceIntervalDays ?? 1} days)` : ""}</dd>
               <dt>Location</dt>
               <dd>{detail.location || "Not set"}</dd>
               <dt>Source</dt>
@@ -888,6 +897,7 @@ export function CalendarPage() {
                     <option value="interval">Custom interval</option>
                   </select>
                 </label>
+                {draft.recurrence === "interval" && <label>Repeat every number of days<input type="number" min="1" step="1" value={draft.recurrenceIntervalDays} onChange={e => setDraft({ ...draft, recurrenceIntervalDays: e.target.value })} required /></label>}
               </div>
             </details>
             <ParticipantSelector

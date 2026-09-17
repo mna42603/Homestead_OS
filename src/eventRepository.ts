@@ -20,6 +20,7 @@ export type CalendarEvent = {
   participantIds: string[];
   visibility: "private" | "assigned" | "household" | "workforce";
   recurrence: RecurrenceRule;
+  recurrenceIntervalDays?: number | null;
   reminderMinutes: number | null;
   source: ScheduleSource;
   sourceRecordId: string | null;
@@ -57,6 +58,7 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
     participantIds: value.participantIds ?? [],
     visibility: value.visibility ?? "household",
     recurrence: value.recurrence ?? "none",
+    recurrenceIntervalDays: value.recurrenceIntervalDays ?? null,
     reminderMinutes: value.reminderMinutes ?? null,
     source: value.source ?? "manual",
     sourceRecordId: value.sourceRecordId ?? null,
