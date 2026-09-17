@@ -133,9 +133,11 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "accounting", test: exact(["hearthland.assets.v1", "hearthland.receipts.v1", "hearthland.expenses.v1", "hearthland.accounting.packages.v1", "hearthland.accounting-packages.v1"]) },
 ]);
 
+// Notification read/snooze flags are browser-local presentation preferences,
+// not authoritative farm records. Keep them mutable across SQLite cutover.
 const ignored = (key: string) =>
   key.includes(".cache.") ||
-  ["hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1", "homestead.walkthrough.v1", "homestead.migration.installed-only.v1"].includes(key) ||
+  ["hearthland.notifications.v1", "hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1", "homestead.walkthrough.v1", "homestead.migration.installed-only.v1"].includes(key) ||
   key.startsWith("homestead.demo.") ||
   key.startsWith("hearthland.demo.") ||
   key.startsWith("hearthland.auth.");

@@ -32,6 +32,20 @@ describe("SQLite data platform migration", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps notification read and snooze preferences local without blocking later startup", async () => {
+    const key = "hearthland.notifications.v1";
+    const initial = JSON.stringify({ "task-overdue:qa": { read: false, dismissedUntil: "2026-09-20T00:00:00Z" } });
+    localStorage.setItem(key, initial);
+    localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1", title: "Feed" }]));
+    const first = await planBrowserMigration(localStorage, "farm:home");
+    expect(first.state).toBe("ready");
+    expect(first.items.map(item => item.authoritativeOwner)).toEqual(["tasks"]);
+    expect(localStorage.getItem(key)).toBe(initial);
+    localStorage.setItem(key, JSON.stringify({ "task-overdue:qa": { read: true, dismissedUntil: null } }));
+    const second = await planBrowserMigration(localStorage, "farm:home");
+    expect(second).toEqual(first);
+  });
+
   it("blocks unknown product keys rather than silently assigning authority", async () => {
     localStorage.setItem("hearthland.mystery.v1", JSON.stringify({ id: "unknown" }));
     const plan = await planBrowserMigration(localStorage, "farm:home");
