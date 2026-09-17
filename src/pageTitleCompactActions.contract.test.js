@@ -18,7 +18,7 @@ describe("compact page-title actions", () => {
 
   it("restores readable labels for the shared page-title actions on mobile", () => {
     const stylesheet = readFileSync(new URL("./mobileInteractionContracts.css", import.meta.url), "utf8");
-    const entrypoint = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+    const entrypoint = readFileSync(new URL("./applicationStartup.tsx", import.meta.url), "utf8");
 
     expect(stylesheet).toContain("@media (max-width: 700px)");
     expect(stylesheet).toContain(".page-title .primary");

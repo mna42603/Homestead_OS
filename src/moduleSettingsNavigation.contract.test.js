@@ -22,6 +22,6 @@ describe("module settings navigation", () => {
   });
 
   it("loads the shared module action treatment", () => {
-    expect(read("./main.tsx")).toContain('import "./modulePageActions.css"');
+    expect(read("./applicationStartup.tsx")).toContain('import "./modulePageActions.css"');
   });
 });

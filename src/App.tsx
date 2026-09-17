@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { DeferredPage } from "./DeferredPage";
+import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
@@ -28,20 +29,21 @@ import { openTask } from "./taskNavigation";
 import { OperationalState } from "./OperationalState";
 import { createEvent, listEvents, type CalendarEvent } from "./eventRepository";
 import type { Task as Chore } from "./taskDomain";
-import { LivestockPage } from "./LivestockPage";
-import { SalesAdBuilder } from "./SalesAdBuilder";
-import { AnimalProfile } from "./AnimalProfile";
+const LivestockPage = lazy(() => import("./LivestockPage").then(module => ({ default: module.LivestockPage })));
+const SalesAdBuilder = lazy(() => import("./SalesAdBuilder").then(module => ({ default: module.SalesAdBuilder })));
+const AnimalProfile = lazy(() => import("./AnimalProfile").then(module => ({ default: module.AnimalProfile })));
 import { TodoPage } from "./TodoPage";
 import { CalendarPage } from "./CalendarPage";
 import { MaintenanceOverview } from "./MaintenanceOverview";
 import { WeatherCard } from "./WeatherCard";
-import { WeatherHistoryPage } from "./WeatherHistoryPage";
-import { HomeschoolPage } from "./HomeschoolPage";
-import { PropertyPage } from "./PropertyPage";
-import { AssetWorkspace } from "./AssetWorkspace";
-import { GardenPage } from "./GardenPage";
-import { InventoryPage } from "./InventoryPage";
-import { SetupPage, type SetupTab } from "./SetupPage";
+const WeatherHistoryPage = lazy(() => import("./WeatherHistoryPage").then(module => ({ default: module.WeatherHistoryPage })));
+const HomeschoolPage = lazy(() => import("./HomeschoolPage").then(module => ({ default: module.HomeschoolPage })));
+const PropertyPage = lazy(() => import("./PropertyPage").then(module => ({ default: module.PropertyPage })));
+const AssetWorkspace = lazy(() => import("./AssetWorkspace").then(module => ({ default: module.AssetWorkspace })));
+const GardenPage = lazy(() => import("./GardenPage").then(module => ({ default: module.GardenPage })));
+const InventoryPage = lazy(() => import("./InventoryPage").then(module => ({ default: module.InventoryPage })));
+import type { SetupTab } from "./SetupPage";
+const SetupPage = lazy(() => import("./SetupPage").then(module => ({ default: module.SetupPage })));
 import { SettingsWorkflows, type SettingsWorkflowScope } from "./SettingsWorkflows";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
 import { StartupExperience } from "./StartupExperience";
@@ -433,6 +435,7 @@ export function App() {
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
           {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
+          <DeferredPage key={route}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
@@ -548,6 +551,7 @@ export function App() {
               </p>
             </>
           )}
+          </DeferredPage>
         </div>
       </main>
 

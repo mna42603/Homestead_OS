@@ -108,7 +108,18 @@ export class DataPlatformRuntime {
       for (const item of plan.items) retired[item.storageKey] = item.contentHash;
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify(retired));
     }
-    for (const owner of this.contextValue.readableOwners ?? platformOwners) await this.hydrate(owner);
+    const permitted = this.contextValue.readableOwners ?? platformOwners;
+    const priority: DataOwner[] = ["context", "identity", "settings", "tasks", "calendar", "scheduling"];
+    const phases = [priority.filter(owner => permitted.includes(owner)), permitted.filter(owner => !priority.includes(owner))];
+    // Coordination finishes first. Bound remote reads and finish each batch even
+    // on failure before permitting retry; migration stays ordered above.
+    for (const owners of phases) {
+      for (let offset = 0; offset < owners.length; offset += 4) {
+        const results = await Promise.allSettled(owners.slice(offset, offset + 4).map(owner => this.hydrate(owner)));
+        const failed = results.find(result => result.status === "rejected");
+        if (failed?.status === "rejected") throw failed.reason;
+      }
+    }
     if (supersededDefaults.size) {
       const retired = JSON.parse(storage.getItem(RETIRED_BROWSER_SOURCES_KEY) ?? "{}");
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify({ ...retired, ...Object.fromEntries(supersededDefaults) }));

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const css = readFileSync(new URL("./mobileInteractionContracts.css", import.meta.url), "utf8");
-const main = readFileSync(new URL("./main.tsx", import.meta.url), "utf8");
+const main = readFileSync(new URL("./applicationStartup.tsx", import.meta.url), "utf8");
 const migratedSheets = [
   "landMapMobileTypography", "landMapFullscreenActionLabels", "locationDirectoryMobileTypography",
   "livestockProductionMobileTypography", "livestockHousingMobileTypography", "livestockGroupsMobileTypography",

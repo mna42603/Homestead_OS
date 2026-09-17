@@ -32,6 +32,7 @@ export default defineConfig(({ command, mode }) => {
         },
       }] : []),
     ],
+    build: { manifest: true },
     define: { __APP_BUILD_ID__: JSON.stringify(buildId()) },
     test: { exclude: ["browser-tests/**", "installed-browser/**", "**/node_modules/**", "**/dist/**", "**/dist-demo/**", "**/dist-demo-hosted/**"] },
     server: {

@@ -219,3 +219,51 @@ it("hydrates only authorized owners and keeps restricted startup projections rea
   expect(transact).not.toHaveBeenCalled();
   expect(localStorage.getItem("hearthland.unknown-private-owner.v1")).toBe("PRIVATE");
 });
+
+
+it("finishes coordination before lower-priority records with at most four parallel reads", async () => {
+  localStorage.clear();
+  const pending = new Map<string, () => void>();
+  let active = 0, maximum = 0;
+  const list = vi.fn(({ owner }: { owner?: string }) => new Promise<ReturnType<typeof page>>(resolve => {
+    active++; maximum = Math.max(maximum, active);
+    pending.set(owner!, () => { active--; resolve(page()); });
+  }));
+  const runtime = new DataPlatformRuntime({
+    context: async () => ({ installationId:"i", farmContextId:"f", restricted:true, readableOwners:["accounting", "livestock", "calendar", "tasks", "settings", "identity", "context", "scheduling"] }),
+    list, migrate: vi.fn(), transact: vi.fn(),
+  });
+  const started = runtime.start(localStorage);
+  await vi.waitFor(() => expect(pending.size).toBe(4));
+  expect([...pending.keys()]).toEqual(["context", "identity", "settings", "tasks"]);
+  for (const release of pending.values()) release(); pending.clear();
+  await vi.waitFor(() => expect(pending.size).toBe(2));
+  expect([...pending.keys()]).toEqual(["calendar", "scheduling"]);
+  expect(runtime.state).toBe("starting");
+  for (const release of pending.values()) release(); pending.clear();
+  await vi.waitFor(() => expect(pending.size).toBe(2));
+  expect([...pending.keys()]).toEqual(["accounting", "livestock"]);
+  for (const release of pending.values()) release();
+  await started;
+  expect(maximum).toBe(4);
+  expect(runtime.state).toBe("authoritative");
+});
+
+it("settles a failed startup batch before retry and never starts lower-priority reads", async () => {
+  localStorage.clear();
+  let release!: () => void;
+  const list = vi.fn(({ owner }: { owner?: string }) => owner === "tasks"
+    ? Promise.reject(new Error("Host unavailable"))
+    : new Promise<ReturnType<typeof page>>(resolve => { release = () => resolve(page()); }));
+  const runtime = new DataPlatformRuntime({
+    context: async () => ({ installationId:"i", farmContextId:"f", restricted:true, readableOwners:["tasks", "calendar", "accounting"] }),
+    list, migrate: vi.fn(), transact: vi.fn(),
+  });
+  const result = runtime.start(localStorage).catch(error => error);
+  await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+  expect(runtime.state).toBe("starting");
+  release();
+  expect((await result).message).toBe("Host unavailable");
+  expect(runtime.state).toBe("blocked");
+  expect(list.mock.calls.map(call => call[0].owner)).toEqual(["tasks", "calendar"]);
+});
