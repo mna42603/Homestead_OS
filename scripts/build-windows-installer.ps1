@@ -22,11 +22,14 @@ try {
   $sourceDirty = [bool](& git status --porcelain --untracked-files=no)
   & npm.cmd run build
   if ($LASTEXITCODE -ne 0) { throw "Frontend build failed; no package was created." }
+  $cargoMetadata = & cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
+  if ($LASTEXITCODE -ne 0) { throw "Cargo output directory could not be identified." }
+  $coreApiArtifact = Join-Path $cargoMetadata.target_directory 'release/core-api.exe'
   & cargo build --release -p core-api
   if ($LASTEXITCODE -ne 0) { throw "Service build failed; no package was created." }
 } finally { Pop-Location }
 New-Item -ItemType Directory -Path (Join-Path $package 'app\ui'),(Join-Path $package 'scripts') -Force | Out-Null
-Copy-Item -LiteralPath (Join-Path $root 'target\release\core-api.exe') -Destination (Join-Path $package 'app\core-api.exe')
+Copy-Item -LiteralPath $coreApiArtifact -Destination (Join-Path $package 'app\core-api.exe')
 & (Join-Path $PSScriptRoot 'build-windows-launcher.ps1') -OutputDirectory (Join-Path $package 'app')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'windows-upgrade-snapshot.ps1') -Destination (Join-Path $package 'scripts')
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-clean-windows-package.ps1') -Destination (Join-Path $package 'scripts')
