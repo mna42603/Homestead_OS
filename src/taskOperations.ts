@@ -1,8 +1,10 @@
+import { LocalApiError, localApiRequest } from "./localApi";
+import type { DataTransactionResult } from "./dataPlatform";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { cachedParticipants, type Participant } from "./participants";
 import { loadSessionAccount } from "./userAccounts";
 import { ensureTaskSchedule } from "./taskScheduleSync";
-import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence } from "./scheduling";
+import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence, updateSchedule } from "./scheduling";
 import { createTask, getTask, listTasks, replaceTasks } from "./taskRepository";
 import type { LegacyTask } from "./taskDomain";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
@@ -40,13 +42,17 @@ export function canParticipantViewTask(task: Task, actor: Participant) {
   return task.assigneeIds.includes(actor.id) || task.creatorId === actor.id;
 }
 function isManager(actor: Participant) { return actor.type === "owner" || actor.type === "adult"; }
+export function usesServerTaskCompletion(task: Task) {
+  return productionDataPlatform.state === "authoritative" && ["manual", "livestock", "poultry", "events", "homeschool"].includes(task.source) && !task.primaryAssetId;
+}
 export function taskActionPermission(task: Task, context: Context, action: "complete" | "verify" | "reopen" | "edit" | "archive") {
   const { actorId, actor } = participantContext(context);
   if (!actorId || !actor) return fail("actor-unavailable", "Sign in with an available participant account to perform this action.");
   if (!actor.active) return fail("inactive-actor", "Inactive participants cannot perform new operational actions.");
-  if (!productionDataPlatform.canWriteOwner("tasks") || !productionDataPlatform.canWriteOwner("scheduling")) return fail("unauthorized", "This account cannot save linked task and calendar changes. Ask an owner to complete or update this task.");
+  if (productionDataPlatform.isRestricted && action !== "complete") return fail("unauthorized", "Ask a manager to change or verify this work.");
+  if (!(action === "complete" && usesServerTaskCompletion(task) && productionDataPlatform.canWriteOwner("tasks")) && (!productionDataPlatform.canWriteOwner("tasks") || !productionDataPlatform.canWriteOwner("scheduling"))) return fail("unauthorized", "This account cannot save linked task and calendar changes. Ask an owner to complete or update this task.");
   if (!canParticipantViewTask(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
-  if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
+  if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!usesServerTaskCompletion(task) && !task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
   if (action === "complete") { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }
   if (action === "verify") {
     const completion = task.completionHistory.at(-1);
@@ -90,6 +96,12 @@ function nextRecurringTask(task: Task, actorId: string): { tasks: Task[]; curren
   const seriesId = task.seriesId ?? task.id;
   const existing = all.find(item => item.seriesId === seriesId && item.occurrenceNumber === task.occurrenceNumber + 1);
   if (existing) {
+    if (existing.archived && !existing.done) {
+      if (existing.auditHistory.at(-1)?.action !== "archived-after-reopen") return fail("recurrence-conflict", "The next occurrence was archived. Review the series before completing.");
+      const restored = { ...existing, archived: false, status: "open" as const, updatedAt: now() };
+      const current = { ...task, recurrenceGenerated: true };
+      return { tasks: all.map(item => item.id === task.id ? current : item.id === restored.id ? restored : item), current, next: restored };
+    }
     const current = { ...task, recurrenceGenerated: true };
     return { tasks: all.map(item => item.id === task.id ? current : item), current, next: existing };
   }
@@ -157,9 +169,40 @@ function preserveGardenActualDate(task: Task, stamp: string, operation: Operatio
 }
 function preserveMaintenanceCompletion(operation: OperationResult): OperationResult { if (!operation.ok) return operation; const recorded = recordMaintenanceCompletion(operation.task); return recorded.ok ? operation : fail("invalid-state", recorded.message); }
 
+const pendingCompletions = new Map<string, { signature: string; body: object }>();
+export async function completeTaskWork(taskId: string, context: Context): Promise<OperationResult> {
+  const task = getTask(taskId);
+  if (!task) return fail("missing-task", "The task is unavailable.");
+  if (!usesServerTaskCompletion(task)) {
+    try { return await productionDataPlatform.runAtomic(() => {
+      const operation = completeTaskOccurrence(taskId, context);
+      if (!operation.ok) throw new Error(operation.message);
+      return operation;
+    }); } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
+  }
+  await productionDataPlatform.flush();
+  const evidence = { taskId, notes: context.notes?.trim() ?? "", actualDurationMinutes: context.actualDurationMinutes ?? null, checkedSteps: context.checkedSteps ?? [], surface: context.surface };
+  const signature = JSON.stringify(evidence);
+  const accountId = loadSessionAccount()?.id;
+  const pendingKey = `${accountId}:${taskId}`;
+  const prior = pendingCompletions.get(pendingKey);
+  if (prior && prior.signature !== signature) return fail("sync-failed", "Retry the previous completion unchanged before submitting different details.");
+  const pending = prior ?? { signature, body: { ...evidence, operationId: crypto.randomUUID(), expectedVersion: productionDataPlatform.recordVersion("tasks", taskId) } };
+  pendingCompletions.set(pendingKey, pending);
+  let response: DataTransactionResult;
+  try { response = await localApiRequest<DataTransactionResult>("/api/tasks/complete", { method: "POST", body: JSON.stringify(pending.body) }); }
+  catch (error) { if (error instanceof LocalApiError && error.status && error.status >= 400 && error.status < 500) pendingCompletions.delete(pendingKey); throw error; }
+  if (loadSessionAccount()?.id !== accountId) throw new Error("The account changed. Refresh to view its work.");
+  productionDataPlatform.acceptCommandResult(response);
+  pendingCompletions.delete(pendingKey);
+  const saved = getTask(taskId);
+  return saved ? result(saved, null) : fail("missing-task", "Completion saved, but the task needs a refresh.");
+}
+
 export function completeTaskOccurrence(taskId: string, context: Context): OperationResult {
   const task = getTask(taskId);
   if (!task) return fail("missing-task", "The selected task occurrence could not be found.");
+  if (usesServerTaskCompletion(task)) return fail("sync-failed", "Complete this task through the work form to save its linked records together.");
   const permission = authorize(task, context, "complete");
   if (!permission.ok) return permission;
   if (task.archived || task.status === "archived" || task.status === "cancelled") return fail("invalid-state", "Archived or cancelled work cannot be completed.");
@@ -264,6 +307,7 @@ export function reopenTaskOccurrence(taskId: string, context: Context): Operatio
   const reopened: Task = { ...task, done: false, status: "open", verificationState: "not_required", completedAt: null, completedById: null, recurrenceGenerated: future?.done ? task.recurrenceGenerated : false, auditHistory: [...task.auditHistory, audit("reopened", permission.actor.id, context.reason?.trim() ?? "")], updatedAt: stamp };
   const next = all.map(item => item.id === task.id ? reopened : future && item.id === future.id && !future.done ? { ...item, archived: true, status: "archived" as const, auditHistory: [...item.auditHistory, audit("archived-after-reopen", permission.actor.id)] } : item);
   const operation = persistWithSchedule(next, reopened, null);
+  if (operation.ok && future && !future.done && future.scheduleId) { const schedule = getSchedule(future.scheduleId); if (schedule) updateSchedule(schedule.id, { archived: true, state: "archived" }); }
   if (operation.ok) recordMaintenanceReopen(operation.task, context.reason);
   return operation;
 }

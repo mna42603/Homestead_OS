@@ -71,7 +71,7 @@ describe("manual task journey", () => {
 });
 
 describe("field completion uses the shared permission and history rules", () => {
-  it("lets an eligible household participant finish unassigned work without a second log form", () => {
+  it("lets an eligible household participant finish unassigned work without a second log form", async () => {
     const task = createManualTask({ ...input(), visibility: "household" }, context());
     expect(taskActionPermission(task, context(child.accountId), "complete").ok).toBe(true);
     const onResult = vi.fn();
@@ -80,7 +80,7 @@ describe("field completion uses the shared permission and history rules", () => 
     expect(optional?.open).toBe(false);
     const complete = [...host.querySelectorAll("button")].find(button => button.textContent === "Complete work")!;
     expect(complete.disabled).toBe(false);
-    act(() => complete.click());
+    await act(async () => complete.click());
     expect(onResult).toHaveBeenCalledWith(expect.objectContaining({ ok: true }));
     expect(getTask(task.id)?.completionHistory).toMatchObject([{ completedById: child.id, notes: "", actualDurationMinutes: null }]);
     expect(getScheduleByTask(task.id)?.state).toBe("completed");

@@ -1,3 +1,4 @@
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -40,7 +41,7 @@ import { controlClass } from "./controlSystem";
 import { useModalSurface } from "./components/AccessibleDialog";
 import { OperationalState } from "./OperationalState";
 import { calendarWeekDays, configuredCalendarWeekStart, startOfCalendarWeek } from "./calendarWeek";
-import { createEventPlan, createEventPlanTemplate, getEventPlan, recordEventPlanReview, useEventPlanAgain, type EventPlanRecurrence } from "./eventPlans";
+import { createEventPlan, createEventPlanTemplate, getEventPlanTemplate, getEventPlan, recordEventPlanReview, useEventPlanAgain, type EventPlanRecurrence } from "./eventPlans";
 import { eventOccurrenceDates, occurrenceEndDate } from "./eventOccurrences";
 import "./calendar.css";
 import "./tabletCalendar.css";
@@ -79,6 +80,7 @@ type Display = {
   maintenance: boolean;
 };
 export function CalendarPage() {
+  const canManageEvents = !productionDataPlatform.isRestricted;
   const [tabletView, setTabletView] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
   useEffect(() => {
@@ -152,7 +154,7 @@ export function CalendarPage() {
   }, [showArchived]);
   const viewer = sessionLocationViewer(),
     workforce = Boolean(
-      viewer && ["employee", "volunteer", "contractor"].includes(viewer.type),
+      viewer && ["dependent", "employee", "volunteer", "contractor"].includes(viewer.type),
     );
   const tasks = listTasks({ archived: showArchived }).filter(
     (t) => !workforce || !viewer || canParticipantViewTask(t, viewer),
@@ -189,7 +191,7 @@ export function CalendarPage() {
       })),
     ...events
       .filter(
-        (e) => !workforce || !viewer || e.participantIds.includes(viewer.id),
+        (e) => !workforce || !viewer || e.participantIds.includes(viewer.id) || (viewer.type === "dependent" && e.visibility === "household"),
       )
       .flatMap((e) => (e.generated ? [e.startDate] : eventOccurrenceDates(e, iso(week), iso(new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6)))).map((date) => ({
         key: `event:${e.id}:${date}`,
@@ -206,7 +208,7 @@ export function CalendarPage() {
           Boolean(e.sourceRoutineId?.startsWith("maintenance-plan:")),
       }))),
     ...infos
-      .filter((i) => !workforce || !viewer || i.assigneeIds.includes(viewer.id))
+      .filter((i) => !workforce || !viewer || i.assigneeIds.includes(viewer.id) || (viewer.type === "dependent" && i.householdVisible))
       .map((i) => ({
         key: `info:${i.id}`,
         kind: "info" as const,
@@ -371,7 +373,7 @@ export function CalendarPage() {
   }
   function savePlanLesson() {
     if (!linkedPlan) return;
-    try { recordEventPlanReview(linkedPlan.id, planLesson); setPlanLesson(""); }
+    try { recordEventPlanReview(linkedPlan.id, planLesson); setPlanLesson(""); refresh(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "The Event Plan lesson could not be saved."); }
   }
   useModalSurface(Boolean(detail && !mode), closeDetails, detailDialogRef, detailTriggerRef);
@@ -394,12 +396,12 @@ export function CalendarPage() {
           ref={addEventTriggerRef}
           className={controlClass("primary")}
           aria-label="Create event" data-walkthrough-anchor="create-event"
-          onClick={openCreate}
+          onClick={openCreate} disabled={!canManageEvents} title={!canManageEvents ? "Ask a manager to create or change events." : undefined}
         >
           <CirclePlus />
           Create event
         </button>
-        <button className={controlClass("secondary")} type="button" onClick={openCreatePlan}>Plan event work</button>
+        <button className={controlClass("secondary")} type="button" disabled={!canManageEvents} onClick={openCreatePlan}>Plan event work</button>
         </div>
       </section>
       {error && (
@@ -616,7 +618,7 @@ export function CalendarPage() {
                   : detail.source}
               </dd>
             </dl>
-            {linkedPlan && <section className="event-plan-stage">
+            {linkedPlan && canManageEvents && <section className="event-plan-stage">
               <h3>Reusable Event Plan</h3>
               <p>{linkedPlan.templateId ? `This occurrence uses template version ${linkedPlan.templateVersion ?? 1}.` : "Use this completed plan again when the same kind of event comes around."} Completed preparation Tasks stay in their historical occurrence.</p>
               <label>Use this plan again on
@@ -626,9 +628,11 @@ export function CalendarPage() {
               <label>What should change next time? <span className="task-field-optional">Optional</span>
                 <textarea aria-label="Event Plan lesson" value={planLesson} onChange={(event) => setPlanLesson(event.target.value)} placeholder="Record a lesson before proposing a template update." />
               </label>
-              <button type="button" onClick={savePlanLesson}>Save plan lesson</button>
+              <button type="button" disabled={!planLesson.trim()} onClick={savePlanLesson}>Save plan lesson</button>
+              <h4>Lessons for next time</h4>
+              {(linkedPlan.templateId ? getEventPlanTemplate(linkedPlan.templateId)?.history.filter(entry => entry.action === "reviewed") ?? [] : []).map(entry => <article key={entry.id}><time>{new Date(entry.at).toLocaleDateString()}</time><p>{entry.detail}</p></article>)}
             </section>}
-            <div className="modal-actions">
+            {canManageEvents && <div className="modal-actions">
               {detail.source === "property" && detail.sourceRecordId && (
                 <button onClick={() => openAsset(detail.sourceRecordId!)}>
                   Open asset
@@ -687,7 +691,7 @@ export function CalendarPage() {
                 <Trash2 />
                 Delete
               </button>
-            </div>
+            </div>}
           </section>
         </div>, document.body)}
       {mode && createPortal(

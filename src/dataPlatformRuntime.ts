@@ -63,9 +63,24 @@ export class DataPlatformRuntime {
   private startPromise: Promise<void> | null = null;
   private pending: Promise<void> = Promise.resolve();
   private readonly queuedWrites: Array<() => Promise<void>> = [];
+  private stagedWrites: Map<string, { owner: DataOwner; sourceKey: string; recordType: string; values: object[] }> | null = null;
   get isRestricted() { return this.contextValue?.restricted === true; }
   canReadOwner(owner: DataOwner) { return !this.isRestricted || this.contextValue?.readableOwners?.includes(owner) === true; }
   canWriteOwner(owner: DataOwner) { return !this.contextValue?.writableOwners || this.contextValue.writableOwners.includes(owner); }
+  recordVersion(owner: DataOwner, sourceId: string): number | null {
+    const record = [...(this.records.get(owner)?.values() ?? [])].find(item => item.sourceRecordId === sourceId && item.status === "active");
+    return record?.recordVersion ?? null;
+  }
+  acceptCommandResult(result: DataTransactionResult) {
+    for (const record of result.records) {
+      const records = this.records.get(record.owner) ?? new Map<string, DataRecord>();
+      records.set(record.id, structuredClone(record));
+      this.records.set(record.owner, records);
+      this.views.set(record.owner, [...records.values()].filter(item => item.status === "active").map(item => structuredClone(item.payload as object)));
+      for (const key of this.sourceViews.keys()) if (key.startsWith(record.owner + ":")) this.sourceViews.delete(key);
+    }
+    for (const event of ["hearthland-task-change", "hearthland-schedule-change", "hearthland-calendar-change"]) window.dispatchEvent(new Event(event));
+  }
   get hasPendingWrites() { return this.queuedWrites.length > 0; }
 
   constructor(private readonly client: RuntimeClient = defaultClient()) {}
@@ -193,11 +208,31 @@ export class DataPlatformRuntime {
     const desired = structuredClone(values);
     this.views.set(owner, desired);
     this.sourceViews.set(`${owner}:${sourceKey}`, desired);
+    if (this.stagedWrites) {
+      this.stagedWrites.set(`${owner}:${sourceKey}`, { owner, sourceKey, recordType, values: desired });
+      return true;
+    }
     const context = this.contextValue;
     const operationId = crypto.randomUUID();
     this.queuedWrites.push(async () => {
       const current = this.records.get(owner) ?? new Map<string, DataRecord>();
-      const prefix = browserStableRecordId(context.farmContextId, owner, sourceKey, "");
+      const writes = this.prepareWrites(owner, sourceKey, recordType, desired);
+      if (!writes.length) return;
+      const result = await this.client.transact(operationId, context.farmContextId, writes);
+      for (const record of result.records) {
+        if (record.status === "deleted") current.delete(record.id);
+        else current.set(record.id, record);
+      }
+      this.records.set(owner, current);
+    });
+    this.drainWrites();
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-data-platform-saving"));
+    return true;
+  }
+
+  private prepareWrites(owner: DataOwner, sourceKey: string, recordType: string, desired: object[]): DataWrite[] {
+      const current = this.records.get(owner) ?? new Map<string, DataRecord>();
+      const prefix = browserStableRecordId(this.contextValue!.farmContextId, owner, sourceKey, "");
       const scoped = [...current.values()].filter(record => record.id.startsWith(prefix));
       const bySource = new Map(scoped.map(record => [record.sourceRecordId, record]));
       const desiredIds = new Set<string>();
@@ -208,7 +243,7 @@ export class DataPlatformRuntime {
         const prior = bySource.get(id);
         if (prior && canonical(prior.payload) === canonical(payload) && prior.status === "active") continue;
         writes.push({
-          id: prior?.id ?? browserStableRecordId(context.farmContextId, owner, sourceKey, id),
+          id: prior?.id ?? browserStableRecordId(this.contextValue!.farmContextId, owner, sourceKey, id),
           owner,
           recordType,
           schemaVersion: DATA_PLATFORM_SCHEMA_VERSION,
@@ -236,17 +271,35 @@ export class DataPlatformRuntime {
           });
         }
       }
-      if (!writes.length) return;
-      const result = await this.client.transact(operationId, context.farmContextId, writes);
-      for (const record of result.records) {
-        if (record.status === "deleted") current.delete(record.id);
-        else current.set(record.id, record);
-      }
-      this.records.set(owner, current);
+      return writes;
+  }
+
+  /** Stage synchronous repository changes and commit their final records together. */
+  async runAtomic<T>(change: () => T): Promise<T> {
+    await this.flush();
+    if (this.state !== "authoritative") return change();
+    if (this.stagedWrites) throw new Error("A farm workflow is already being prepared.");
+    const originalViews = new Map(this.views), originalSources = new Map(this.sourceViews);
+    const staged = new Map<string, { owner: DataOwner; sourceKey: string; recordType: string; values: object[] }>();
+    this.stagedWrites = staged;
+    let value: T;
+    try { value = change(); }
+    finally {
+      this.stagedWrites = null;
+      this.views.clear(); originalViews.forEach((v, k) => this.views.set(k, v));
+      this.sourceViews.clear(); originalSources.forEach((v, k) => this.sourceViews.set(k, v));
+    }
+    const writes = [...staged.values()].flatMap(item => this.prepareWrites(item.owner, item.sourceKey, item.recordType, item.values));
+    if (!writes.length) return value;
+    const operationId = crypto.randomUUID(), farm = this.contextValue!.farmContextId;
+    this.queuedWrites.push(async () => {
+      const result = await this.client.transact(operationId, farm, writes);
+      this.acceptCommandResult(result);
+      for (const event of ["hearthland-garden-records-change", "hearthland-maintenance-change", "hearthland-assets-change", "hearthland-inventory-change"]) window.dispatchEvent(new Event(event));
     });
     this.drainWrites();
-    if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-data-platform-saving"));
-    return true;
+    await this.flush();
+    return value;
   }
 
   private drainWrites() {

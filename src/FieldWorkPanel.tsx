@@ -4,7 +4,7 @@ import { listAssets, openAsset } from "./assetStorage";
 import { listLocations, openLocationOnMap } from "./landModel";
 import { maintenanceReadingRequirement } from "./maintenanceStorage";
 import type { Participant } from "./participants";
-import { adjustTaskCompletionDuration, canParticipantViewTask, completeTaskOccurrence, effectiveCompletionDuration, taskActionPermission, type OperationResult } from "./taskOperations";
+import { adjustTaskCompletionDuration, canParticipantViewTask, completeTaskWork, effectiveCompletionDuration, taskActionPermission, type OperationResult } from "./taskOperations";
 import { taskLinkWarnings } from "./taskAssetLocation";
 import type { OperationSurface, Task } from "./taskDomain";
 import { controlClass } from "./controlSystem";
@@ -23,18 +23,18 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
   const completionPermission = taskActionPermission(task, { actorId: actor?.id, participants, surface }, "complete");
   const canComplete = completionPermission.ok;
   const latestCompletion = task.completionHistory.at(-1);
-  const workforce = Boolean(viewer && ["employee", "volunteer", "contractor"].includes(viewer.type));
+  const workforce = Boolean(viewer && ["dependent", "employee", "volunteer", "contractor"].includes(viewer.type));
 
   function startTimer() { const started = Date.now(); sessionStorage.setItem(timerKey, String(started)); setTimerStartedAt(started); setMessage("Timer started locally. You can keep working offline."); }
   function stopTimer() { if (!timerStartedAt) return; const minutes = Math.max(1, Math.round((Date.now() - timerStartedAt) / 60000)); setDuration(String(minutes)); sessionStorage.removeItem(timerKey); setTimerStartedAt(null); setMessage(`Timer stopped at ${minutes} minute${minutes === 1 ? "" : "s"}; review before submitting.`); }
-  function complete() {
+  async function complete() {
     if (!completionPermission.ok) { setMessage(completionPermission.message); return; }
     if (reading && meter.trim() === "") { setMessage(`Enter the current ${reading.kind} reading before completing.`); return; }
     const actualDurationMinutes = duration.trim() === "" ? null : Number(duration);
     if (actualDurationMinutes !== null && (!Number.isInteger(actualDurationMinutes) || actualDurationMinutes < 0)) { setMessage("Actual duration must be non-negative whole minutes."); return; }
     setSubmitting(true);
     try {
-      const result = completeTaskOccurrence(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, checkedSteps: checked, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
+      const result = await completeTaskWork(task.id, { actorId: actor?.id, participants, surface, notes, actualDurationMinutes, checkedSteps: checked, maintenanceReading: reading ? { kind: reading.kind, value: Number(meter) } : null });
       if (!result.ok) setMessage(result.message); else { sessionStorage.removeItem(timerKey); setMessage(result.task.verificationRequired ? "Submitted for manager verification." : "Work completed."); onResult(result); }
     } catch (error) { setMessage(error instanceof Error ? error.message : "Saving failed. Refresh to check the task before trying again."); }
     finally { setSubmitting(false); }

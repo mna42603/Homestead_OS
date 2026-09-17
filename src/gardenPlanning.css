@@ -7,3 +7,12 @@
 .planner-fields label>span,.timeline-controls label{font-size:11px}.planner-fields input,.planner-fields select,.stage-row input,.timeline-controls select{min-height:44px;font-size:14px}.planner-fields small,.stage-row small{font-size:11px;line-height:1.35}
 .timeline-row>b{font-size:12px}.timeline-row time,.timeline-legend{font-size:11px}.record-cards article em{font-size:11px}
 @media(max-width:600px){.garden-workspace-tabs{flex-wrap:wrap;overflow-x:visible}.garden-workspace-tabs button{max-width:100%;white-space:normal;flex:1 1 9rem}}
+
+.garden-work-changes { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; }
+.garden-work-changes label { display: grid; gap: 6px; }
+
+@media (max-width: 620px) {
+  .garden-panel-head { flex-direction: column; align-items: stretch; gap: 12px; }
+  .garden-panel-head > div { width: 100%; min-width: 0; }
+  .garden-panel-head .area-actions { flex-wrap: wrap; justify-content: flex-start; }
+}

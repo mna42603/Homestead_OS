@@ -57,3 +57,9 @@ function write(recordType: InventoryRecordType, id: string, expectedVersion: num
   if (!id.startsWith(prefix[recordType])) throw new Error(`${recordType} needs an ID beginning with ${prefix[recordType]}.`);
   return { id, owner: "inventory", recordType, schemaVersion: INVENTORY_SCHEMA_VERSION, expectedVersion: expectedVersion ?? 0, status: "active", payload, sourceOwner: null, sourceRecordId: null, sourceRoutineId: null };
 }
+
+export type InventoryReservation = { id: string; itemId: string; taskId: string; quantity: InventoryQuantity; status: "active" | "released" | "fulfilled"; locationId?: string | null; lotId?: string | null; createdAt: string; resolvedAt?: string };
+export function inventoryReservationWrite(input: InventoryReservation, expectedVersion = 0): DataWrite {
+  if (!input.taskId || !input.itemId.startsWith("inventory:item:")) throw new Error("Choose a supply and unfinished task.");
+  return write("inventory-reservation", input.id, expectedVersion, input);
+}

@@ -1,3 +1,6 @@
+mod task_completion;
+mod task_supplies;
+mod work_scope;
 use crate::{auth, context, AppState};
 use axum::{
     extract::{Path, Query, State},
@@ -293,6 +296,7 @@ type ApiResult<T> = auth::ApiResult<T>;
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
+        .route("/api/tasks/complete", post(task_completion::complete))
         .route("/api/data/contract", get(contract))
         .route("/api/data/context", get(data_context))
         .route("/api/data/records", get(list_records))
@@ -520,6 +524,23 @@ fn level(user: &auth::UserRecord, owner: &str) -> i8 {
 }
 
 fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()> {
+    validate_write_scope(user, value, false)
+}
+
+fn validate_write_scope(
+    user: &auth::UserRecord,
+    value: &WriteRecord,
+    task_command: bool,
+) -> ApiResult<()> {
+    if !task_command
+        && !matches!(user.role.as_str(), "owner" | "parent")
+        && matches!(value.owner.as_str(), "tasks" | "calendar" | "scheduling")
+    {
+        return Err(auth::api_error(
+            StatusCode::FORBIDDEN,
+            "Use an authorized work action; direct coordination record changes require a manager.",
+        ));
+    }
     crate::location::validate_consent_write(user, value)?;
     if value.id.trim().is_empty()
         || value.owner.trim().is_empty()
@@ -553,7 +574,9 @@ fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()>
         crate::inventory::validate_write(value)
             .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
     }
-    if level(user, &value.owner) < 2 {
+    if level(user, &value.owner) < 2
+        && !(task_command && matches!(value.owner.as_str(), "tasks" | "scheduling"))
+    {
         return Err(auth::api_error(
             StatusCode::FORBIDDEN,
             "The account cannot write this record owner.",
@@ -628,7 +651,7 @@ async fn list_records(
         "SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at
          FROM data_records WHERE farm_context_id = ? AND (? IS NULL OR owner = ?) AND (? IS NULL OR record_type = ?) AND status = ? AND id > ? ORDER BY id LIMIT ?",
     )
-    .bind(farm).bind(owner.clone()).bind(owner).bind(record_type.clone()).bind(record_type).bind(status).bind(after).bind(limit)
+    .bind(&farm).bind(owner.clone()).bind(owner).bind(record_type.clone()).bind(record_type).bind(status).bind(after).bind(limit)
     .fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let next_cursor = if rows.len() == limit as usize {
         rows.last().map(|row| row.id.clone())
@@ -640,6 +663,7 @@ async fn list_records(
         .map(RecordView::try_from)
         .collect::<Result<Vec<_>, _>>()
         .map_err(auth::internal_error)?;
+    let items = work_scope::project(&state, &actor, &farm, items).await?;
     Ok(Json(RecordPage {
         items,
         next_cursor,
@@ -661,9 +685,11 @@ async fn get_record(
             "Record was not found.",
         ));
     }
-    Ok(Json(
-        RecordView::try_from(row).map_err(auth::internal_error)?,
-    ))
+    let record = RecordView::try_from(row).map_err(auth::internal_error)?;
+    let mut records = work_scope::project(&state, &actor, &farm, vec![record]).await?;
+    Ok(Json(records.pop().ok_or_else(|| {
+        auth::api_error(StatusCode::NOT_FOUND, "Record was not found.")
+    })?))
 }
 
 async fn write_transaction(
@@ -691,6 +717,19 @@ async fn apply_transaction(
     request: TransactionRequest,
     action_hint: &str,
 ) -> ApiResult<(TransactionResult, bool)> {
+    apply_transaction_inner(state, actor, farm, request, action_hint, None).await
+}
+
+// Only the task command module can derive this scope; generic writes retain
+// their existing owner permission requirements.
+async fn apply_transaction_inner(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    mut request: TransactionRequest,
+    action_hint: &str,
+    task_fingerprint: Option<String>,
+) -> ApiResult<(TransactionResult, bool)> {
     if request.operation_id.trim().is_empty() || request.writes.is_empty() {
         return Err(auth::api_error(
             StatusCode::BAD_REQUEST,
@@ -698,7 +737,7 @@ async fn apply_transaction(
         ));
     }
     for write in &request.writes {
-        validate_write(actor, write)?;
+        validate_write_scope(actor, write, task_fingerprint.is_some())?;
     }
     let correlation_id = request
         .correlation_id
@@ -762,7 +801,8 @@ async fn apply_transaction(
         }
     }
     let request_bytes = serde_json::to_vec(&request).map_err(auth::internal_error)?;
-    let fingerprint = hex::encode(Sha256::digest(&request_bytes));
+    let fingerprint =
+        task_fingerprint.unwrap_or_else(|| hex::encode(Sha256::digest(&request_bytes)));
     if let Some((saved_fingerprint, result_json)) = sqlx::query_as::<_, (String, String)>(
         "SELECT fingerprint, result_json FROM data_operations WHERE operation_id = ?",
     )
@@ -783,6 +823,7 @@ async fn apply_transaction(
         return Ok((result, false));
     }
     let mut transaction = state.database.begin().await.map_err(auth::internal_error)?;
+    task_supplies::append_effects(&mut transaction, farm, &mut request.writes).await?;
     crate::inventory::validate_transaction(&mut transaction, farm, &request.writes).await?;
     let mut records = Vec::with_capacity(request.writes.len());
     for write in &request.writes {
@@ -1261,7 +1302,7 @@ mod tests {
     use super::*;
     use sqlx::sqlite::SqlitePoolOptions;
 
-    async fn fixture() -> (AppState, auth::UserRecord, String) {
+    pub(super) async fn fixture() -> (AppState, auth::UserRecord, String) {
         let database = SqlitePoolOptions::new()
             .max_connections(1)
             .connect("sqlite::memory:")
@@ -1542,8 +1583,9 @@ mod tests {
         .fetch_one(&state.database)
         .await
         .expect("worker should be queryable");
-        validate_write(&worker, &write("record:allowed", Some(0), "Allowed"))
-            .expect("participate permission should allow a write");
+        let error = validate_write(&worker, &write("record:allowed", Some(0), "Allowed"))
+            .expect_err("participation uses typed work actions, never arbitrary task patches");
+        assert_eq!(error.0, StatusCode::FORBIDDEN);
         let mut forbidden = write("record:forbidden", Some(0), "Forbidden");
         forbidden.owner = "settings".to_owned();
         let error = validate_write(&worker, &forbidden)

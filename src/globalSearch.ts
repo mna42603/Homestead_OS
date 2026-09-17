@@ -24,7 +24,7 @@ const moduleRoute: Record<GlobalSearchModule, string> = { "module.tasks": "tasks
 const result = (item: Omit<GlobalSearchResult, "keywords"> & { keywords?: string[] }): GlobalSearchResult => ({ ...item, keywords: safe(item.label, item.summary, ...(item.keywords ?? [])) });
 
 export const globalSearchProviders: readonly SearchProvider[] = [
-  { id: "tasks-v1", moduleId: "module.tasks", capabilityId: "capability.task-lifecycle", recordTypes: ["task"], search: () => listTasks({ archived: false }).map((task) => result({ id: task.id, moduleId: "module.tasks", recordType: "task", route: "tasks", label: task.title, summary: safe(task.dueDate, task.detail).join(" · "), keywords: safe(task.categoryId, task.source, ...task.assigneeIds), updatedAt: task.updatedAt })) },
+  { id: "tasks-v1", moduleId: "module.tasks", capabilityId: "capability.task-lifecycle", recordTypes: ["task"], search: () => listTasks({ archived: false }).map((task) => result({ id: task.id, moduleId: "module.tasks", recordType: "task", route: "tasks", label: task.title, summary: safe(task.dueDate, task.detail).join(" · "), keywords: safe(task.categoryId, task.source, ...task.assigneeIds), updatedAt: task.updatedAt, open: () => { sessionStorage.setItem("hearthland.open-task", task.id); window.dispatchEvent(new Event("hearthland-open-task")); } })) },
   { id: "calendar-v1", moduleId: "module.calendar", capabilityId: "capability.calendar-events", recordTypes: ["calendar-event"], search: () => listEvents(false).map((event) => result({ id: event.id, moduleId: "module.calendar", recordType: "calendar-event", route: "calendar", label: event.title, summary: safe(event.startDate, event.location, event.description).join(" · "), keywords: safe(event.categoryId, event.source, ...event.participantIds), updatedAt: event.updatedAt })) },
   { id: "participants-v1", moduleId: "module.setup", capabilityId: "capability.users-access", recordTypes: ["participant"], search: () => listIdentityParticipants().filter((participant) => participant.status === "active").map((participant) => result({ id: participant.id, moduleId: "module.setup", recordType: "participant", route: "setup/users", label: participant.displayName, summary: `${participant.type} participant`, keywords: safe(participant.accountId, participant.type), updatedAt: participant.updatedAt })) },
   { id: "livestock-v1", moduleId: "module.livestock", capabilityId: "capability.livestock-records", recordTypes: ["animal", "livestock-group", "livestock-record"], search: () => [
@@ -61,9 +61,16 @@ function score(item: GlobalSearchResult, query: string) {
 
 export function searchGlobalRecords(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): GlobalSearchState {
   const eligible = new Set(navigationEligibility(account).filter((item) => item.allowed).map((item) => item.moduleId));
-  const allowedProviders = globalSearchProviders.filter((provider) => eligible.has(provider.moduleId) && (filter === "all" || provider.moduleId === filter));
+  const manager = account?.role === "owner" || account?.role === "parent";
+  if (!account) return { results: [], freshness: "current", reason: "unauthorized" };
+  const allowedProviders = globalSearchProviders.filter((provider) => (manager || ["module.tasks", "module.calendar"].includes(provider.moduleId)) && eligible.has(provider.moduleId) && (filter === "all" || provider.moduleId === filter));
   if (!allowedProviders.length) return { results: [], freshness: "current", reason: "unauthorized" };
-  const records = allowedProviders.flatMap((provider) => provider.search());
+  const own = listIdentityParticipants().find(participant => participant.accountId === account.id);
+  if (!manager && own?.status !== "active") return { results: [], freshness: "current", reason: "unauthorized" };
+  const participantId = own?.id ?? account.id;
+  const taskIds = new Set(manager ? [] : listTasks({ archived: false }).filter(task => task.assigneeIds.includes(participantId) || task.creatorId === participantId || (account.role === "child" && task.visibility === "household")).map(task => task.id));
+  const eventIds = new Set(manager ? [] : listEvents(false).filter(event => event.participantIds.includes(participantId) || (account.role === "child" && event.visibility === "household")).map(event => event.id));
+  const records = allowedProviders.flatMap((provider) => provider.search()).filter(item => manager || (item.recordType === "task" && taskIds.has(item.id)) || (item.recordType === "calendar-event" && eventIds.has(item.id)));
   if (!query.trim()) {
     const recent = records.filter((item) => recentIds.includes(item.id)).sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id)).slice(0, 8);
     return { results: recent, freshness: "current", reason: recent.length ? "ready" : "empty" };

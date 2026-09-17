@@ -267,3 +267,33 @@ it("settles a failed startup batch before retry and never starts lower-priority 
   expect(runtime.state).toBe("blocked");
   expect(list.mock.calls.map(call => call[0].owner)).toEqual(["tasks", "calendar"]);
 });
+
+
+describe("atomic farm workflows", () => {
+  it("sends the final task and calendar states in one transaction and retains the original view until saved", async () => {
+    localStorage.clear();
+    const original = record({ id: "task-1", title: "Before" });
+    let finish!: (result: DataTransactionResult) => void;
+    const transact = vi.fn((operationId: string, _farm: string, writes: any[]) => new Promise<DataTransactionResult>(resolve => { finish = () => resolve({ operationId, records: writes.map(write => ({ ...original, ...write, recordVersion: 2 })), replayed: false }); }));
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate: vi.fn(), list: async ({ owner }) => page(owner === "tasks" ? [original] : []), transact });
+    await runtime.start(localStorage);
+    const saving = runtime.runAtomic(() => {
+      runtime.writeCollection("tasks", "task", [{ id: "task-1", title: "Intermediate" }]);
+      runtime.writeCollection("tasks", "task", [{ id: "task-1", title: "After" }]);
+      runtime.writeCollection("scheduling", "schedule", [{ id: "schedule-1", state: "completed" }]);
+    });
+    await vi.waitFor(() => expect(transact).toHaveBeenCalledTimes(1));
+    expect(transact.mock.calls[0][2]).toHaveLength(2);
+    expect(transact.mock.calls[0][2][0].payload.title).toBe("After");
+    expect(runtime.readCollection("tasks")).toEqual([original.payload]);
+    finish({} as DataTransactionResult); await saving;
+    expect(runtime.readCollection("tasks")).toEqual([{ id: "task-1", title: "After" }]);
+  });
+  it("discards every staged record if a linked workflow fails before saving", async () => {
+    localStorage.clear(); const transact = vi.fn();
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate: vi.fn(), list: async () => page(), transact });
+    await runtime.start(localStorage);
+    await expect(runtime.runAtomic(() => { runtime.writeCollection("tasks", "task", [{ id: "task-1" }]); throw new Error("Missing source"); })).rejects.toThrow("Missing source");
+    expect(transact).not.toHaveBeenCalled(); expect(runtime.readCollection("tasks")).toEqual([]);
+  });
+});

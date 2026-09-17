@@ -16,22 +16,29 @@ vi.mock("./landModel", () => ({ readLandFeatures: () => [] }));
 vi.mock("./assetStorage", () => ({ listAssets: () => [] }));
 vi.mock("./maintenanceStorage", () => ({ listMaintenanceHistory: () => [], listMaintenancePlans: () => [] }));
 
+import type { UserAccount } from "./userAccounts";
+const owner = { id: "owner", role: "owner" } as UserAccount;
 import { globalSearchProviders, searchGlobalRecords } from "./globalSearch";
 
 describe("global search providers", () => {
   it("registers stable V1 providers and ranks an exact record match before partial matches", () => {
     expect(globalSearchProviders.map((provider) => provider.id)).toEqual(["tasks-v1", "calendar-v1", "participants-v1", "livestock-v1", "garden-v1", "property-v1"]);
-    const state = searchGlobalRecords("Feed hens", null);
+    const state = searchGlobalRecords("Feed hens", owner);
     expect(state.freshness).toBe("current");
     expect(state.results.map((item) => item.id)).toEqual(["event-feed", "task-feed"]);
     expect(state.results.every((item) => item.route && item.moduleId && item.recordType)).toBe(true);
   });
 
+  it("does not expose another participant's records or search while signed out", () => {
+    expect(searchGlobalRecords("Feed hens", { id: "worker", role: "employee" } as UserAccount).results).toEqual([]);
+    expect(searchGlobalRecords("Feed hens", null).results).toEqual([]);
+  });
+
   it("filters by permitted module and does not reveal forbidden records or recents", () => {
     eligibility.mockReturnValue([{ moduleId: "module.livestock", allowed: true }]);
-    const state = searchGlobalRecords("Hazel", null, "all", ["task-feed"]);
+    const state = searchGlobalRecords("Hazel", owner, "all", ["task-feed"]);
     expect(state.results.map((item) => item.id)).toEqual(["animal-hen"]);
-    expect(searchGlobalRecords("", null).reason).toBe("empty");
+    expect(searchGlobalRecords("", owner).reason).toBe("empty");
     eligibility.mockReturnValue([{ moduleId: "module.tasks", allowed: true }, { moduleId: "module.calendar", allowed: true }, { moduleId: "module.setup", allowed: true }, { moduleId: "module.livestock", allowed: true }, { moduleId: "module.garden", allowed: true }, { moduleId: "module.property", allowed: true }]);
   });
 });

@@ -221,6 +221,13 @@ export function endPlacement(id: string, status: Extract<PlacementStatus, "compl
   if (!validDate(actualEndDate)) throw new Error("A valid local end date is required.");
   return updatePlacement(id, (value, stamp) => ({ ...value, status, actualEndDate, updatedAt: stamp, history: [...value.history, { id: uid(), at: stamp, action: "ended", fromAreaId: value.growingAreaId, toAreaId: value.growingAreaId, detail: `${status} on ${actualEndDate}.` }] }), storage);
 }
+export function changePlannedPlacement(id: string, patch: Partial<Pick<GardenPlacement, "plannedStartDate" | "plannedEndDate" | "status">>, reason: string, storage: Storage = localStorage) {
+  if (!reason.trim() || (patch.plannedStartDate && !validDate(patch.plannedStartDate)) || (patch.plannedEndDate && !validDate(patch.plannedEndDate))) throw new Error("A reason and valid planned dates are required.");
+  return updatePlacement(id, (value, stamp) => {
+    if (value.status !== "planned" || value.actualStartDate) throw new Error("Only unstarted placements can be replanned.");
+    return { ...value, ...patch, updatedAt: stamp, history: [...value.history, { id: uid(), at: stamp, action: "corrected", fromAreaId: value.growingAreaId, toAreaId: value.growingAreaId, detail: reason.trim() }] };
+  }, storage);
+}
 export function correctPlacement(id: string, patch: Partial<Pick<GardenPlacement, "quantity" | "spacing" | "spacingSnapshot" | "scopeLabel" | "actualStartDate" | "actualEndDate">>, reason: string, storage: Storage = localStorage) {
   if (!reason.trim()) throw new Error("A correction reason is required.");
   return updatePlacement(id, (value, stamp) => ({ ...value, ...patch, id: value.id, updatedAt: stamp, history: [...value.history, { id: uid(), at: stamp, action: "corrected", fromAreaId: value.growingAreaId, toAreaId: value.growingAreaId, detail: reason.trim() }] }), storage);

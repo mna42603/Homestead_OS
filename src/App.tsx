@@ -1,3 +1,4 @@
+import type { GlobalSearchResult } from "./globalSearch";
 import { DeferredPage } from "./DeferredPage";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -177,6 +178,7 @@ export function App() {
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [recordSearch, setRecordSearch] = useState<{ query: string; accountId: string; items: GlobalSearchResult[] }>({ query: "", accountId: "", items: [] });
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationRevision, setNotificationRevision] = useState(0);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
@@ -314,6 +316,17 @@ export function App() {
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
   const notifications = deriveNotifications(account, platformState);
   const unreadNotifications = unreadNotificationCount(notifications);
+  useEffect(() => {
+    let current = true;
+    if (searchQuery.trim() && account && platformState === "authoritative") {
+      void import("./globalSearch").then(({ searchGlobalRecords }) => {
+        const items = searchGlobalRecords(searchQuery, account).results;
+        if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items });
+      }).catch(() => { if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items: [] }); });
+    }
+    return () => { current = false; };
+  }, [searchQuery, account, platformState]);
+  const matchingRecords = recordSearch.query === searchQuery && recordSearch.accountId === account?.id ? recordSearch.items : [];
   const matchingSearchDestinations = matchingNavigationDestinations(eligibleModules, searchQuery);
   const taskCreation = taskCreationPermission();
   void notificationRevision;
@@ -408,11 +421,12 @@ export function App() {
         />
       )}
       <nav ref={mobileNavigationRef} className="mobile-navigation" aria-label="Mobile navigation">
-        {eligibleModules.filter((item) => item.allowed).map((item) => {
+        {eligibleModules.filter((item) => item.allowed && ["module.shell", "module.tasks", "module.calendar"].includes(item.moduleId)).map((item) => {
           const Icon = item.moduleId === "module.shell" ? Home : item.moduleId === "module.setup" ? Settings : item.moduleId === "module.tasks" ? Check : item.moduleId === "module.calendar" ? CalendarDays : item.moduleId === "module.livestock" ? PawPrint : item.moduleId === "module.garden" ? Leaf : item.moduleId === "module.property" ? Tractor : item.moduleId === "module.inventory" ? Package : item.moduleId === "module.homeschool" ? BookOpen : WifiOff;
           const active = isPrimaryNavigationRouteActive(item, route);
           return <a className={active ? "active" : ""} aria-current={active ? "page" : undefined} href={"#" + item.route} key={item.moduleId}><Icon /><span>{item.label}</span></a>;
         })}
+        <button type="button" aria-label="More farm tools" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu /><span>More</span></button>
       </nav>
 
       <main className="app-main">
@@ -426,7 +440,7 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
-            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.length ? matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>) : <p className="search-empty" role="status">No available destinations match “{searchQuery.trim()}”.</p>}</div>}</label>
+            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{!matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
             <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <button type="button" className="whats-new-button" aria-label="Open What’s New" onClick={() => setWalkthroughRelease(latestWalkthroughRelease())}><Sparkles /> <span>What’s New</span></button>

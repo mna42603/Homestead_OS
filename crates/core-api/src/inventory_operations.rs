@@ -97,8 +97,17 @@ pub(super) async fn validate(
             let immutable: &[&str] = match prior.kind.as_str() {
                 ITEM => &["quantityKind", "canonicalUnit"],
                 LOT => &["itemId"],
+                RESERVATION => &["taskId", "itemId", "lotId", "locationId", "quantity"],
                 _ => &[],
             };
+            if prior.kind == RESERVATION
+                && string(&prior.payload, "status") != "active"
+                && prior.payload.get("status") != payload.get("status")
+            {
+                return Err(bad(
+                    "Resolved reservations cannot be reactivated. Create a new reservation.",
+                ));
+            }
             if immutable
                 .iter()
                 .any(|key| prior.payload.get(*key) != payload.get(*key))
@@ -193,6 +202,23 @@ pub(super) async fn validate(
                 .bind(string(payload,"documentId")).bind(farm).fetch_one(&mut **transaction).await.map_err(auth::internal_error)?;
             if !exists {
                 return Err(bad("The linked document is unavailable in this farm."));
+            }
+        }
+        if write.record_type == RESERVATION
+            && !string(payload, "taskId").is_empty()
+            && string(payload, "status") == "active"
+        {
+            let task: Option<String> = sqlx::query_scalar("SELECT payload_json FROM data_records WHERE farm_context_id=? AND owner='tasks' AND status='active' AND (id=? OR source_record_id=?)")
+                .bind(farm).bind(string(payload,"taskId")).bind(string(payload,"taskId")).fetch_optional(&mut **transaction).await.map_err(auth::internal_error)?;
+            let task: Value = task
+                .and_then(|raw| serde_json::from_str(&raw).ok())
+                .ok_or_else(|| bad("Choose an existing task in this farm."))?;
+            if task["id"].as_str() != Some(string(payload, "taskId"))
+                || task["done"] == true
+                || task["archived"] == true
+                || !matches!(task["status"].as_str(), Some("open" | "needs_rework"))
+            {
+                return Err(bad("Supplies can only be reserved for unfinished work."));
             }
         }
         if write.record_type != STOCK_TRANSACTION {
@@ -311,6 +337,18 @@ pub(super) async fn validate(
     {
         return Err(auth::api_error(StatusCode::CONFLICT,"This operation would make stock negative at the selected lot or location. Review the history, record missing stock, or count it first."));
     }
+    let mut reserved = HashMap::<Scope, f64>::new();
+    for record in proposed.values().filter(|r| {
+        r.kind == RESERVATION && r.status == "active" && string(&r.payload, "status") == "active"
+    }) {
+        *reserved.entry(scope(&record.payload)).or_default() += amount(&record.payload);
+    }
+    if reserved
+        .iter()
+        .any(|(scope, amount)| *amount > balances.get(scope).copied().unwrap_or(0.0) + 0.000_001)
+    {
+        return Err(auth::api_error(StatusCode::CONFLICT, "There is not enough unreserved stock at this lot or location. Release a reservation or record missing stock first."));
+    }
     for write in writes
         .iter()
         .filter(|w| w.status.as_deref().unwrap_or("active") != "active")
@@ -327,6 +365,7 @@ pub(super) async fn validate(
         let active_child = proposed.values().any(|r| {
             r.status == "active"
                 && matches!(r.kind.as_str(), LOT | RESERVATION)
+                && (r.kind != RESERVATION || string(&r.payload, "status") == "active")
                 && ["itemId", "lotId", "locationId"]
                     .iter()
                     .any(|key| string(&r.payload, key) == write.id)
