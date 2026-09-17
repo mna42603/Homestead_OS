@@ -79,6 +79,11 @@ describe("Garden guided planning UI", () => {
     const proceed = host.querySelector<HTMLInputElement>(".proceed-choice input"); if (proceed) await act(async () => proceed.click());
     await act(async () => button("Accept plan and create work").click());
     expect(host.textContent).toContain("Plan accepted once"); expect(listPlacements()).toHaveLength(2); expect(listTasks().length).toBeGreaterThan(1);
+    const committedTasks = listTasks().length;
+    expect(button("Decline plan").disabled).toBe(true);
+    await act(async () => button("Decline plan").click());
+    expect(listGardenPlans().find((item) => item.placementRelationship === "primary")?.status).toBe("accepted");
+    expect(listTasks()).toHaveLength(committedTasks);
     expect(host.textContent).toContain("What should happen after bed release?");
     expect(host.querySelector('button[aria-label="Help for Follow-on plan"]')).toBeTruthy();
     const immediateChoice = [...host.querySelectorAll<HTMLInputElement>("input[type='radio']")].find((input) => input.parentElement?.textContent?.includes("immediately"))!;
