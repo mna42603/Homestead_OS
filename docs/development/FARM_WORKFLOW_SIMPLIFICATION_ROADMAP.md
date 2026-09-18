@@ -1,6 +1,6 @@
 # Farm workflow simplification roadmap
 
-Updated September 17, 2026. Owner-approved implementation scope following local UAT.
+Updated September 18, 2026. Owner-approved implementation scope following local UAT.
 
 ## Product outcome
 
@@ -8,7 +8,7 @@ Plan once, assign the work, and record completion once. Homestead OS should main
 
 | Order | Workstream | Done means | Status |
 | --- | --- | --- | --- |
-| 1 | Assigned work and reliable completion | Server authorizes the signed-in assignee; checklist/time are validated; task and linked schedule commit together; repeat requests do not duplicate history; errors leave no partial completion. | Implemented, including Garden and equipment maintenance; current-build interactive acceptance pending |
+| 1 | Assigned work and reliable completion | Server authorizes the signed-in assignee; checklist/time are validated; task and linked schedule commit together; repeat requests do not duplicate history; errors leave no partial completion. | Implemented, including Garden and equipment maintenance; assigned Garden/maintenance browser acceptance passed; physical acceptance pending |
 | 2 | Change a farm plan once | Garden previews date changes/cancellation, identifies protected completed/overridden work, updates eligible Tasks/Calendar and occupancy, and retains decision history. | Implemented; local scenario passed |
 | 3 | The right next task | Recurring care, maintenance, planting and follow-ups produce one next occurrence; verification and reopen preserve history and prevent duplicate future work. | Implemented for supported task completion; source workflows use atomic owner saves |
 | 4 | Supplies alongside work | Show stock history and availability; reserve/release by task; completion consumes confirmed supplies once; cancellation releases unused reservations. | Implemented; reservation/use/release checks passed |
@@ -38,9 +38,11 @@ Regression work is tracked under existing quality issue #59 (dependency #58). Ba
 
 ## Remaining acceptance and next build
 
-1. The restricted completion extension is implemented: asset-linked maintenance, Garden stage actual dates, current asset/location snapshots, required meter readings, and atomic maintenance next work. Complete interactive acceptance after reconnecting the browser; no broader module write permissions were granted. See [source-work validation](SOURCE_WORK_COMPLETION_VALIDATION_2026-09-17.md).
+1. The restricted completion extension is implemented: asset-linked maintenance, Garden stage actual dates, current asset/location snapshots, required meter readings, and atomic maintenance next work. Assigned Garden/maintenance browser acceptance passed September 18, including restricted completion, verification, reopen and source history; no broader module write permissions were granted. See [source-work validation](SOURCE_WORK_COMPLETION_VALIDATION_2026-09-17.md).
 2. Expand current-build UAT across every source workflow and explicit retry/reopen case. The local acceptance scenarios below cover this increment, not the entire application or a release certification.
 3. Run the physical second-Windows-PC and phone/tablet package checks with the owner, including remote startup timing and touch behavior. Browser viewport checks do not replace real devices.
 4. UAT4 is prepared from clean commit `1097c93`; package hashes, payload scan, and native desktop smoke tests passed. Use it for the remaining checks; certify a release candidate only after acceptance. UAT3 predates these changes and should not be used to validate them.
 
 Evidence: [September 17 simplification validation](FARM_WORKFLOW_SIMPLIFICATION_VALIDATION_2026-09-17.md).
+
+September 18 evidence and phone-dialog fix: [source-work browser acceptance](SOURCE_WORK_UAT_2026-09-18.md). Full-application and physical-device acceptance remain open.

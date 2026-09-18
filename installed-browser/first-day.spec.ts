@@ -19,6 +19,8 @@ async function signIn(page: Page) {
   await page.getByLabel("Username",{exact:true}).fill("browser_owner");
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
+  await expect(page.getByLabel("Password",{exact:true})).toHaveCount(0);
+  await page.goto("/#setup/users");
   await expect(page.getByRole("button",{name:"Sign out",exact:true})).toBeVisible();
 }
 test("first owner saves setup, completes work, and recovers access through the installed UI",async ({page}) => {
@@ -28,6 +30,8 @@ test("first owner saves setup, completes work, and recovers access through the i
   await page.getByLabel("Username",{exact:true}).fill("browser_owner");
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("button",{name:"Create owner account",exact:true}).click();
+  await expect(page.getByLabel("Password",{exact:true})).toHaveCount(0);
+  await page.goto("/#setup/users");
   await expect(page.getByRole("button",{name:"Sign out",exact:true})).toBeVisible();
   const recovery=page.getByRole("region",{name:"Owner recovery key"});
   await recovery.getByLabel("Your current password").fill(password);
@@ -81,6 +85,10 @@ test("service restart retains setup and completed history in a fresh browser at 
     await expect(task).toBeVisible(); await task.click();
     const details=page.getByRole("dialog",{name:"Synthetic installed fence inspection"});
     await expect(details).toContainText("Completed by");
+    const bounds = await details.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
     await details.getByRole("button",{name:"Close task details"}).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1)).toBe(true);
   }
