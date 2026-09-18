@@ -58,6 +58,7 @@ test("first owner saves setup, completes work, and recovers access through the i
   await expect(form).toHaveCount(0); await flush(page);
   await page.getByRole("button",{name:"Complete task",exact:true}).click();
   const details=page.getByRole("dialog",{name:"Synthetic installed fence inspection"});
+  await details.getByRole("button",{name:"Complete work",exact:true}).click();
   await expect(details).toContainText("Completed by");
   await details.getByRole("button",{name:"Close task details"}).click(); await flush(page);
   await page.goto("/#setup/users");

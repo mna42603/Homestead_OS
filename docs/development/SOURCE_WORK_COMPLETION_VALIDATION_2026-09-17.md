@@ -1,4 +1,4 @@
-# Assigned Garden and equipment work — September 17, 2026
+# Assigned Garden and equipment work â€” September 17, 2026
 
 Scope: quality issue #59, following the farm workflow simplification roadmap. This is an internal acceptance build; interactive UAT and physical-device acceptance are not complete.
 
@@ -28,7 +28,9 @@ The isolated acceptance service remains at `http://127.0.0.1:57353/`. A stopped-
 
 Read-only HTTP contract checks against three existing synthetic maintenance tasks: two active-equipment work contexts returned exactly the four projected fields; one task referencing an already-deleted equipment record returned 409. SQLite inspection confirmed that reference was deleted. It was not silently reassigned or repaired. These checks are not interactive UAT. Local evidence: `artifacts/source-work-context-smoke-results.json`.
 
-## Acceptance still required
+## Acceptance still required at this checkpoint
+
+Update: assigned Garden/maintenance browser acceptance was completed September 18; see [current evidence](SOURCE_WORK_UAT_2026-09-18.md). The historical connection failure below is superseded by the isolated Playwright path. Physical-device and full-application acceptance remain open.
 
 The browser connection was lost and discovery returned no available browser. After the user reopened Chrome, retry revealed that the persistent runtime still referenced removed plugin version `26.721.41059`; installed version is `26.911.61220`. Selection failed on the removed documentation path and the previous browser binding remained unavailable. The user was asked to reload Codex and resume this conversation. No interactive acceptance pass is claimed for this increment.
 

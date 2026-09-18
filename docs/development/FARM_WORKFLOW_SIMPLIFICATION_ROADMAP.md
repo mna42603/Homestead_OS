@@ -41,7 +41,7 @@ Regression work is tracked under existing quality issue #59 (dependency #58). Ba
 1. The restricted completion extension is implemented: asset-linked maintenance, Garden stage actual dates, current asset/location snapshots, required meter readings, and atomic maintenance next work. Assigned Garden/maintenance browser acceptance passed September 18, including restricted completion, verification, reopen and source history; no broader module write permissions were granted. See [source-work validation](SOURCE_WORK_COMPLETION_VALIDATION_2026-09-17.md).
 2. Expand current-build UAT across every source workflow and explicit retry/reopen case. The local acceptance scenarios below cover this increment, not the entire application or a release certification.
 3. Run the physical second-Windows-PC and phone/tablet package checks with the owner, including remote startup timing and touch behavior. Browser viewport checks do not replace real devices.
-4. UAT4 is prepared from clean commit `1097c93`; package hashes, payload scan, and native desktop smoke tests passed. Use it for the remaining checks; certify a release candidate only after acceptance. UAT3 predates these changes and should not be used to validate them.
+4. UAT5 is prepared from clean commit `51dc98f`; 99 package hashes, payload scan, native desktop smoke, installed browser restart/recovery and synthetic volume checks passed. It includes the phone task-dialog fix. Use UAT5 for remaining device checks; certify a release candidate only after acceptance.
 
 Evidence: [September 17 simplification validation](FARM_WORKFLOW_SIMPLIFICATION_VALIDATION_2026-09-17.md).
 

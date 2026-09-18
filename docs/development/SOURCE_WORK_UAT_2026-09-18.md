@@ -40,3 +40,19 @@ Local evidence is under ignored `artifacts/source-work-*.cjs`, `artifacts/uat4-m
 - Longer-term improvements observed: actionable Garden instructions currently repeat internal IDs/advisories; initial verification wording can say `not required` before a required submission; recurring maintenance needs a plan-level assignee editor.
 
 These results close the assigned Garden/maintenance completion walkthroughs; they do not turn pending rows in earlier ledgers into passes.
+
+## Final validation and UAT5 package
+
+- Frontend production build and network-boundary check passed.
+- Full frontend suite with two workers: **856 passed, 3 opt-in tests skipped**, 207 passing files. The initial unrestricted run was stopped after producing no results; the two-worker run completed in 190 seconds.
+- Livestock care, Event Plan work and Homeschool session work completed through real Task forms. Read-only SQLite inspection confirmed each linked schedule had matching task identity and completed state. The daily livestock routine generated its next dated occurrence.
+- Installed first-day/restart browser suite passed both phases: first owner, profile, logo upload/removal, task completion, recovery key/password recovery, fresh browser, and 1366/768/390/320px dialog bounds.
+- The first installed run exposed an outdated test assumption: the list completion button opens the work form. The test now clicks **Complete work** and passed on a fresh installation.
+- Native desktop smoke passed startup, bundled UI, first-owner page, owned-service shutdown and crash cleanup.
+- Synthetic API volume: 5,000 records; write 3,129ms, paginated read 567ms, backup 7,000ms, restore/digest verification 14,057ms. Replay passed, stale write rejected, full restored digest matched, integrity OK. These are local synthetic timings, not remote UI measurements.
+- UAT5 ZIP: `artifacts/uat5-windows-candidate/HomesteadOS-0.1.0-acceptance.20260918.uat5-windows-x64.zip`.
+- Package application source: clean commit `51dc98fe2c0b6c826dda0bec8afcc074e616b7fb`. A subsequent installed-test correction changes test code only.
+- SHA-256: `60ECFB814E58CB47B28DF3E556E8783FFF47D2963919DC0C192865DB64FD836D`.
+- Payload scan and all **99** manifest hashes passed. UAT5 supersedes UAT4 for the phone dialog fix. Unpublished; physical-device acceptance remains outstanding.
+
+Rust code was unchanged in this pass; the previous 92-test Rust/Clippy results remain applicable. No new Rust run is claimed.
