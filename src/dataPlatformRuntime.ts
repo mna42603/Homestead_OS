@@ -79,7 +79,7 @@ export class DataPlatformRuntime {
       this.views.set(record.owner, [...records.values()].filter(item => item.status === "active").map(item => structuredClone(item.payload as object)));
       for (const key of this.sourceViews.keys()) if (key.startsWith(record.owner + ":")) this.sourceViews.delete(key);
     }
-    for (const event of ["hearthland-task-change", "hearthland-schedule-change", "hearthland-calendar-change"]) window.dispatchEvent(new Event(event));
+    for (const event of ["hearthland-task-change", "hearthland-schedule-change", "hearthland-calendar-change", "hearthland-garden-records-change", "hearthland-maintenance-change"]) window.dispatchEvent(new Event(event));
   }
   get hasPendingWrites() { return this.queuedWrites.length > 0; }
 

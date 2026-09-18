@@ -10,6 +10,7 @@ import type { LegacyTask } from "./taskDomain";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
 import { recordActualGardenDate } from "./gardenCommitment";
+import { allEvents, archiveEvent } from "./eventRepository";
 import type { GardenPlanStage } from "./gardenRecords";
 import { captureAssignmentSnapshots, completionSnapshots, taskLinkWarnings } from "./taskAssetLocation";
 import { maintenanceReadingRequirement, recordMaintenanceCompletion, recordMaintenanceReopen, recordMeterReading, validateMaintenanceCompletion, type MeterReading } from "./maintenanceStorage";
@@ -43,7 +44,7 @@ export function canParticipantViewTask(task: Task, actor: Participant) {
 }
 function isManager(actor: Participant) { return actor.type === "owner" || actor.type === "adult"; }
 export function usesServerTaskCompletion(task: Task) {
-  return productionDataPlatform.state === "authoritative" && ["manual", "livestock", "poultry", "events", "homeschool"].includes(task.source) && !task.primaryAssetId;
+  return productionDataPlatform.state === "authoritative" && ["manual", "livestock", "poultry", "events", "homeschool", "garden", "property"].includes(task.source);
 }
 export function taskActionPermission(task: Task, context: Context, action: "complete" | "verify" | "reopen" | "edit" | "archive") {
   const { actorId, actor } = participantContext(context);
@@ -53,7 +54,7 @@ export function taskActionPermission(task: Task, context: Context, action: "comp
   if (!(action === "complete" && usesServerTaskCompletion(task) && productionDataPlatform.canWriteOwner("tasks")) && (!productionDataPlatform.canWriteOwner("tasks") || !productionDataPlatform.canWriteOwner("scheduling"))) return fail("unauthorized", "This account cannot save linked task and calendar changes. Ask an owner to complete or update this task.");
   if (!canParticipantViewTask(task, actor)) return fail("not-visible", "This task is not visible to the acting participant.");
   if (action === "complete" && !(isManager(actor) || task.assigneeIds.includes(actor.id) || (!usesServerTaskCompletion(task) && !task.assigneeIds.length && task.visibility !== "private"))) return fail("unauthorized", "Only an assignee or manager can complete this task.");
-  if (action === "complete") { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }
+  if (action === "complete" && !usesServerTaskCompletion(task)) { const warning = taskLinkWarnings(task, actor).find((item) => item.code === "asset-restricted" || item.code === "location-restricted"); if (warning) return fail("unauthorized", warning.message); }
   if (action === "verify") {
     const completion = task.completionHistory.at(-1);
     if (completion?.completedById === actor.id && !isManager(actor)) return fail("self-verification", "Dependents and workforce participants cannot verify their own work.");
@@ -84,7 +85,7 @@ export function createManualTask(input: LegacyTask, context: Context) {
 }
 
 export function taskNeedsCompletionDetails(task: Task) {
-  return Boolean(task.checklist.length || task.verificationRequired || maintenanceReadingRequirement(task));
+  return Boolean(task.primaryAssetId || task.checklist.length || task.verificationRequired || maintenanceReadingRequirement(task));
 }
 function result(task: Task, next: Task | null): OperationSuccess {
   return { ok: true, task, schedule: task.scheduleId ? getSchedule(task.scheduleId) : null, nextOccurrence: next };
@@ -181,7 +182,7 @@ export async function completeTaskWork(taskId: string, context: Context): Promis
     }); } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
   }
   await productionDataPlatform.flush();
-  const evidence = { taskId, notes: context.notes?.trim() ?? "", actualDurationMinutes: context.actualDurationMinutes ?? null, checkedSteps: context.checkedSteps ?? [], surface: context.surface };
+  const evidence = { taskId, notes: context.notes?.trim() ?? "", actualDurationMinutes: context.actualDurationMinutes ?? null, checkedSteps: context.checkedSteps ?? [], surface: context.surface, ...(["garden", "property"].includes(task.source) ? { completedLocalDate: dateOnlyFromLocalDate(), ...(context.maintenanceReading ? { maintenanceReading: context.maintenanceReading } : {}) } : {}) };
   const signature = JSON.stringify(evidence);
   const accountId = loadSessionAccount()?.id;
   const pendingKey = `${accountId}:${taskId}`;
@@ -302,12 +303,15 @@ export function reopenTaskOccurrence(taskId: string, context: Context): Operatio
   const recurringFuture = task.seriesId ? all.find(item => item.seriesId === task.seriesId && item.occurrenceNumber === task.occurrenceNumber + 1 && !item.archived) : null;
   const maintenanceFuture = task.source === "property" && task.sourceRoutineId ? all.find(item => item.id !== task.id && item.sourceRoutineId === task.sourceRoutineId && item.generated && !item.done && !item.archived) : null;
   const future = recurringFuture ?? maintenanceFuture;
+  const futureEvents = maintenanceFuture ? allEvents().filter(event => !event.archived && event.generated && event.linkedTaskIds.includes(maintenanceFuture.id)) : [];
+  if (futureEvents.some(event => event.userOverriddenFields.length > 0)) return fail("recurrence-conflict", "The next maintenance event was manually modified. Resolve it before reopening this occurrence.");
   if (future && !future.done && (future.userOverriddenFields.length > 0 || !future.generated)) return fail("recurrence-conflict", "The next occurrence was manually modified. Resolve it before reopening this occurrence.");
   const stamp = now();
   const reopened: Task = { ...task, done: false, status: "open", verificationState: "not_required", completedAt: null, completedById: null, recurrenceGenerated: future?.done ? task.recurrenceGenerated : false, auditHistory: [...task.auditHistory, audit("reopened", permission.actor.id, context.reason?.trim() ?? "")], updatedAt: stamp };
   const next = all.map(item => item.id === task.id ? reopened : future && item.id === future.id && !future.done ? { ...item, archived: true, status: "archived" as const, auditHistory: [...item.auditHistory, audit("archived-after-reopen", permission.actor.id)] } : item);
   const operation = persistWithSchedule(next, reopened, null);
   if (operation.ok && future && !future.done && future.scheduleId) { const schedule = getSchedule(future.scheduleId); if (schedule) updateSchedule(schedule.id, { archived: true, state: "archived" }); }
+  if (operation.ok) for (const event of futureEvents) archiveEvent(event.id);
   if (operation.ok) recordMaintenanceReopen(operation.task, context.reason);
   return operation;
 }

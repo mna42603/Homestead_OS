@@ -1,6 +1,9 @@
 //! Server-derived completion changes. Clients submit work evidence, never record patches.
 use super::*;
 use serde_json::json;
+mod assets;
+mod garden;
+mod maintenance;
 mod recurrence;
 
 #[derive(Deserialize, Serialize)]
@@ -15,6 +18,17 @@ pub(super) struct CompletionRequest {
     #[serde(default)]
     checked_steps: Vec<String>,
     surface: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    completed_local_date: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    maintenance_reading: Option<MaintenanceReading>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct MaintenanceReading {
+    kind: String,
+    value: f64,
 }
 
 pub(super) async fn complete(
@@ -45,31 +59,19 @@ fn write(row: &RecordRow, payload: Value) -> WriteRecord {
     }
 }
 
-async fn execute(
+async fn authorized_task(
     state: &AppState,
     actor: &auth::UserRecord,
     farm: &str,
-    request: CompletionRequest,
-) -> ApiResult<TransactionResult> {
+    task_id: &str,
+) -> ApiResult<(RecordRow, Value, String, bool)> {
     if level(actor, "tasks") < 2 {
         return Err(deny("This account cannot complete tasks."));
     }
-    if request.operation_id.trim().is_empty()
-        || request.notes.len() > 10000
-        || request
-            .actual_duration_minutes
-            .is_some_and(|n| !(0..=100000).contains(&n))
-        || !["tasks", "calendar", "overview", "module"].contains(&request.surface.as_str())
-    {
-        return Err(auth::api_error(
-            StatusCode::BAD_REQUEST,
-            "Invalid completion evidence.",
-        ));
-    }
     let row = sqlx::query_as::<_, RecordRow>("SELECT * FROM data_records WHERE farm_context_id = ? AND owner = 'tasks' AND status = 'active' AND (id = ? OR source_record_id = ?)")
-        .bind(farm).bind(&request.task_id).bind(&request.task_id).fetch_optional(&state.database).await.map_err(auth::internal_error)?
+        .bind(farm).bind(task_id).bind(task_id).fetch_optional(&state.database).await.map_err(auth::internal_error)?
         .ok_or_else(|| auth::api_error(StatusCode::NOT_FOUND, "Task is unavailable."))?;
-    let mut task: Value = serde_json::from_str(&row.payload_json).map_err(auth::internal_error)?;
+    let task: Value = serde_json::from_str(&row.payload_json).map_err(auth::internal_error)?;
     let identity_rows: Vec<String> = sqlx::query_scalar("SELECT payload_json FROM data_records WHERE farm_context_id = ? AND owner = 'identity' AND status = 'active'").bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let participant = identity_rows
         .iter()
@@ -96,6 +98,54 @@ async fn execute(
     {
         return Err(deny("Only an assigned participant can complete this task."));
     }
+    Ok((row, task, participant_id.to_owned(), manager))
+}
+
+pub(super) async fn work_context(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(task_id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let (actor, farm) = actor_and_farm(&state, &headers, None).await?;
+    let (_, task, _, _) = authorized_task(&state, &actor, &farm, &task_id).await?;
+    if task["done"] == true || task["status"] == "awaiting_verification" {
+        if let Some(completion) = task["completionHistory"]
+            .as_array()
+            .and_then(|items| items.last())
+        {
+            return Ok(Json(
+                json!({"assetSnapshot":completion["assetSnapshot"],"locationSnapshot":completion["locationSnapshot"],"locationResolutionSource":completion["locationResolutionSource"],"readingRequirement":null}),
+            ));
+        }
+    }
+    let mut context = assets::current(&state, &farm, &task).await?.value;
+    context["readingRequirement"] = maintenance::requirement(&state, &farm, &task).await?;
+    Ok(Json(context))
+}
+
+async fn execute(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    request: CompletionRequest,
+) -> ApiResult<TransactionResult> {
+    if level(actor, "tasks") < 2 {
+        return Err(deny("This account cannot complete tasks."));
+    }
+    if request.operation_id.trim().is_empty()
+        || request.notes.len() > 10000
+        || request
+            .actual_duration_minutes
+            .is_some_and(|n| !(0..=100000).contains(&n))
+        || !["tasks", "calendar", "overview", "module"].contains(&request.surface.as_str())
+    {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "Invalid completion evidence.",
+        ));
+    }
+    let (row, mut task, participant_id, _manager) =
+        authorized_task(state, actor, farm, &request.task_id).await?;
     let fingerprint = hex::encode(Sha256::digest(
         serde_json::to_vec(
             &json!({"command":"tasks.complete.v1","actor":actor.id,"farm":farm,"request":request}),
@@ -107,7 +157,7 @@ async fn execute(
         if prior != fingerprint { return Err(auth::api_error(StatusCode::CONFLICT, "This completion identity was used for different input.")); }
         let mut result: TransactionResult = serde_json::from_str(&result).map_err(auth::internal_error)?;
         result.replayed = true;
-        return Ok(project(result, manager));
+        return Ok(project(result, actor, &participant_id));
     }
     if row.record_version != request.expected_version {
         return Err(auth::api_error(
@@ -126,15 +176,23 @@ async fn execute(
     }
     // Source and recurring workflows retain their existing authority until their
     // production transition is implemented here, rather than losing side effects.
-    if !["manual", "livestock", "poultry", "events", "homeschool"]
-        .contains(&task["source"].as_str().unwrap_or("manual"))
-        || task["primaryAssetId"].is_string()
+    if ![
+        "manual",
+        "livestock",
+        "poultry",
+        "events",
+        "homeschool",
+        "garden",
+        "property",
+    ]
+    .contains(&task["source"].as_str().unwrap_or("manual"))
     {
         return Err(auth::api_error(
             StatusCode::CONFLICT,
             "This linked or recurring task still requires its source workflow.",
         ));
     }
+    let mut snapshots = assets::current(state, farm, &task).await?;
     let checklist = task["checklist"].as_array().cloned().unwrap_or_default();
     if checklist.iter().any(|step| {
         !request
@@ -159,7 +217,7 @@ async fn execute(
     } else {
         "not_required"
     };
-    let completion = json!({"id":request.operation_id,"taskId":task["id"],"occurrenceId":task["occurrenceId"],"seriesId":task["seriesId"],"completedAt":stamp,"completedById":participant_id,"previousState":task["status"],"resultingState":status,"source":request.surface,"notes":request.notes.trim(),"actualDurationMinutes":request.actual_duration_minutes,"checkedSteps":checklist,"verificationState":verification_state,"assetSnapshot":null,"locationSnapshot":task["assignmentLocationSnapshot"],"locationResolutionSource":task["locationResolutionSource"],"audit":{"createdAt":stamp}});
+    let completion = json!({"id":request.operation_id,"taskId":task["id"],"occurrenceId":task["occurrenceId"],"seriesId":task["seriesId"],"completedAt":stamp,"completedById":participant_id,"previousState":task["status"],"resultingState":status,"source":request.surface,"notes":request.notes.trim(),"actualDurationMinutes":request.actual_duration_minutes,"checkedSteps":checklist,"verificationState":verification_state,"assetSnapshot":snapshots.value["assetSnapshot"],"locationSnapshot":snapshots.value["locationSnapshot"],"locationResolutionSource":snapshots.value["locationResolutionSource"],"audit":{"createdAt":stamp}});
     let mut history = task["completionHistory"]
         .as_array()
         .cloned()
@@ -167,6 +225,8 @@ async fn execute(
     history.push(completion);
     let mut audit = task["auditHistory"].as_array().cloned().unwrap_or_default();
     audit.push(json!({"id":request.operation_id,"action":"completed","actorId":participant_id,"at":stamp,"detail":request.surface}));
+    task["derivedCurrentLocationId"] = snapshots.value["locationSnapshot"]["id"].clone();
+    task["locationResolutionSource"] = snapshots.value["locationResolutionSource"].clone();
     task["completionHistory"] = json!(history);
     task["auditHistory"] = json!(audit);
     task["done"] = json!(!verification);
@@ -198,7 +258,7 @@ async fn execute(
                 &schedule_row,
                 &mut task,
                 &schedule,
-                participant_id,
+                &participant_id,
                 &stamp,
                 &mut writes,
             )
@@ -215,6 +275,25 @@ async fn execute(
             "Dated task has no linked schedule; repair it before completion.",
         ));
     }
+    garden::append_actual_date(
+        state,
+        farm,
+        &task,
+        request.completed_local_date.as_deref(),
+        &mut writes,
+        &mut snapshots.guards,
+    )
+    .await?;
+    maintenance::append(
+        state,
+        farm,
+        &row,
+        &task,
+        &request,
+        &mut writes,
+        &mut snapshots.guards,
+    )
+    .await?;
     let command = TransactionRequest {
         operation_id: request.operation_id,
         correlation_id: None,
@@ -225,14 +304,30 @@ async fn execute(
         farm_context_id: Some(farm.into()),
         writes,
     };
-    let (result, _) =
-        apply_transaction_inner(state, actor, farm, command, "update", Some(fingerprint)).await?;
-    Ok(project(result, manager))
+    let (result, _) = apply_transaction_inner(
+        state,
+        actor,
+        farm,
+        command,
+        "update",
+        Some((fingerprint, snapshots.guards)),
+    )
+    .await?;
+    Ok(project(result, actor, &participant_id))
 }
 
-fn project(mut result: TransactionResult, manager: bool) -> TransactionResult {
-    if !manager {
-        result.records.retain(|record| record.owner == "tasks");
+fn project(
+    mut result: TransactionResult,
+    actor: &auth::UserRecord,
+    participant_id: &str,
+) -> TransactionResult {
+    if !matches!(actor.role.as_str(), "owner" | "parent") {
+        result.records.retain(|record| {
+            record.owner == "tasks"
+                && record.payload["assigneeIds"]
+                    .as_array()
+                    .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(participant_id)))
+        });
         for record in &mut result.records {
             if let Some(object) = record.payload.as_object_mut() {
                 object.remove("managerNotes");
@@ -240,12 +335,15 @@ fn project(mut result: TransactionResult, manager: bool) -> TransactionResult {
         }
     }
     result
+        .records
+        .retain(|record| level(actor, &record.owner) >= 1);
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    async fn fixture() -> (AppState, auth::UserRecord, String) {
+    pub(super) async fn fixture() -> (AppState, auth::UserRecord, String) {
         let (state, owner, farm) = super::super::tests::fixture().await;
         let values = [
             (
@@ -302,7 +400,7 @@ mod tests {
         worker.permissions_json = json!({"tasks":"participate"}).to_string();
         (state, worker, farm)
     }
-    fn request() -> CompletionRequest {
+    pub(super) fn request() -> CompletionRequest {
         CompletionRequest {
             operation_id: "complete:test".into(),
             task_id: "task:test".into(),
@@ -311,6 +409,8 @@ mod tests {
             actual_duration_minutes: Some(12),
             checked_steps: vec!["Inspect".into()],
             surface: "tasks".into(),
+            completed_local_date: None,
+            maintenance_reading: None,
         }
     }
     #[tokio::test]

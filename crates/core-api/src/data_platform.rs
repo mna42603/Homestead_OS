@@ -297,6 +297,7 @@ type ApiResult<T> = auth::ApiResult<T>;
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/tasks/complete", post(task_completion::complete))
+        .route("/api/tasks/{id}/work", get(task_completion::work_context))
         .route("/api/data/contract", get(contract))
         .route("/api/data/context", get(data_context))
         .route("/api/data/records", get(list_records))
@@ -575,7 +576,11 @@ fn validate_write_scope(
             .map_err(|message| auth::api_error(StatusCode::BAD_REQUEST, message))?;
     }
     if level(user, &value.owner) < 2
-        && !(task_command && matches!(value.owner.as_str(), "tasks" | "scheduling"))
+        && !(task_command
+            && matches!(
+                value.owner.as_str(),
+                "tasks" | "scheduling" | "garden" | "property" | "calendar"
+            ))
     {
         return Err(auth::api_error(
             StatusCode::FORBIDDEN,
@@ -728,7 +733,7 @@ async fn apply_transaction_inner(
     farm: &str,
     mut request: TransactionRequest,
     action_hint: &str,
-    task_fingerprint: Option<String>,
+    task_fingerprint: Option<(String, Vec<(String, i64)>)>,
 ) -> ApiResult<(TransactionResult, bool)> {
     if request.operation_id.trim().is_empty() || request.writes.is_empty() {
         return Err(auth::api_error(
@@ -801,8 +806,8 @@ async fn apply_transaction_inner(
         }
     }
     let request_bytes = serde_json::to_vec(&request).map_err(auth::internal_error)?;
-    let fingerprint =
-        task_fingerprint.unwrap_or_else(|| hex::encode(Sha256::digest(&request_bytes)));
+    let (fingerprint, read_guards) = task_fingerprint
+        .unwrap_or_else(|| (hex::encode(Sha256::digest(&request_bytes)), Vec::new()));
     if let Some((saved_fingerprint, result_json)) = sqlx::query_as::<_, (String, String)>(
         "SELECT fingerprint, result_json FROM data_operations WHERE operation_id = ?",
     )
@@ -823,6 +828,16 @@ async fn apply_transaction_inner(
         return Ok((result, false));
     }
     let mut transaction = state.database.begin().await.map_err(auth::internal_error)?;
+    for (id, version) in read_guards {
+        let current: Option<i64> = sqlx::query_scalar("SELECT record_version FROM data_records WHERE id=? AND farm_context_id=? AND status='active'")
+            .bind(id).bind(farm).fetch_optional(&mut *transaction).await.map_err(auth::internal_error)?;
+        if current != Some(version) {
+            return Err(auth::api_error(
+                StatusCode::CONFLICT,
+                "The work context changed. Refresh before completing.",
+            ));
+        }
+    }
     task_supplies::append_effects(&mut transaction, farm, &mut request.writes).await?;
     crate::inventory::validate_transaction(&mut transaction, farm, &request.writes).await?;
     let mut records = Vec::with_capacity(request.writes.len());

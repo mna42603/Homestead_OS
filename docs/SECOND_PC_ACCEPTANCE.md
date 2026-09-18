@@ -19,6 +19,15 @@ This is an unpublished test candidate. Use invented names and records for this t
 - Complete the task. Check that the completion history identifies who completed it.
 - Close and reopen the app, then restart Windows normally and open it again. Confirm the records and completion remain.
 
+## Assigned farm work
+
+- Create a synthetic asset and a maintenance plan requiring an hours reading. Choose both a task and informational Calendar entry. Assign it to a restricted test worker.
+- Sign in as that worker. Open the assigned task, check its current equipment/location details, enter the reading, and complete the checklist. Confirm unrelated Property records remain unavailable.
+- Return as owner. Check the maintenance history, next meter threshold, and exactly one next task and Calendar entry. Refresh and check again.
+- Reopen the completed occurrence. Confirm its future task and event disappear from active work. Complete it again with its original reading and confirm the same next occurrence returns once.
+- Repeat with verification required: next maintenance work must wait for approval. Reject a submission and check rework.
+- Accept a synthetic Garden plan and assign a stage to the worker. Complete the stage; check its actual date and Calendar task status. Reopen without erasing that actual date.
+
 ## Recovery and storage
 
 - Sign out. Use Forgot your owner password? and the saved key to set a new password. Confirm old sessions cannot continue, and create a new recovery key.

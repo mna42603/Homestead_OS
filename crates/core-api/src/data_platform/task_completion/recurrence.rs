@@ -29,7 +29,7 @@ fn next_date(task: &Value) -> Option<String> {
     }?;
     Some(next.format("%Y-%m-%d").to_string())
 }
-fn new_record(row: &RecordRow, id: &str, payload: Value) -> WriteRecord {
+pub(super) fn new_record(row: &RecordRow, id: &str, payload: Value) -> WriteRecord {
     let mut result = write(row, payload);
     result.id = match row.id.rsplit_once(':') {
         Some((prefix, _)) => format!("{prefix}:{id}"),

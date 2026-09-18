@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAsset, retireAsset, type AssetInput } from "./assetStorage";
 import { approveTaskCompletion, completeTaskOccurrence, reopenTaskOccurrence } from "./taskOperations";
 import { getTask, listTasks, updateTask } from "./taskRepository";
+import { allEvents } from "./eventRepository";
 import type { Participant } from "./participants";
 import { createMaintenancePlan, listMaintenanceCorrections, listMaintenanceHistory, listMaintenancePlans, listMeterReadings, recordMeterReading, synchronizeAssetMaintenance, synchronizeMaintenancePlan, updateMaintenancePlan, type MaintenanceInput } from "./maintenanceStorage";
 
@@ -76,18 +77,22 @@ describe("asset maintenance repository", () => {
   });
 
   it("reopens safely, preserves history, records a correction, and reuses the next generation", () => {
-    const asset = createTestAsset(), created = createMaintenancePlan(planInput(asset.id));
+    const asset = createTestAsset(), created = createMaintenancePlan(planInput(asset.id, { outputType: "both" }));
     expect(created.ok).toBe(true); if (!created.ok) return;
     const task = listTasks({}).find((item) => item.sourceRoutineId === created.value.id)!;
     expect(completeTaskOccurrence(task.id, context).ok).toBe(true);
     const future = listTasks({}).find((item) => item.id !== task.id && item.sourceRoutineId === created.value.id)!;
     expect(reopenTaskOccurrence(task.id, { ...context, reason: "Completion entered against wrong occurrence" }).ok).toBe(true);
     expect(getTask(future.id)?.archived).toBe(true);
+    const futureEvent = allEvents().find(event => event.linkedTaskIds.includes(future.id))!;
+    expect(futureEvent.archived).toBe(true);
     expect(listMaintenanceHistory(asset.id)).toHaveLength(1);
     expect(listMaintenanceCorrections(created.value.id)).toMatchObject([{ action: "task-reopened", reason: "Completion entered against wrong occurrence" }]);
     expect(listMaintenancePlans(asset.id)[0]).toMatchObject({ generation: 1, lastCompletedDate: null });
     expect(completeTaskOccurrence(task.id, context).ok).toBe(true);
     expect(listTasks({}).filter((item) => item.sourceRoutineId === created.value.id && !item.done && !item.archived)).toHaveLength(1);
+    expect(allEvents().filter(event => event.linkedTaskIds.includes(future.id))).toHaveLength(1);
+    expect(allEvents().find(event => event.id === futureEvent.id)?.archived).toBe(false);
   });
 
   it("archives future work when a plan is disabled or its asset is retired", () => {
