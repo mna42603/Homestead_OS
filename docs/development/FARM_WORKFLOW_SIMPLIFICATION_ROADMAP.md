@@ -30,7 +30,7 @@ Regression work is tracked under existing quality issue #59 (dependency #58). Ba
 
 ## September 17 implementation
 
-- Server-controlled completion accepts work evidence, checks the signed-in assignee, and saves task/schedule/next recurrence/supply use together. Manual and livestock/poultry/event/homeschool work without a primary asset use this command. Restricted clients cannot submit arbitrary Task, Calendar, or Scheduling patches. Restricted record reads remove private work and manager notes.
+- Server-controlled completion accepts work evidence, checks the signed-in assignee, and saves task/schedule/next recurrence/supply use together. It covers manual, livestock/poultry, event, homeschool, Garden stage, and equipment maintenance work. Assigned equipment details use a narrow server view, with current snapshots and required meter readings. Restricted clients cannot submit arbitrary Task, Calendar, or Scheduling patches. Restricted record reads remove private work and manager notes.
 - Owner source workflows use a shared atomic transaction wrapper. Reopening a recurring task archives its next schedule too; completing it again restores the same next occurrence instead of leaving an archived successor or creating a duplicate.
 - Accepted garden plans expose reschedule and cancellation previews. Owners can explicitly include manually selected future dates. Completed, actual, historical dates remain protected. Eligible Tasks, schedules, events, planned occupancy and decision history save together.
 - Inventory shows on-hand, available and reserved stock, recent movements, task reservations, and release controls. The server prevents overreservation, records reserved use on completion, and releases unused stock on task archival/cancellation. Resolved reservations cannot reactivate.
@@ -41,6 +41,6 @@ Regression work is tracked under existing quality issue #59 (dependency #58). Ba
 1. The restricted completion extension is implemented: asset-linked maintenance, Garden stage actual dates, current asset/location snapshots, required meter readings, and atomic maintenance next work. Complete interactive acceptance after reconnecting the browser; no broader module write permissions were granted. See [source-work validation](SOURCE_WORK_COMPLETION_VALIDATION_2026-09-17.md).
 2. Expand current-build UAT across every source workflow and explicit retry/reopen case. The local acceptance scenarios below cover this increment, not the entire application or a release certification.
 3. Run the physical second-Windows-PC and phone/tablet package checks with the owner, including remote startup timing and touch behavior. Browser viewport checks do not replace real devices.
-4. Prepare an unpublished acceptance package for the remaining checks; certify a release candidate only after acceptance. Existing UAT3 predates these changes and should not be used to validate them.
+4. UAT4 is prepared from clean commit `1097c93`; package hashes, payload scan, and native desktop smoke tests passed. Use it for the remaining checks; certify a release candidate only after acceptance. UAT3 predates these changes and should not be used to validate them.
 
 Evidence: [September 17 simplification validation](FARM_WORKFLOW_SIMPLIFICATION_VALIDATION_2026-09-17.md).

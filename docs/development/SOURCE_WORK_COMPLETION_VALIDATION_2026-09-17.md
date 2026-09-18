@@ -40,4 +40,14 @@ After reconnection, enter fresh synthetic records through the application:
 4. Repeat broader source-workflow UAT against this build, including manual, animal care, events, homeschool, supplies, reschedule/cancel, and restricted search.
 5. Run the unpublished package on the owner's second Windows PC. Run phone/tablet checks through the supported private connection. Neither automated tests nor desktop viewport checks replace these physical-device results.
 
-An internal package can be prepared for these checks. Publishing or certifying a release remains outside this acceptance result.
+## Prepared acceptance package
+
+- Version: `0.1.0-acceptance.20260917.uat4`, built from clean source commit `1097c93ed45c7198cf11cd6cda44225a0a57c425`.
+- ZIP: `artifacts/uat4-windows-candidate/HomesteadOS-0.1.0-acceptance.20260917.uat4-windows-x64.zip`.
+- SHA-256: `7303A0A44CE8309C13BD858489CE877178394B4931D74921665C615067E47B06`.
+- Release payload scan passed; all 99 manifest file hashes verified.
+- `test-windows-desktop.ps1`: desktop startup, bundled UI, first-owner page, owned service shutdown, and crash cleanup passed in a separate synthetic installation.
+- The running QA installation was updated to this optimized executable and bundled UI, then its health was checked again.
+- Resume pointer: `artifacts/current-source-work-acceptance.json`.
+
+This is an unpublished acceptance package. Native smoke tests do not close interactive UAT or second-PC/phone acceptance. Publishing or certifying a release remains outside this result.
