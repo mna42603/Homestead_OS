@@ -52,3 +52,7 @@ Regression work is tracked under existing quality issue #59 (dependency #58). Ba
 Evidence: [September 17 simplification validation](FARM_WORKFLOW_SIMPLIFICATION_VALIDATION_2026-09-17.md).
 
 September 18 evidence and phone-dialog fix: [source-work browser acceptance](SOURCE_WORK_UAT_2026-09-18.md). Full-application and physical-device acceptance remain open.
+
+## Execution stories
+
+The owner approved and published [12 dependency-linked stories](performance-stories/README.md), GitHub #330-#341. PERF-01 (#330) is in implementation; SCALE-01 (#331) provides the realistic multi-year fixture foundation. Existing physical/offline platform gates remain separate.

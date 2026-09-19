@@ -30,6 +30,7 @@ mod restore;
 mod restricted_bootstrap;
 mod security_events;
 mod storage;
+mod ui_assets;
 mod weather;
 
 #[derive(Clone)]
@@ -120,7 +121,7 @@ fn app(state: AppState) -> Router {
         .merge(entitlement_activation::routes())
         // Only immutable UI assets beside the packaged executable are served.
         // Data, documents, and backups remain behind their authenticated APIs.
-        .fallback_service(tower_http::services::ServeDir::new(
+        .fallback_service(ui_assets::routes(
             std::env::current_exe()
                 .expect("Executable location is available")
                 .parent()
