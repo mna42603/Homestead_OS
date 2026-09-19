@@ -14,6 +14,12 @@ Plan once, assign the work, and record completion once. Homestead OS should main
 | 4 | Supplies alongside work | Show stock history and availability; reserve/release by task; completion consumes confirmed supplies once; cancellation releases unused reservations. | Implemented; reservation/use/release checks passed |
 | 5 | Faster daily management | Compact phone navigation, authorized record search and visible reusable event-plan lessons reduce navigation and repeat entry. | Implemented; local phone-width checks passed |
 
+## Desktop/mobile speed and farm scale
+
+Owner-requested priority: support ten years of records, a large market garden and large herds. Review and optimize startup, sign-in, current Tasks/Events/Calendar, search, large histories, browser memory, and backup/restore. Load daily coordination before expenses and plant/animal libraries. Validate realistic 100,000-record and 1-million-record fixtures; the existing 5,000 flat-record test is smoke coverage only.
+
+The initial measured baseline and ordered work are in [performance and scale review](PERFORMANCE_SCALE_REVIEW_2026-09-18.md). First actions: static asset compression/caching, independent module readiness, bounded current-work/history queries, and query-plan-guided indexes. These must preserve authorization, source links and atomic saves. Real second-PC/phone results remain required.
+
 ## Acceptance scenarios
 
 1. A restricted family/worker account completes an assigned checklist task from Tasks and Calendar. Another user's task, forged actor, stale version, duplicate retry, and denied source action cannot create partial writes.
