@@ -34,7 +34,8 @@ import {
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
 import { taskWorkLabel } from "./taskAssetLocation";
-import { completeTaskOccurrence, createManualTaskWork, reopenTaskOccurrence, taskCreationPermission, taskRequiresWorkForm } from "./taskOperations";
+import { completeTaskOccurrence, completeTaskWork, createManualTaskWork, reopenTaskOccurrence, taskCreationPermission, taskNeedsCompletionDetails, usesServerTaskCompletion } from "./taskOperations";
+import { runOverviewChoreAction } from "./overviewChoreAction";
 import { openTask } from "./taskNavigation";
 import { OperationalState } from "./OperationalState";
 import { saveStandaloneEvent, listEvents, migrateEvent, type CalendarEvent } from "./eventRepository";
@@ -191,6 +192,7 @@ export function App() {
   const [newEventAllDay, setNewEventAllDay] = useState(true);
   const [today, setToday] = useState("");
   const [overviewError, setOverviewError] = useState("");
+  const overviewSaving = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [recordSearch, setRecordSearch] = useState<{ query: string; accountId: string; items: GlobalSearchResult[] }>({ query: "", accountId: "", items: [] });
   const [notificationsOpen, setNotificationsOpen] = useState(false);
@@ -383,6 +385,26 @@ export function App() {
     } catch (error) { setComposerError(error instanceof Error ? error.message : "The event could not be saved."); } finally { quickEventSaving.current = false; setComposerSaving(false); }
   }
 
+  async function toggleOverviewChore(chore: Chore) {
+    if (overviewSaving.current) return;
+    overviewSaving.current = true;
+    try {
+      const outcome = await runOverviewChoreAction({
+        done: chore.done,
+        needsDetails: taskNeedsCompletionDetails(chore),
+        serverCompletion: usesServerTaskCompletion(chore),
+        openWork: () => openTask(chore.id),
+        completeOnServer: () => completeTaskWork(chore.id, { surface: "overview" }),
+        ensureReady: () => productionDataPlatform.ensureWorkOwners(),
+        runAtomic: change => productionDataPlatform.runAtomic(change),
+        completeLocal: () => completeTaskOccurrence(chore.id, { surface: "overview" }),
+        reopenLocal: () => reopenTaskOccurrence(chore.id, { surface: "overview" }),
+      });
+      setOverviewError(outcome.error);
+      if (outcome.changed) overviewTasks.refresh();
+    } finally { overviewSaving.current = false; }
+  }
+
   function closeMenu() {
     setMenuOpen(false);
     window.requestAnimationFrame(() => menuButtonRef.current?.focus());
@@ -540,8 +562,8 @@ export function App() {
                     data-demo-record-id={String(chore.id)}
                   >
                     <button
-                      aria-label={`${chore.done ? "Reopen" : taskRequiresWorkForm(chore) ? "Open work for" : "Complete"} ${chore.title}`}
-                      onClick={() => { if(!chore.done && taskRequiresWorkForm(chore)) { openTask(chore.id); return; } const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); overviewTasks.refresh(); }}
+                      aria-label={`${chore.done ? "Reopen" : taskNeedsCompletionDetails(chore) ? "Open work for" : "Complete"} ${chore.title}`}
+                      onClick={() => void toggleOverviewChore(chore)}
                     >
                       {chore.done && <Check />}
                     </button>

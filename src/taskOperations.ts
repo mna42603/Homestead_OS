@@ -208,14 +208,23 @@ function preserveMaintenanceCompletion(operation: OperationResult): OperationRes
 
 const pendingCompletions = new Map<string, { signature: string; body: object }>();
 export async function completeTaskWork(taskId: string, context: Context): Promise<OperationResult> {
-  const task = getTask(taskId);
+  let task: Task | null;
+  try { task = getTask(taskId); }
+  catch (cause) {
+    if (cause instanceof Error) return fail("sync-failed", cause.message);
+    try { await productionDataPlatform.ensureWorkOwners(); task = getTask(taskId); }
+    catch (error) { return fail("sync-failed", error instanceof Error ? error.message : "These records are still loading. Wait before saving changes."); }
+  }
   if (!task) return fail("missing-task", "The task is unavailable.");
   if (!usesServerTaskCompletion(task)) {
-    try { return await productionDataPlatform.runAtomic(() => {
-      const operation = completeTaskOccurrence(taskId, context);
-      if (!operation.ok) throw new Error(operation.message);
-      return operation;
-    }); } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
+    try {
+      await productionDataPlatform.ensureWorkOwners();
+      return await productionDataPlatform.runAtomic(() => {
+        const operation = completeTaskOccurrence(taskId, context);
+        if (!operation.ok) throw new Error(operation.message);
+        return operation;
+      });
+    } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
   }
   await productionDataPlatform.flush();
   const evidence = { taskId, notes: context.notes?.trim() ?? "", actualDurationMinutes: context.actualDurationMinutes ?? null, checkedSteps: context.checkedSteps ?? [], surface: context.surface, ...(["garden", "property"].includes(task.source) ? { completedLocalDate: dateOnlyFromLocalDate(), ...(context.maintenanceReading ? { maintenanceReading: context.maintenanceReading } : {}) } : {}) };
