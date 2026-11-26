@@ -22,6 +22,77 @@ const record = (payload: object, version = 1): DataRecord => ({
   deletedAt: null,
 });
 
+it("opens paged daily work without hydrating history and refuses collection replacement until complete", async () => {
+  localStorage.clear();
+  const current = record({ id: "task-1", title: "Current work" });
+  const history = { ...record({ id: "history", title: "Old work", done: true }), id: "farm%3Ahome:tasks:homestead.chores.v1:history", sourceRecordId: "history" };
+  const list = vi.fn(async ({ owner }: { owner?: string }) => page(owner === "tasks" ? [current, history] : []));
+  const queryWork = vi.fn(async () => ({ ...page([current]), coverage: "filtered" as const }));
+  const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "i", farmContextId: "farm:home", readableOwners: ["context", "tasks", "calendar", "scheduling"] }), list, queryWork, migrate: vi.fn(), transact: vi.fn() }, true);
+  await runtime.start(localStorage);
+  expect(list.mock.calls.some(([query]) => ["tasks", "calendar", "scheduling"].includes(query.owner ?? ""))).toBe(false);
+  await runtime.queryWork({ owner: "tasks", workView: "current", limit: 100 });
+  expect(runtime.ownerState("tasks")).toBe("pending");
+  expect(runtime.cachedSourceRecord("tasks", "homestead.chores.v1", "task-1")).toEqual(current.payload);
+  expect(() => runtime.writeCollection("tasks", "task", [])).toThrow("still loading");
+  await runtime.ensureWorkOwners();
+  expect(runtime.readCollection("tasks")).toEqual([current.payload, history.payload]);
+});
+
+it("does not revive completed or deleted records from a stale display query", async () => {
+  localStorage.clear();
+  let release!: (value: DataPage) => void;
+  const current = record({ id: "task-1", title: "Work", done: false });
+  const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "i", farmContextId: "farm:home", readableOwners: ["tasks"] }), list: async () => page(), queryWork: () => new Promise(resolve => { release = resolve; }), migrate: vi.fn(), transact: vi.fn() }, true);
+  await runtime.start(localStorage);
+  const loading = runtime.queryWork({ owner: "tasks", workView: "current" });
+  runtime.acceptCommandResult({ operationId: "delete", replayed: false, records: [{ ...current, status: "deleted", recordVersion: 2 }] });
+  release({ ...page([current]), coverage: "filtered" });
+  await expect(loading).rejects.toThrow("Work changed while loading");
+  expect(runtime.cachedSourceRecord("tasks", "homestead.chores.v1", "task-1")).toBeNull();
+  expect(runtime.ownerState("tasks")).toBe("pending");
+});
+
+it("does not retain a stale display record that disappeared before a complete owner read", async () => {
+  localStorage.clear();
+  const current = record({ id: "task-1", title: "Deleted by another client" });
+  const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "i", farmContextId: "farm:home", readableOwners: ["tasks"] }), list: async () => page(), queryWork: async () => ({ ...page([current]), coverage: "filtered" }), migrate: vi.fn(), transact: vi.fn() }, true);
+  await runtime.start(localStorage);
+  await runtime.queryWork({ owner: "tasks", workView: "current" });
+  await runtime.ensureOwner("tasks");
+  expect(runtime.readCollection("tasks")).toEqual([]);
+});
+
+it("refuses to mark a filtered work page as a complete owner or save over unseen history", async () => {
+  localStorage.clear();
+  const transact = vi.fn();
+  const runtime = new DataPlatformRuntime({
+    context: async () => ({ installationId: "i", farmContextId: "f", restricted: true, readableOwners: ["tasks"] }),
+    list: async () => ({ ...page(), coverage: "filtered" }),
+    migrate: vi.fn(), transact,
+  });
+  await expect(runtime.start(localStorage)).rejects.toThrow("partial work view");
+  expect(runtime.ownerState("tasks")).toBe("error");
+  expect(() => runtime.writeCollection("tasks", "task", [])).toThrow("Saving is paused");
+  expect(transact).not.toHaveBeenCalled();
+});
+
+it.each(["active", "deleted"])("preserves a committed %s record when an older background page arrives", async status => {
+  localStorage.clear();
+  let release!: () => void;
+  const original: DataRecord = { ...record({ id: "expense-1", totalCents: 100 }), id: "farm%3Ahome:accounting:hearthland.expenses.v1:expense-1", owner: "accounting", recordType: "expense", sourceOwner: "accounting", sourceRecordId: "expense-1" };
+  const list = vi.fn(async ({ owner, recordType }: { owner?: string; recordType?: string }) => owner === "accounting" && !recordType
+    ? new Promise<DataPage>(resolve => { release = () => resolve(page([original])); }) : page());
+  const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home", restricted: true, readableOwners: ["tasks", "calendar", "accounting"] }), list, migrate: vi.fn(), transact: vi.fn() }, true);
+  await runtime.start(localStorage);
+  await vi.waitFor(() => expect(release).toBeTypeOf("function"));
+  const committed: DataRecord = { ...original, recordVersion: 2, status: status as DataRecord["status"], payload: { id: "expense-1", totalCents: 200 } };
+  runtime.acceptCommandResult({ operationId: "saved-in-flight", replayed: false, records: [committed] });
+  release();
+  await runtime.ensureOwner("accounting");
+  expect(runtime.readSourceCollection("accounting", "hearthland.expenses.v1")).toEqual(status === "active" ? [committed.payload] : []);
+});
+
 describe("production data platform runtime", () => {
   beforeEach(() => localStorage.clear());
 
@@ -296,4 +367,87 @@ describe("atomic farm workflows", () => {
     await expect(runtime.runAtomic(() => { runtime.writeCollection("tasks", "task", [{ id: "task-1" }]); throw new Error("Missing source"); })).rejects.toThrow("Missing source");
     expect(transact).not.toHaveBeenCalled(); expect(runtime.readCollection("tasks")).toEqual([]);
   });
+});
+
+
+describe("maintenance transaction boundaries", () => {
+  const writes = [
+    ["property", "hearthland.property.maintenance.v1", "maintenance-repository", { plans: [{ id: "plan-1" }] }],
+    ["tasks", "homestead.chores.v1", "task", { id: "task-1" }],
+    ["scheduling", "hearthland.schedule.v2", "schedule", { id: "schedule-1" }],
+    ["calendar", "hearthland.calendar.events.v1", "event", { id: "event-1" }],
+  ] as const;
+  it.each([0, 1, 2, 3])("rolls back when preparation fails after boundary %s", async boundary => {
+    localStorage.clear(); const transact = vi.fn();
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate: vi.fn(), list: async () => page(), transact });
+    await runtime.start(localStorage);
+    await expect(runtime.runAtomic(() => {
+      writes.forEach(([owner, source, type, payload], index) => {
+        runtime.writeSourceCollection(owner, source, type, [payload]);
+        if (index === boundary) throw new Error("Injected failure");
+      });
+    })).rejects.toThrow("Injected failure");
+    expect(transact).not.toHaveBeenCalled();
+    for (const [owner, source] of writes) expect(runtime.readSourceCollection(owner, source)).toEqual([]);
+  });
+  it("retries an uncertain save using the same operation and every linked record", async () => {
+    localStorage.clear();
+    const transact = vi.fn().mockRejectedValueOnce(new Error("Response lost"))
+      .mockImplementation(async (operationId, _farm, batch) => ({ operationId, replayed: true, records: batch.map((write: object) => ({ ...record({}), ...write, recordVersion: 1 })) }));
+    const runtime = new DataPlatformRuntime({ context: async () => ({ installationId: "installation:home", farmContextId: "farm:home" }), migrate: vi.fn(), list: async () => page(), transact });
+    await runtime.start(localStorage);
+    await expect(runtime.runAtomic(() => writes.forEach(([owner, source, type, payload]) => runtime.writeSourceCollection(owner, source, type, [payload])))).rejects.toThrow("Response lost");
+    expect(runtime.readCollection("tasks")).toEqual([]);
+    await runtime.retryWrites();
+    expect(transact.mock.calls[1]).toEqual(transact.mock.calls[0]);
+    expect(transact.mock.calls[0][2]).toHaveLength(4);
+    expect(runtime.hasPendingWrites).toBe(false);
+    expect(runtime.readCollection("tasks")).toEqual([{ id: "task-1" }]);
+  });
+});
+
+
+it("round-trips partitioned Garden writes and keeps subsequent edits bounded", async () => {
+  localStorage.clear();
+  const transact = vi.fn(async (operationId: string, _farm: string, writes: any[]) => ({ operationId, replayed:false, records:writes.map(write=>({...record({}),...write,recordVersion:(write.expectedVersion??0)+1})) }));
+  const runtime = new DataPlatformRuntime({context:async()=>({installationId:"installation:home",farmContextId:"farm:home"}),migrate:vi.fn(),list:async()=>page(),transact});
+  await runtime.start(localStorage);
+  const value={schemaVersion:2,plans:Array.from({length:3000},(_,i)=>({id:`p${i}`,notes:"Synthetic field observations".repeat(5)})),placements:[],specimens:[],riskObservations:[],mitigationPlans:[]};
+  runtime.writeDocument("garden","hearthland.garden.records.v1","garden-records",value);
+  await runtime.flush();
+  expect(runtime.readDocument("garden","hearthland.garden.records.v1")).toEqual(value);
+  value.plans[1000].notes="Actual field observation";
+  await runtime.runAtomic(()=>runtime.writeDocument("garden","hearthland.garden.records.v1","garden-records",value));
+  expect(transact.mock.calls[1][2]).toHaveLength(1);
+  expect(runtime.readDocument("garden","hearthland.garden.records.v1")).toEqual(value);
+});
+
+
+it("opens coordination while secondary owners load and refuses writes to unloaded records", async () => {
+  localStorage.clear(); let finish!: () => void;
+  const list = vi.fn(async ({owner}: {owner?: string}) => owner === "accounting" ? new Promise<DataPage>(resolve => { finish=()=>resolve(page()); }) : page());
+  const transact = vi.fn(async(operationId: string,_farm: string,writes:any[])=>({operationId,replayed:false,records:writes.map(write=>({...record({}),...write,recordVersion:1}))}));
+  const runtime = new DataPlatformRuntime({context:async()=>({installationId:"i",farmContextId:"f",readableOwners:["tasks","calendar","accounting"]}),list,migrate:vi.fn(),transact},true);
+  await runtime.start(localStorage);
+  expect(runtime.state).toBe("authoritative");
+  expect(runtime.ownerState("accounting")).toBe("loading");
+  expect(runtime.readCollection("tasks")).toEqual([]);
+  let thrown:unknown;try{runtime.readSourceCollection("accounting","hearthland.expenses.v1");}catch(error){thrown=error;}
+  expect(thrown).toBeInstanceOf(Promise);
+  expect(()=>runtime.writeSourceCollection("accounting","hearthland.expenses.v1","expense",[])).toThrow("still loading");
+  runtime.writeCollection("tasks","task",[{id:"live-task"}]);await runtime.flush();expect(transact).toHaveBeenCalledTimes(1);
+  finish();await thrown;
+  expect(runtime.ownerState("accounting")).toBe("ready");
+});
+it("keeps secondary failure local, retries it, and never prefetches a denied owner", async () => {
+  localStorage.clear();let fail=true;
+  const list=vi.fn(async({owner}:{owner?:string})=>{if(owner==="accounting"&&fail)throw new Error("Secondary unavailable");return page();});
+  const runtime = new DataPlatformRuntime({context:async()=>({installationId:"i",farmContextId:"f",restricted:true,readableOwners:["tasks","calendar","accounting"]}),list,migrate:vi.fn(),transact:vi.fn()},true);
+  await runtime.start(localStorage);
+  await vi.waitFor(()=>expect(runtime.ownerState("accounting")).toBe("error"));
+  expect(runtime.state).toBe("authoritative");
+  expect(()=>runtime.readSourceCollection("accounting","hearthland.expenses.v1")).toThrow("Secondary unavailable");
+  expect(runtime.readCollection("tasks")).toEqual([]);
+  await runtime.ensureOwner("garden");expect(list.mock.calls.some(([query])=>query.owner==="garden")).toBe(false);
+  fail=false;await runtime.retryOwnerLoads();expect(runtime.ownerState("accounting")).toBe("ready");
 });

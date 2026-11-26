@@ -17,12 +17,7 @@ export type PublicPlant = {
 };
 export const publicPlantManifest = manifest;
 export const publicPlantSources: Record<string, { name: string; url: string; version: string; license: string; licenseUrl: string; status: string; count: number; germinationCount: number; maturityCount: number; frostOffsetCount: number }> = manifest.sources;
-let growing: Promise<PublicPlant[]> | undefined;
-let taxonomy: Promise<PublicPlant[]> | undefined;
-export function loadPublicPlants(kind: "growing" | "taxonomy") {
-  if (kind === "growing") return growing ??= import("../config/agriculture/public-plant-catalog.json?raw").then((file) => JSON.parse(file.default) as PublicPlant[]).catch((error) => { growing = undefined; throw error; });
-  return taxonomy ??= import("../config/agriculture/usda-plant-taxonomy.json?raw").then((file) => (JSON.parse(file.default) as Array<[string, string, string, string, string, string[]]>).map(([id, symbol, name, scientificName, family, aliases]) => ({ id: `reference-plant:${id}`, sourceId: "usda", sourceRecordId: symbol, name, scientificName, family, aliases, category: "taxonomy", germinationDays: null, maturityDays: null, maturityBasis: "unknown" as const, plantingAnchor: null, plantingOffsetWeeks: null, sourceReferences: ["USDA, NRCS. 2026. The PLANTS Database. National Plant Data Team, Greensboro, NC USA. Accessed September 9, 2026."], sourceUrl: `https://plants.sc.egov.usda.gov/plant-profile/${encodeURIComponent(symbol)}` }))).catch((error) => { taxonomy = undefined; throw error; });
-}
+export { loadPublicPlants } from "./publicPlantCatalogLoader";
 const validDate = (date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(`${date}T12:00:00Z`)) && new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date;
 const validRange = (range: [number, number] | null | undefined, allowNegative = false): range is [number, number] => Boolean(range && range.length === 2 && range.every(Number.isFinite) && range[0] <= range[1] && (allowNegative || range[0] >= 0));
 function after(date: string, range: [number, number] | null): DateWindow | null {

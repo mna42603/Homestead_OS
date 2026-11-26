@@ -1,8 +1,17 @@
+import { DeviceCheckPage } from "./DeviceCheckPage";
+import "./processControls.css";
+import "./processRefinement.css";
+import { QuickTaskAssignment } from "./QuickTaskAssignment";
+import "./homePresentation.css";
+import { OverviewEventCard } from "./OverviewEventCard";
+import { PendingSaveRecovery } from "./PendingSaveRecovery";
+import { pageDataOwners } from "./pageDataOwners";
 import type { GlobalSearchResult } from "./globalSearch";
 import { DeferredPage } from "./DeferredPage";
 import { lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { dateOnlyFromLocalDate } from "./canonicalValues";
+import { addDateOnly, dateOnlyFromLocalDate } from "./canonicalValues";
+import { useWorkPage, WorkPageControls } from "./useWorkPage";
 import {
   Bell,
   BookOpen,
@@ -25,11 +34,11 @@ import {
 } from "lucide-react";
 import { loadChores } from "./choreStorage";
 import { taskWorkLabel } from "./taskAssetLocation";
-import { completeTaskOccurrence, createManualTask, reopenTaskOccurrence, taskCreationPermission, taskNeedsCompletionDetails } from "./taskOperations";
+import { completeTaskOccurrence, createManualTaskWork, reopenTaskOccurrence, taskCreationPermission, taskRequiresWorkForm } from "./taskOperations";
 import { openTask } from "./taskNavigation";
 import { OperationalState } from "./OperationalState";
-import { createEvent, listEvents, type CalendarEvent } from "./eventRepository";
-import type { Task as Chore } from "./taskDomain";
+import { saveStandaloneEvent, listEvents, migrateEvent, type CalendarEvent } from "./eventRepository";
+import { migrateTask, type Task as Chore } from "./taskDomain";
 const LivestockPage = lazy(() => import("./LivestockPage").then(module => ({ default: module.LivestockPage })));
 const SalesAdBuilder = lazy(() => import("./SalesAdBuilder").then(module => ({ default: module.SalesAdBuilder })));
 const AnimalProfile = lazy(() => import("./AnimalProfile").then(module => ({ default: module.AnimalProfile })));
@@ -53,7 +62,7 @@ import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
 import { DemoUnavailable } from "./demo/DemoExperience";
 import { DemoStoryPanel } from "./demo/DemoStoryPanel";
 import { faviconFromLogo, setDocumentFavicon } from "./documentBranding";
-import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { canAccess, loadSessionAccount, type UserAccount } from "./userAccounts";
 import { canCreateForCapability, canonicalNavigationRoute, navigationEligibility, navigationEligibilityForRoute, type NavigationEligibility } from "./navigationEligibility";
 import { productionDataPlatform, type PlatformRuntimeState } from "./dataPlatformRuntime";
 import { deriveNotifications, setNotificationState, unreadNotificationCount } from "./notificationCenter";
@@ -145,8 +154,9 @@ export function App() {
   const [firstStart] = useState(() => !hasHomesteadProfile());
   const [showStartup, setShowStartup] = useState(() => shouldShowStartup(window.location.hash));
   const [walkthroughRelease, setWalkthroughRelease] = useState<WalkthroughRelease | null>(null);
-  const [chores, setChores] = useState(() => loadChores(initialChores));
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
+  const overviewTasks = useWorkPage<Chore>({ owner: "tasks", workView: "current", limit: 100 }, () => loadChores(initialChores), record => migrateTask(record.payload as Chore));
+  const overviewEvents = useWorkPage<CalendarEvent>({ owner: "calendar", workView: "calendar", fromDate: dateOnlyFromLocalDate(), throughDate: addDateOnly(dateOnlyFromLocalDate(), 30), limit: 100 }, () => listEvents(), record => migrateEvent(record.payload as CalendarEvent));
+  const chores = overviewTasks.items, calendarEvents = overviewEvents.items;
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
@@ -168,8 +178,12 @@ export function App() {
   const [composerMode, setComposerMode] = useState<"chooser" | "task" | "event" | null>(null);
   const [newChore, setNewChore] = useState("");
   const [newChoreDate, setNewChoreDate] = useState("");
+  const [quickAssignees, setQuickAssignees] = useState<string[]>([]);
+  const [quickDetailsOpen, setQuickDetailsOpen] = useState(false);
   const [composerError, setComposerError] = useState("");
   const quickTaskId = useRef<string | null>(null);
+  const quickEventId = useRef<string | null>(null), quickEventSaving = useRef(false);
+  const [composerSaving, setComposerSaving] = useState(false);
   const quickTaskSubmitted = useRef(false);
   const [newEventTitle, setNewEventTitle] = useState("");
   const [newEventDate, setNewEventDate] = useState(() => dateOnlyFromLocalDate());
@@ -213,8 +227,6 @@ export function App() {
     window.addEventListener("hearthland-homestead-change", refreshHomestead);
     return () => window.removeEventListener("hearthland-homestead-change", refreshHomestead);
   }, []);
-  useEffect(() => { const refreshTasks=()=>setChores(loadChores(initialChores)); window.addEventListener("hearthland-task-change",refreshTasks); window.addEventListener("hearthland-assets-change",refreshTasks); window.addEventListener("hearthland-land-change",refreshTasks); return()=>{window.removeEventListener("hearthland-task-change",refreshTasks);window.removeEventListener("hearthland-assets-change",refreshTasks);window.removeEventListener("hearthland-land-change",refreshTasks)}; }, []);
-  useEffect(() => { const refreshEvents=()=>setCalendarEvents(listEvents()); window.addEventListener("hearthland-calendar-change",refreshEvents); return()=>window.removeEventListener("hearthland-calendar-change",refreshEvents); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
     const previewTheme = (event:Event) => setHomestead((current)=>({...current,...(event as CustomEvent<Partial<HomesteadProfile>>).detail}));
@@ -308,13 +320,13 @@ export function App() {
   const remaining = countRemaining(activeChores);
   const selectedFonts=siteFonts[homestead.brandFont]??siteFonts.hearthland;
   const siteTheme = {"--site-font":selectedFonts.body,"--site-heading-font":selectedFonts.heading,...(homestead.applyBrandTheme?{"--green":homestead.brandPrimary,"--sage":homestead.brandSecondary,"--cream":homestead.brandBackground,"--site-bg":homestead.brandBackground,"--site-surface":homestead.brandSurface,"--site-text":homestead.brandText,"--site-accent":homestead.brandAccent}:{})} as React.CSSProperties;
-  const routeMetadata = demoRouteFor(route);
+  const routeMetadata = route === "device-check" ? { pageId: "page.device-check", pageTitle: "Device setup" } : demoRouteFor(route);
   const scopedSettings = moduleSettingsRoute(route);
   const routeEligibility = navigationEligibilityForRoute(route, account);
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
-  const notifications = deriveNotifications(account, platformState);
+  const notifications = deriveNotifications(account, platformState, overviewTasks.paged ? chores : undefined);
   const unreadNotifications = unreadNotificationCount(notifications);
   useEffect(() => {
     let current = true;
@@ -331,36 +343,44 @@ export function App() {
   const taskCreation = taskCreationPermission();
   void notificationRevision;
 
-  function addChore(event: React.FormEvent) {
+  async function addChore(event: React.FormEvent) {
     event.preventDefault();
     const title = newChore.trim();
     if (!title) return;
     if (quickTaskSubmitted.current) return;
     quickTaskId.current ??= crypto.randomUUID();
     try {
-      createManualTask({ id: quickTaskId.current, occurrenceId: quickTaskId.current, title, description: "", dueDate:newChoreDate || dateOnlyFromLocalDate(), done: false, tone: "sage" }, { surface: "overview" });
       quickTaskSubmitted.current = true;
-      setChores(loadChores(initialChores));
+      setComposerSaving(true);
+      await createManualTaskWork({ id: quickTaskId.current!, occurrenceId: quickTaskId.current!, title, description: "", assigneeIds: quickAssignees, dueDate:newChoreDate || dateOnlyFromLocalDate(), done: false, tone: "sage" }, { surface: "overview" });
+      overviewTasks.refresh();
       setNewChore("");
       setNewChoreDate("");
+      setQuickAssignees([]);
+      setQuickDetailsOpen(false);
       setComposerError("");
       closeComposer();
     } catch (error) {
+      quickTaskSubmitted.current = false;
       setComposerError(error instanceof Error ? error.message : "Task could not be saved. Your entry is still here.");
-    }
+    } finally { setComposerSaving(false); }
   }
 
-  function addQuickEvent(event: React.FormEvent) {
+  async function addQuickEvent(event: React.FormEvent) {
     event.preventDefault();
     const title = newEventTitle.trim();
-    if (!title || !newEventDate) return;
-    createEvent({ title, description: "", categoryId: "general", startDate: newEventDate, startTime: newEventAllDay ? "" : newEventTime, endDate: "", endTime: "", allDay: newEventAllDay, participantIds: [], visibility: "household", recurrence: "none", reminderMinutes: null, source: "manual", sourceRecordId: null, sourceRoutineId: null, generated: false, linkedTaskIds: [], location: "" });
-    setCalendarEvents(listEvents());
+    if (!title || !newEventDate || quickEventSaving.current) return;
+    quickEventId.current ??= crypto.randomUUID();
+    quickEventSaving.current = true; setComposerSaving(true);
+    try {
+    await saveStandaloneEvent({ title, description: "", categoryId: "general", startDate: newEventDate, startTime: newEventAllDay ? "" : newEventTime, endDate: "", endTime: "", allDay: newEventAllDay, participantIds: [], visibility: "household", recurrence: "none", reminderMinutes: null, source: "manual", sourceRecordId: null, sourceRoutineId: null, generated: false, linkedTaskIds: [], location: "" }, quickEventId.current!, null, 0);
+    overviewEvents.refresh();
     setNewEventTitle("");
     setNewEventDate(dateOnlyFromLocalDate());
     setNewEventTime("");
     setNewEventAllDay(true);
     closeComposer();
+    } catch (error) { setComposerError(error instanceof Error ? error.message : "The event could not be saved."); } finally { quickEventSaving.current = false; setComposerSaving(false); }
   }
 
   function closeMenu() {
@@ -441,7 +461,7 @@ export function App() {
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
             <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{!matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
-            <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
+            <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}{overviewTasks.hasMore?"+":""}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>{overviewTasks.hasMore&&<>More work may need attention. <a href="#tasks">Open Tasks</a>. </>}Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <button type="button" className="whats-new-button" aria-label="Open What’s New" onClick={() => setWalkthroughRelease(latestWalkthroughRelease())}><Sparkles /> <span>What’s New</span></button>
           <a className="avatar" href="#setup/users" aria-label="My account">{avatar}</a>
@@ -449,13 +469,15 @@ export function App() {
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
           {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
           {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
-          <DeferredPage key={route}>
+          <DeferredPage key={route} owners={pageDataOwners(route)}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
             <SetupPage tab={setupTabForRoute(route)} onReplayWalkthrough={() => setWalkthroughRelease(latestWalkthroughRelease())} />
           ) : scopedSettings ? (
             <ModuleSettingsPage {...scopedSettings} />
+          ) : route === "device-check" ? (
+            <DeviceCheckPage />
           ) : route === "tasks" ? (
             <TodoPage />
           ) : route === "calendar" ? (
@@ -481,13 +503,15 @@ export function App() {
                   <p>{today || "Today"}</p>
                   <h1>Welcome to {homesteadName}.</h1>
                   <span>Here’s what’s happening around the homestead.</span>
+                  {account && canAccess(account, "setup") && <a href="#setup/network">Add a device</a>}
+                  <a className="home-presentation-link" href="/presentation/index.html" target="_blank" rel="noopener noreferrer">See how Homestead OS simplifies the work <span aria-hidden="true">↗</span><span className="sr-only"> (presentation, opens in a new tab)</span></a>
                 </div>
                 {canCreateForCapability("capability.task-lifecycle", account) && <button
                   className="primary"
                   aria-label="Create task or event"
                   data-feedback-id="page.overview.primary-action" data-walkthrough-anchor="overview-create"
                   ref={composerTriggerRef}
-                  onClick={() => { quickTaskId.current = null; quickTaskSubmitted.current = false; setComposerError(""); setComposerMode("chooser"); }}
+                  onClick={() => { quickTaskId.current = null; quickEventId.current = null; quickTaskSubmitted.current = false; setComposerError(""); setComposerMode("chooser"); }}
                 >
                   <CirclePlus />
                   Create
@@ -500,7 +524,7 @@ export function App() {
               <section className="section-head">
                 <div>
                   <h2>Today’s chores</h2>
-                  <p>{remaining} left to finish</p>
+                  <p>{overviewTasks.hasMore?`${remaining}+ unfinished tasks loaded`: `${remaining} left to finish`}</p>
                 </div>
                 <a href="#tasks">
                   View all <ChevronRight />
@@ -516,8 +540,8 @@ export function App() {
                     data-demo-record-id={String(chore.id)}
                   >
                     <button
-                      aria-label={`${chore.done ? "Reopen" : taskNeedsCompletionDetails(chore) ? "Open work for" : "Complete"} ${chore.title}`}
-                      onClick={() => { if(!chore.done && taskNeedsCompletionDetails(chore)) { openTask(chore.id); return; } const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); setChores(loadChores(initialChores)); }}
+                      aria-label={`${chore.done ? "Reopen" : taskRequiresWorkForm(chore) ? "Open work for" : "Complete"} ${chore.title}`}
+                      onClick={() => { if(!chore.done && taskRequiresWorkForm(chore)) { openTask(chore.id); return; } const operation=chore.done?reopenTaskOccurrence(chore.id,{surface:"overview"}):completeTaskOccurrence(chore.id,{surface:"overview"}); if(!operation.ok)setOverviewError(operation.message);else setOverviewError(""); overviewTasks.refresh(); }}
                     >
                       {chore.done && <Check />}
                     </button>
@@ -531,9 +555,9 @@ export function App() {
                 ))}
               </div>
 
-              <MaintenanceOverview />
+              <WorkPageControls page={overviewTasks} label="tasks"/><MaintenanceOverview />
               <section className="section-head module-head"><div><h2>Upcoming events</h2><p>Standalone calendar events</p></div><a href="#calendar">Open calendar <ChevronRight /></a></section>
-              <div className="chores">{calendarEvents.filter(event=>event.startDate>=dateOnlyFromLocalDate()).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><article className="chore" key={event.id}><span className="task-dot blue"/><div><h3>{event.title}</h3><p>{event.startDate}{event.allDay?" / All day":` / ${event.startTime}`}</p></div><time>{event.categoryId}</time></article>)}</div>
+              <WorkPageControls page={overviewEvents} label="events"/><div className="overview-events">{calendarEvents.filter(event=>event.startDate>=dateOnlyFromLocalDate()).sort((a,b)=>a.startDate.localeCompare(b.startDate)).slice(0,4).map(event=><OverviewEventCard event={event} key={event.id}/>)}</div>
               <section className="section-head module-head">
                 <div>
                   <h2>Around the homestead</h2>
@@ -576,22 +600,22 @@ export function App() {
           <form ref={composerDialogRef} className="modal quick-create-dialog" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={composerMode === "chooser" ? "quick-create-choice-title" : composerMode === "task" ? "quick-task-composer-title" : "quick-event-composer-title"} onSubmit={composerMode === "task" ? addChore : composerMode === "event" ? addQuickEvent : (event) => event.preventDefault()} onMouseDown={(event) => event.stopPropagation()}>
             <button type="button" className="modal-close" aria-label="Close quick create" onClick={closeComposer}><X /></button>
             {composerMode === "chooser" ? <>
-              <span className="eyebrow">Quick create</span><h2 id="quick-create-choice-title">What do you want to create?</h2><p>Choose the record that matches your intent. You can add optional detail after the first truthful entry.</p>
+              <span className="eyebrow">Quick create</span><h2 id="quick-create-choice-title">What do you want to create?</h2><p>Choose work to do or something happening on the calendar.</p>
               <div className="quick-create-choices"><button type="button" className="control control-primary control-standard" onClick={() => setComposerMode("task")}><Check />Task<span>Work that needs to be completed</span></button><button type="button" className="control control-secondary control-standard" onClick={() => setComposerMode("event")}><CalendarDays />Calendar event<span>Something scheduled to happen</span></button></div>
-              <div className="modal-actions"><button type="button" onClick={closeComposer}>Cancel</button></div>
+              <div className="modal-actions"><button data-process-action type="button" onClick={closeComposer}>Cancel</button></div>
             </> : composerMode === "task" ? <>
               <span className="eyebrow">New task</span><h2 id="quick-task-composer-title">What needs doing?</h2><p>Title is required. If you do not choose a date, this task is due Today.</p>
               {!taskCreation.ok && <OperationalState kind="restricted" title="Task creation unavailable" detail={taskCreation.message} action={taskCreation.code === "actor-unavailable" ? {label:"Open sign in",href:"#setup/users"} : undefined} />}
               <label>Task name<input autoFocus required value={newChore} onChange={(event) => setNewChore(event.target.value)} placeholder="e.g. Check pasture fence" maxLength={120} /></label>
-              <details><summary>Choose a different date</summary><label>Due date<input type="date" value={newChoreDate} onChange={event=>setNewChoreDate(event.target.value)}/></label></details>
-              {taskCreation.ok && <p>Recorded by {taskCreation.actor.displayName}. Assignment is optional and can be added in Tasks.</p>}
+              <details open={quickDetailsOpen} onToggle={event=>setQuickDetailsOpen(event.currentTarget.open)}><summary>Date and assignment (optional)</summary><label>Due date<input type="date" value={newChoreDate} onChange={event=>setNewChoreDate(event.target.value)}/></label>{quickDetailsOpen&&<QuickTaskAssignment value={quickAssignees} onChange={setQuickAssignees}/>}</details>
+              {taskCreation.ok && <p>Recorded by {taskCreation.actor.displayName}. Choose an assignee above, or leave this task unassigned.</p>}
               {composerError && <p role="alert" className="form-error">{composerError}</p>}
-              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit" disabled={!taskCreation.ok}>Create task</button></div>
+              <div className="modal-actions"><button data-process-action type="button" onClick={() => setComposerMode("chooser")}>Back</button><button data-process-action className="primary" type="submit" disabled={!taskCreation.ok || composerSaving}>{composerSaving ? "Saving…" : "Create task"}</button></div>
             </> : <>
               <span className="eyebrow">New calendar event</span><h2 id="quick-event-composer-title">What is scheduled?</h2><label>Event title<input autoFocus required value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} placeholder="e.g. Farrier visit" maxLength={120} /></label><label>Date<input required type="date" value={newEventDate} onChange={(event) => setNewEventDate(event.target.value)} /></label><label><input type="checkbox" checked={newEventAllDay} onChange={(event) => setNewEventAllDay(event.target.checked)} /> All day</label>{!newEventAllDay && <label>Time<input type="time" value={newEventTime} onChange={(event) => setNewEventTime(event.target.value)} /></label>}
-              <div className="modal-actions"><button type="button" onClick={() => setComposerMode("chooser")}>Back</button><button className="primary" type="submit">Create event</button></div>
+              <div className="modal-actions"><button data-process-action type="button" onClick={() => setComposerMode("chooser")}>Back</button><button data-process-action className="primary" type="submit" disabled={composerSaving}>{composerSaving ? "Saving…" : "Create event"}</button></div>
             </>}
-          </form>
+          <PendingSaveRecovery/></form>
         </div>
       , document.body)}
     </div>

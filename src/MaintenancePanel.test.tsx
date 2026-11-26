@@ -1,0 +1,47 @@
+// @vitest-environment jsdom
+import React, { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, expect, it, vi } from "vitest";
+import { createAsset, type AssetInput } from "./assetStorage";
+import { MaintenancePanel } from "./MaintenancePanel";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+import { listMaintenancePlans } from "./maintenanceStorage";
+import { listTasks } from "./taskRepository";
+import { allEvents } from "./eventRepository";
+const assetInput = (name = "Utility tractor"): AssetInput => ({ categoryId: "tractors-power", subtypeId: "utility-tractor", assetTypeId: "utility-tractor", name, description: "", assetTag: "", manufacturer: "", model: "", serialNumber: "", vin: "", parentAssetId: null, relationshipType: null, currentLocationId: null, currentLocation: "", ownershipStatus: "owned", lifecycleStatus: "active", conditionRating: "good", acquisitionDate: "", acquisitionVendor: "", inServiceDate: "", acquisitionCostCents: null, currentEstimatedValueCents: null, attributes: {}, source: { owner: "property", recordId: null }, maintenanceRecordIds: [], receiptIds: [], documentIds: [] });
+afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); document.body.innerHTML = ""; });
+it("keeps input and blocks duplicate submissions until the complete save is acknowledged", async () => {
+  const asset = createAsset(assetInput()); if (!asset.ok) throw new Error(asset.error.message);
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  let pending!: () => void;
+  const atomic = vi.spyOn(productionDataPlatform, "runAtomic").mockImplementation(change => new Promise(resolve => { pending = () => resolve(change()); }));
+  await act(async () => root.render(<MaintenancePanel asset={asset.value} canManage />));
+  const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>("button")].find(item => item.textContent === label)!;
+  await act(async () => button("Plan").click());
+  const form = host.querySelector("form")!;
+  (form.elements.namedItem("title") as HTMLInputElement).value = "Synthetic service";
+  (form.elements.namedItem("intervalValue") as HTMLInputElement).value = "30";
+  (form.elements.namedItem("nextDueDate") as HTMLInputElement).value = "2027-01-01";
+  (form.elements.namedItem("outputType") as HTMLSelectElement).value = "both";
+  await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+  expect(atomic).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain("Saving maintenance");
+  expect(host.querySelector("form")).not.toBeNull();
+  expect(listMaintenancePlans()).toHaveLength(0);
+  await act(async () => pending());
+  expect(host.querySelector("form")).toBeNull();
+  expect(listMaintenancePlans()).toHaveLength(1);
+  expect(listTasks()).toHaveLength(1);
+  expect(listTasks()[0].scheduleId).toBeTruthy();
+  expect(allEvents()).toHaveLength(1);
+  await act(async () => root.unmount());
+});
+it("offers no maintenance mutation controls to a restricted viewer", async () => {
+  const asset = createAsset(assetInput()); if (!asset.ok) throw new Error(asset.error.message);
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  await act(async () => root.render(<MaintenancePanel asset={asset.value} canManage={false} />));
+  expect(host.querySelector("form")).toBeNull();
+  expect(host.textContent).not.toContain("Repair links");
+  expect(host.textContent).not.toContain("Current reading");
+  await act(async () => root.unmount());
+});

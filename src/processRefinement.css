@@ -1,0 +1,8 @@
+.quick-create-dialog{max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain}
+.modal-actions button.primary{background:var(--green,#173f35);color:#fff;border-color:var(--green,#173f35);min-height:44px}
+.quick-create-dialog .participant-selector label{font-size:14px;min-height:44px;margin:0;flex-wrap:wrap}
+.quick-create-dialog .participant-selector input[type=checkbox]{width:20px;min-width:20px;height:20px;margin:0}
+.maintenance-form-options{grid-column:1/-1;border:1px solid #deddd5;border-radius:8px;padding:12px;margin:10px 0}
+.maintenance-form-options summary{cursor:pointer;font-weight:600;min-height:32px}
+.maintenance-form-options[open]>label{display:block;margin:12px 0}
+.landmap-setup{margin-bottom:18px}.landmap-setup input{max-width:100%}.landmap-setup>.primary{min-height:44px}

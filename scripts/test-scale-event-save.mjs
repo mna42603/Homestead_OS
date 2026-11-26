@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, expect } from '@playwright/test';
+import { scaleClient } from './scale-client.mjs';
+const { root, owner, api } = await scaleClient('smoke');
+const fixture = JSON.parse((await readFile(join(root, 'fixture.json'), 'utf8')).replace(/^\uFEFF/, ''));
+assert.notEqual(new URL(fixture.url).port, '57353');
+const title = `Synthetic event ${randomUUID().slice(0,8)}`;
+const browser = await chromium.launch({headless:true});
+const page = await browser.newPage({viewport:{width:390,height:844}});
+const errors=[], fullReads=[], commands=[];
+let loseResponse=true;
+page.on('pageerror', error=>errors.push(error.message));
+page.on('request', request=>{const url=new URL(request.url());if(url.pathname==='/api/data/records'&&['tasks','calendar','scheduling'].includes(url.searchParams.get('owner'))&&!url.searchParams.has('workView'))fullReads.push(url.searchParams.get('owner'));});
+await page.route('**/api/data/transactions',async route=>{
+ const input=route.request().postDataJSON();
+ if(!input.writes?.some(write=>write.owner==='calendar'&&write.payload?.title===title)) return route.continue();
+ commands.push(input);
+ if(loseResponse){loseResponse=false; const result=await route.fetch(); assert.ok([200,201].includes(result.status())); return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({message:'Synthetic lost acknowledgement'})});}
+ await route.continue();
+});
+const records=async()=> (await api(owner.token,'/api/data/records?owner=calendar&limit=500')).items;
+try{
+ await page.addInitScript(session=>{sessionStorage.setItem('hearthland.auth.token.v1',session.token);sessionStorage.setItem('hearthland.auth.account.v1',JSON.stringify(session.user));},owner);
+ await page.addLocatorHandler(page.getByRole('dialog',{name:'Create the right record'}),dialog=>dialog.getByRole('button',{name:'Skip',exact:true}).click());
+ const before=await records();
+ await page.goto(`${fixture.url}/#calendar`);
+ await page.getByRole('button',{name:'Create event',exact:true}).click();
+ const form=page.getByRole('dialog',{name:'Add to calendar',exact:true});
+ await form.getByRole('textbox').first().fill(title);
+ await form.getByRole('button',{name:'Save event',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Saving is paused',exact:true})).toBeVisible();
+ await expect(form).toBeVisible();
+ await form.getByRole('button',{name:'Retry pending saves',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Saving is paused',exact:true})).toHaveCount(0);
+ await form.getByRole('button',{name:'Save event',exact:true}).click();
+ await expect(form).toHaveCount(0);
+ const after=await records();
+ assert.equal(after.filter(record=>record.payload.title===title).length,1);
+ const saved=after.find(record=>record.payload.title===title);
+ assert.deepEqual(after.filter(record=>record.id!==saved.id).map(record=>[record.id,record.recordVersion]),before.map(record=>[record.id,record.recordVersion]));
+ assert.equal(commands.length,2);
+ assert.deepEqual(commands[0],commands[1]);
+ assert.equal(commands[0].writes.length,1);
+ assert.deepEqual(fullReads,[]);
+ assert.deepEqual(errors,[]);
+ const report={profile:'smoke',standaloneEventCreated:true,lostAcknowledgementReplay:true,oneRecordWrite:true,duplicateCount:0,unseenHistoryUnchanged:true,completeWorkReads:0,pageErrors:errors};
+ await writeFile(join(root,'bounded-event-browser-result.json'),JSON.stringify(report,null,2));
+ console.log(JSON.stringify(report));
+}catch(error){await writeFile(join(root,'bounded-event-browser-failure.txt'),(await page.locator('body').innerText()).slice(0,15000));throw error;}finally{await browser.close();}

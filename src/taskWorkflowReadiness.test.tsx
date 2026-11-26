@@ -7,6 +7,8 @@ import type { Participant } from "./participants";
 import { createTask, getTask, listTasks } from "./taskRepository";
 import { getScheduleByTask, loadSchedule } from "./scheduling";
 import { completeTaskOccurrence, createManualTask, taskActionPermission, taskCreationPermission, taskNeedsCompletionDetails } from "./taskOperations";
+import { createManualTaskWork } from "./taskOperations";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 const owner: Participant = { id: "participant-owner", accountId: "account-owner", displayName: "Owner", color: "#345", type: "owner", active: true, updatedAt: "", inactiveLabel: "Owner" };
 const child: Participant = { ...owner, id: "participant-child", accountId: "account-child", type: "dependent", displayName: "Child" };
@@ -24,6 +26,22 @@ beforeEach(() => {
 afterEach(() => { if (mounted) act(() => mounted!.unmount()); mounted = undefined; host.remove(); vi.useRealTimers(); });
 
 describe("manual task journey", () => {
+  it("creates one Task and its Schedule atomically without hydrating either owner", async () => {
+    const paged = vi.spyOn(productionDataPlatform, "usesPagedWork", "get").mockReturnValue(true);
+    const commit = vi.spyOn(productionDataPlatform, "commitSourceRecords").mockResolvedValue();
+    const hydrate = vi.spyOn(productionDataPlatform, "ensureWorkOwners");
+    try {
+      const task = await createManualTaskWork({ ...input("bounded"), dueDate: "2026-10-02", dueTime: "09:00", recurrence: "weekly", checklist: ["Close gate"], verificationRequired: true }, context());
+      expect(commit).toHaveBeenCalledTimes(1);
+      const changes = commit.mock.calls[0][0];
+      expect(changes).toHaveLength(2);
+      expect(changes.map(change => change.expectedVersion)).toEqual([0, 0]);
+      expect(changes[0]).toMatchObject({ owner: "tasks", value: { id: "bounded", creatorId: owner.id, scheduleId: task.scheduleId, dueDate: "2026-10-02", checklist: ["Close gate"], verificationRequired: true } });
+      expect(changes[1]).toMatchObject({ owner: "scheduling", value: { id: task.scheduleId, taskId: "bounded", occurrenceId: "bounded:occurrence", recurrence: "weekly", time: "09:00", dueDate: "2026-10-02" } });
+      expect(hydrate).not.toHaveBeenCalled();
+    } finally { paged.mockRestore(); commit.mockRestore(); hydrate.mockRestore(); }
+  });
+
   it("rejects missing, inactive and non-manager creators before saving work or a schedule", () => {
     expect(() => createManualTask(input(), context(null))).toThrow("Sign in");
     expect(() => createManualTask(input(), { ...context(), participants: [{ ...owner, active: false }] })).toThrow("inactive");

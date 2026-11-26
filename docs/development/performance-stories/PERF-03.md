@@ -19,4 +19,6 @@ Use isolated synthetic data and existing authorities. Preserve authorization, im
 
 ## Status
 
-Published with explicit owner approval: [PERF-03](https://github.com/mna42603/Homestead_OS/issues/333). Ready for execution. Existing quality context: #59; engineering context: #132. Separate offline/sync platform work under #228 is not included.
+September 19 continuation: current-Task/Calendar-window query filters, explicit filtered coverage, pre-pagination participant visibility, and measured migration-18 indexes are implemented. [Contract, semantics and remaining UI integration](../WORK_QUERY_CONTRACT_2026-09-19.md). Full owner hydration remains in the UI; this story is still open.
+
+Published with explicit owner approval: [PERF-03](https://github.com/mna42603/Homestead_OS/issues/333). Indexed pagination is implemented. On the 1,102,106-record prototype, the same 500 Garden IDs took 2.3–4.4 ms versus 1,966–2,199 ms using the prior query. UI adoption of filtered reads and broader cursor-under-write acceptance remain. See [September 19 evidence](../PERFORMANCE_IMPLEMENTATION_2026-09-19.md). Existing quality context: #59; engineering context: #132. Separate offline/sync platform work under #228 is not included.

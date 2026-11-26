@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense } from "react";
 import type { Root } from "react-dom/client";
 import { UserAccountsPage } from "./UserAccountsPage";
 import { App } from "./App";
@@ -38,7 +38,7 @@ export function mountApplication(root: Root) {
       <React.StrictMode>
         {!demoStorage && !loadSessionAccount() ? <UserAccountsPage /> : startupFailure
           ? <StartupRecovery error={startupFailure} retry={start} />
-          : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
+          : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <Suspense fallback={<main role="status">Loading this page’s records...</main>}><App /></Suspense>}
       </React.StrictMode>,
     );
   }

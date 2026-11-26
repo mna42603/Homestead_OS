@@ -25,6 +25,7 @@ mod entitlement_activation;
 mod inventory;
 mod location;
 mod migration_compatibility;
+mod network_setup;
 mod remote_backup;
 mod restore;
 mod restricted_bootstrap;
@@ -110,6 +111,7 @@ fn app(state: AppState) -> Router {
         )
         .merge(weather::routes())
         .merge(location::routes())
+        .merge(network_setup::routes())
         .merge(auth::routes())
         .merge(backup::routes())
         .merge(backup_operations::routes())

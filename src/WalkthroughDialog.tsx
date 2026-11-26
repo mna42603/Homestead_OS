@@ -27,7 +27,7 @@ export function Walkthrough({ release, onFinish }: Props) {
       <div className="modal-actions walkthrough-actions">
         <button type="button" onClick={finish}>Skip</button>
         {step > 0 && <button type="button" onClick={() => go(step - 1)}><ArrowLeft />Back</button>}
-        {step < release.steps.length - 1 ? <button type="button" className="primary" onClick={() => go(step + 1)}>Next<ArrowRight /></button> : <button type="button" className="primary" onClick={finish}>Done</button>}
+        {step < release.steps.length - 1 ? <button type="button" data-process-action className="primary" onClick={() => go(step + 1)}>Next<ArrowRight /></button> : <button type="button" data-process-action className="primary" onClick={finish}>Done</button>}
       </div>
     </section>
   </div>, document.body);

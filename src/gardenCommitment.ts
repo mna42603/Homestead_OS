@@ -8,9 +8,14 @@ import { ensureTaskSchedule } from "./taskScheduleSync";
 
 export type CommitResult = { plan: GardenPlan; created: { placement: boolean; specimens: number; tasks: number; events: number }; reused: { placement: boolean; specimens: number; tasks: number; events: number } };
 
+export function gardenStageInstructions(plan: GardenPlan, stage: GardenPlanStage) {
+  const crop = agricultureRegistry.cropById.get(plan.cropId)?.name ?? "this crop";
+  return `${stage.label}: ${crop}${plan.placementLabel ? ` in ${plan.placementLabel}` : ""}. Planned for ${stage.selectedDate}.`;
+}
+
 function stageDetail(plan: GardenPlan, stage: GardenPlanStage) {
   const warning = plan.warnings.length ? ` Advisory: ${plan.warnings.join(" ")}` : "";
-  return `${stage.label} for Garden plan ${plan.id} in growing area ${plan.growingAreaId}, placement ${plan.placementId ?? "pending"} (${plan.placementLabel || plan.placementScope}). Selected date: ${stage.selectedDate}. Recommendation rules ${plan.recommendationRuleVersion}; catalog ${plan.recommendationCatalogVersion}.${warning}`;
+  return `${gardenStageInstructions(plan, stage)} Source plan ${plan.id}; growing area ${plan.growingAreaId}; placement ${plan.placementId ?? "pending"}. Recommendation rules ${plan.recommendationRuleVersion}; catalog ${plan.recommendationCatalogVersion}.${warning}`;
 }
 
 export function commitGardenPlan(planId: string, storage: Storage = localStorage): CommitResult {
@@ -66,7 +71,7 @@ export function commitGardenPlan(planId: string, storage: Storage = localStorage
       const priorTask = getTaskByDedupKey(dedupKey);
       const task = createTask({
         id: `${current.id}:${stage.stageId}`, occurrenceId: `${current.id}:${stage.stageId}`, title: stage.label,
-        description: stageDetail(linkedPlan, stage), detail: stageDetail(linkedPlan, stage), dueDate: stage.selectedDate,
+        workInstructions: gardenStageInstructions(linkedPlan, stage), description: stageDetail(linkedPlan, stage), detail: stageDetail(linkedPlan, stage), dueDate: stage.selectedDate,
         done: false, source: "garden", sourceRecordId: current.id, sourceRoutineId: stage.stageId,
         sourceOutputType: "actionable", dedupKey, generated: true, categoryId: "garden", priority: "normal", visibility: "household",
         sourceControlledFields: ["title", "description", "dueDate"], userOverriddenFields: current.manualOverrideStageIds.includes(stage.stageId) ? ["dueDate"] : [],

@@ -25,7 +25,7 @@ function actor() {
   catch { return { actorId: "local-owner", farmContextId: "local" }; }
 }
 
-export function ExternalServicesPanel() {
+export function ExternalServicesPanel({ providerIds, compact = false, onConsentChange }: { providerIds?: readonly ExternalProviderId[]; compact?: boolean; onConsentChange?: () => void } = {}) {
   const [revision, setRevision] = useState(0);
   const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({});
   const account = loadSessionAccount(), permitted = canManageSettings(account);
@@ -33,11 +33,12 @@ export function ExternalServicesPanel() {
   const [consentError, setConsentError] = useState("");
   const [savingConsent, setSavingConsent] = useState(false);
   useEffect(() => {
-    if (!account) return;
+    if (!account || (providerIds && !providerIds.includes("census_geocoder"))) return;
     let active = true;
     loadCensusConsent().then(value => { if (active) setCensus(value); }).catch(() => { if (active) setConsentError("Census approval could not be read from the local service. Sign in and reopen this tab to retry."); });
     return () => { active = false; };
-  }, [account?.id]);
+  }, [account?.id, providerIds?.includes("census_geocoder"), revision]);
+  useEffect(() => { const refresh = () => setRevision(value => value + 1); window.addEventListener("hearthland-provider-consent-change", refresh); return () => window.removeEventListener("hearthland-provider-consent-change", refresh); }, []);
   async function changeConsent(id: ExternalProviderId, approved: boolean) {
     setConsentError("");
     if (id === "census_geocoder") {
@@ -50,15 +51,15 @@ export function ExternalServicesPanel() {
     if (approved) recordProviderConsent(id, localStorage, actor());
     else revokeProviderConsent(id, localStorage, actor());
     setAcknowledged(current => ({ ...current, [id]: false }));
-    refresh();
+    window.dispatchEvent(new Event("hearthland-provider-consent-change"));
+    onConsentChange?.();
   }
-  const summaries = listExternalProviderSummaries();
+  const summaries = listExternalProviderSummaries().filter(summary => !providerIds || providerIds.includes(summary.id));
   const history = providerConsentHistory().slice(-12).reverse();
-  const refresh = () => setRevision(value => value + 1);
   const downloadPrivacySummary = () => { const blob=new Blob([JSON.stringify(externalPrivacySummary(),null,2)],{type:"application/json"}), url=URL.createObjectURL(blob), link=document.createElement("a"); link.href=url; link.download="homestead-os-external-services-privacy.json"; link.click(); URL.revokeObjectURL(url); };
   void revision;
   return <div className="weather-settings-page external-services-page">
-    <section className="page-title"><div><span className="eyebrow">Settings</span><h1>External services & consent</h1><p>Optional online features are off until you approve each provider. Approval is specific to the provider and disclosure version.</p></div></section>
+    {!compact && <section className="page-title"><div><span className="eyebrow">Settings</span><h1>External services & consent</h1><p>Optional online features are off until you approve each provider. Approval is specific to the provider and disclosure version.</p></div></section>}
     {consentError && <p className="settings-errors" role="alert">{consentError}</p>}
     {!permitted && <p className="settings-errors" role="alert">Your account can view external-service status but cannot approve or revoke providers.</p>}<section className="settings-card"><div className="settings-card-head"><span><ShieldCheck /></span><div><h2>Optional providers</h2><p>Review the data, destination behavior, account terms, and offline result before enabling a provider.</p></div></div><div className="settings-body">
       <div className="external-provider-list">{summaries.map(summary => {
@@ -68,7 +69,8 @@ export function ExternalServicesPanel() {
         return <article className="external-provider" key={id}><div><b>{providerNames[id]} · {disclosure.capability}</b><small>Request: {disclosure.requestType}. Data: {metadata.dataClasses.join(", ")}. Location: {disclosure.locationPrecision}.</small><small>{disclosure.networkMetadata} {disclosure.accountOrCost} Offline: {metadata.offlineBehavior.replace("-", " ")}.</small><small>{disclosure.localStorage} {disclosure.retentionReference}</small><small>{id === "census_geocoder" && !account && <><a href="#setup/users">Sign in under Users &amp; access</a> to approve and use the local address lookup. </>}Disclosure {metadata.disclosureVersion} · {consented ? "approved" : "disabled"} · {summary.health.status}{summary.health.stale ? " (stale)" : ""}.</small></div>{consented ? <button type="button" disabled={!canChange} onClick={() => void changeConsent(id, false)}>Revoke</button> : <div className="consent-action"><label><input type="checkbox" aria-label={`Approve disclosure for ${providerNames[id]}`} disabled={!canChange} checked={acknowledged[id] ?? false} onChange={event => setAcknowledged(current => ({ ...current, [id]: event.target.checked }))} /> I approve this disclosure</label><button type="button" disabled={!canChange || !acknowledged[id]} onClick={() => void changeConsent(id, true)}><Check /> Approve</button></div>}</article>;
       })}</div>
     </div></section>
-    <section className="settings-card"><div className="settings-card-head"><span><WifiOff /></span><div><h2>Not configured or pending</h2><p>These V1 capabilities are shown truthfully and cannot be enabled or collect consent from this page.</p></div></div><div className="settings-body"><div className="external-provider-list">{pendingCapabilities.map(([name, detail]) => <article className="external-provider" key={name}><div><b>{name}</b><small>{detail}</small></div><span>Unavailable</span></article>)}</div></div></section>
+    {!compact && <><section className="settings-card"><div className="settings-card-head"><span><WifiOff /></span><div><h2>Not configured or pending</h2><p>These V1 capabilities are shown truthfully and cannot be enabled or collect consent from this page.</p></div></div><div className="settings-body"><div className="external-provider-list">{pendingCapabilities.map(([name, detail]) => <article className="external-provider" key={name}><div><b>{name}</b><small>{detail}</small></div><span>Unavailable</span></article>)}</div></div></section>
     <section className="settings-card"><div className="settings-card-head"><span><ShieldCheck /></span><div><h2>Consent history</h2><p>History records the actor, farm context, time, disclosure version, and grant or revocation. It never includes credentials.</p></div></div><div className="settings-body"><button type="button" onClick={downloadPrivacySummary}>Download privacy summary</button><div className="external-provider-list">{history.length ? history.map(item => <article className="external-provider" key={`${item.providerId}:${item.changedAt}:${item.action}`}><div><b>{providerNames[item.providerId] ?? item.providerId} · {item.action}</b><small>{item.changedAt} · actor {item.actorId} · context {item.farmContextId} · disclosure {item.disclosureVersion}</small></div></article>) : <p>No optional provider has been approved.</p>}</div></div></section>
+  </> }
   </div>;
 }

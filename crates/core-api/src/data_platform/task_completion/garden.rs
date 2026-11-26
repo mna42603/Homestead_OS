@@ -18,8 +18,8 @@ pub(super) async fn append_actual_date(
         .ok_or_else(|| {
             auth::api_error(StatusCode::BAD_REQUEST, "Supply today's local work date.")
         })?;
-    let rows = sqlx::query_as::<_, RecordRow>("SELECT * FROM data_records WHERE farm_context_id=? AND owner='garden' AND record_type='garden-records' AND status='active'")
-        .bind(farm).fetch_all(&state.database).await.map_err(auth::internal_error)?;
+    let rows = sqlx::query_as::<_, RecordRow>("SELECT * FROM data_records WHERE farm_context_id=? AND owner='garden' AND record_type='garden-records' AND status='active' AND (json_extract(payload_json,'$.plans[0].id')=? OR json_extract(payload_json,'$.mitigationPlans[0].id')=? OR (json_type(payload_json,'$._gardenDocumentPart') IS NULL AND json_type(payload_json,'$._gardenDocumentParts') IS NULL))")
+        .bind(farm).bind(task["sourceRecordId"].as_str().unwrap_or("")).bind(task["sourceRecordId"].as_str().unwrap_or("")).fetch_all(&state.database).await.map_err(auth::internal_error)?;
     let mut matched = None;
     let mut mitigation_guard = None;
     for row in rows {
@@ -106,6 +106,49 @@ pub(super) async fn append_actual_date(
 mod tests {
     use super::super::tests::{fixture, request};
     use super::*;
+
+    #[tokio::test]
+    async fn partitioned_plan_completion_preserves_header_and_unrelated_history() {
+        let (state, worker, farm) = fixture().await;
+        setup(&state, &farm, "accepted", None).await;
+        sqlx::query("UPDATE data_records SET payload_json=json_set(payload_json,'$._gardenDocumentPart',json('{\"name\":\"plans\",\"position\":0}')) WHERE id='garden:test'")
+            .execute(&state.database).await.unwrap();
+        for (id, payload) in [
+            (
+                "garden:header",
+                json!({"schemaVersion":2,"plans":[],"_gardenDocumentParts":{"version":1,"arrays":["plans"]}}),
+            ),
+            (
+                "garden:other",
+                json!({"_gardenDocumentPart":{"name":"plans","position":1},"plans":[{"id":"unrelated","status":"completed","notes":"Preserve original history"}]}),
+            ),
+        ] {
+            sqlx::query("INSERT INTO data_records (id,farm_context_id,owner,record_type,schema_version,record_version,status,payload_json,created_at,updated_at) VALUES (?,?,'garden','garden-records',5,1,'active',?,datetime('now'),datetime('now'))")
+                .bind(id).bind(&farm).bind(payload.to_string()).execute(&state.database).await.unwrap();
+        }
+        let mut input = request();
+        input.completed_local_date = Some(chrono::Utc::now().date_naive().to_string());
+        execute(&state, &worker, &farm, input).await.unwrap();
+        assert_eq!(
+            fetch_record(&state.database, "garden:header")
+                .await
+                .unwrap()
+                .record_version,
+            1
+        );
+        assert_eq!(
+            fetch_record(&state.database, "garden:other")
+                .await
+                .unwrap()
+                .record_version,
+            1
+        );
+        let changed = fetch_record(&state.database, "garden:test").await.unwrap();
+        assert_eq!(changed.record_version, 2);
+        let payload: Value = serde_json::from_str(&changed.payload_json).unwrap();
+        assert!(payload["plans"][0]["stages"][0]["actualDate"].is_string());
+        assert_eq!(payload["_gardenDocumentPart"]["name"], "plans");
+    }
 
     #[tokio::test]
     async fn mitigation_work_validates_source_without_inventing_treatment_evidence() {
