@@ -23,3 +23,6 @@
 .landmap-view-controls button{min-height:44px;font-size:12px}.landmap-view-controls button svg{width:16px}
 .coordinate-editor label{font-size:11px}.coordinate-editor input,.coordinate-editor select{min-height:44px;font-size:13px}
 .saved-location>div b{font-size:13px}.saved-location>div small,.saved-location>div p{font-size:11px;line-height:1.35}.saved-location>a{font-size:12px}
+
+.landmap-canvas:has(.landmap-empty){min-height:360px;touch-action:pan-y;cursor:default}.landmap-empty{padding:20px;overflow:auto;gap:10px;cursor:default}.landmap-empty p{margin:0;max-width:480px}.landmap-empty button{min-height:44px;padding:10px 16px;border:1px solid #496852;border-radius:8px;background:#fff;color:#354d3b;font-size:14px;cursor:pointer}.landmap-empty button.primary{background:#496852;color:#fff}.landmap-empty button:disabled{opacity:.5;cursor:default}.landmap-empty a{color:#354d3b;font-size:14px}.landmap-empty [role=status]{font-weight:600}
+.landmap-empty{background:#e9eee7;color:#354d3b}

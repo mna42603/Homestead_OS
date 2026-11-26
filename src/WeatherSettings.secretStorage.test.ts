@@ -13,5 +13,6 @@ describe("weather credential persistence", () => {
     const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value) };
     saveWeatherConfig(config, storage);
     expect([...values.values()].join("\n")).not.toContain("weather-secret-marker");
+    expect(JSON.parse(values.get("hearthland.weather.config.v1")!)).not.toHaveProperty("apiKey");
   });
 });

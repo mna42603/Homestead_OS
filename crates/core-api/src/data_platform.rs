@@ -1,5 +1,6 @@
 mod task_completion;
 mod task_supplies;
+mod work_queries;
 mod work_scope;
 use crate::{auth, context, AppState};
 use axum::{
@@ -14,7 +15,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{FromRow, Sqlite, Transaction};
 use std::collections::{HashMap, HashSet};
 
-const DATA_SCHEMA_VERSION: i64 = 5;
+const DATA_SCHEMA_VERSION: i64 = 6;
 
 #[derive(Debug, Clone, Serialize, FromRow)]
 #[serde(rename_all = "camelCase")]
@@ -85,6 +86,15 @@ struct RecordQuery {
     status: Option<String>,
     after_id: Option<String>,
     limit: Option<i64>,
+    work_view: Option<String>,
+    from_date: Option<String>,
+    through_date: Option<String>,
+    archived: Option<bool>,
+    category_id: Option<String>,
+    participant_id: Option<String>,
+    asset_id: Option<String>,
+    location_id: Option<String>,
+    maintenance_only: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -99,6 +109,7 @@ struct RecordPage {
     items: Vec<RecordView>,
     next_cursor: Option<String>,
     limit: i64,
+    coverage: &'static str,
 }
 
 #[derive(Deserialize)]
@@ -648,16 +659,33 @@ async fn list_records(
         ));
     }
     let owner = query.owner.clone();
+    let work_filter = work_queries::WorkFilter::parse(&query)?;
     let record_type = query.record_type.clone();
     let status = query.status.clone().unwrap_or_else(|| "active".to_owned());
-    let after = query.after_id.unwrap_or_default();
+    let after = query.after_id.clone().unwrap_or_default();
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
-    let rows = sqlx::query_as::<_, RecordRow>(
-        "SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at
-         FROM data_records WHERE farm_context_id = ? AND (? IS NULL OR owner = ?) AND (? IS NULL OR record_type = ?) AND status = ? AND id > ? ORDER BY id LIMIT ?",
-    )
-    .bind(&farm).bind(owner.clone()).bind(owner).bind(record_type.clone()).bind(record_type).bind(status).bind(after).bind(limit)
-    .fetch_all(&state.database).await.map_err(auth::internal_error)?;
+    let mut sql = sqlx::QueryBuilder::<Sqlite>::new("SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at FROM data_records WHERE farm_context_id = ");
+    sql.push_bind(&farm);
+    if let Some(owner) = owner {
+        sql.push(" AND owner = ").push_bind(owner);
+    }
+    if let Some(record_type) = record_type {
+        sql.push(" AND record_type = ").push_bind(record_type);
+    }
+    work_filter.append(&mut sql);
+    work_queries::append_filters(&query, &mut sql);
+    work_scope::append_visibility(&state, &actor, &farm, query.owner.as_deref(), &mut sql).await?;
+    sql.push(" AND status = ")
+        .push_bind(status)
+        .push(" AND id > ")
+        .push_bind(after)
+        .push(" ORDER BY id LIMIT ")
+        .push_bind(limit);
+    let rows = sql
+        .build_query_as::<RecordRow>()
+        .fetch_all(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
     let next_cursor = if rows.len() == limit as usize {
         rows.last().map(|row| row.id.clone())
     } else {
@@ -673,6 +701,11 @@ async fn list_records(
         items,
         next_cursor,
         limit,
+        coverage: if query.work_view.is_some() || query.record_type.is_some() {
+            "filtered"
+        } else {
+            "owner"
+        },
     }))
 }
 
@@ -808,11 +841,19 @@ async fn apply_transaction_inner(
     let request_bytes = serde_json::to_vec(&request).map_err(auth::internal_error)?;
     let (fingerprint, read_guards) = task_fingerprint
         .unwrap_or_else(|| (hex::encode(Sha256::digest(&request_bytes)), Vec::new()));
+    // Reserve the writer before reading versions. Deferred transactions can both
+    // read the same version and then fail while upgrading their SQLite locks.
+    // Replay lookup belongs under this lock so concurrent retries see one result.
+    let mut transaction = state
+        .database
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(auth::internal_error)?;
     if let Some((saved_fingerprint, result_json)) = sqlx::query_as::<_, (String, String)>(
         "SELECT fingerprint, result_json FROM data_operations WHERE operation_id = ?",
     )
     .bind(&request.operation_id)
-    .fetch_optional(&state.database)
+    .fetch_optional(&mut *transaction)
     .await
     .map_err(auth::internal_error)?
     {
@@ -827,7 +868,6 @@ async fn apply_transaction_inner(
         result.replayed = true;
         return Ok((result, false));
     }
-    let mut transaction = state.database.begin().await.map_err(auth::internal_error)?;
     for (id, version) in read_guards {
         let current: Option<i64> = sqlx::query_scalar("SELECT record_version FROM data_records WHERE id=? AND farm_context_id=? AND status='active'")
             .bind(id).bind(farm).fetch_optional(&mut *transaction).await.map_err(auth::internal_error)?;
@@ -842,15 +882,21 @@ async fn apply_transaction_inner(
     crate::inventory::validate_transaction(&mut transaction, farm, &request.writes).await?;
     let mut records = Vec::with_capacity(request.writes.len());
     for write in &request.writes {
-        let existing = sqlx::query_as::<_, (i64, String, String)>(
-            "SELECT record_version, farm_context_id, owner FROM data_records WHERE id = ?",
+        let existing = sqlx::query_as::<_, (i64, String, String, i64)>(
+            "SELECT record_version, farm_context_id, owner, CASE WHEN owner='garden' AND (json_type(payload_json,'$._gardenDocumentPart') IS NOT NULL OR json_type(payload_json,'$._gardenDocumentParts') IS NOT NULL) THEN max(schema_version,6) ELSE 1 END FROM data_records WHERE id = ?",
         )
         .bind(&write.id)
         .fetch_optional(&mut *transaction)
         .await
         .map_err(auth::internal_error)?;
         let (version, action) = match existing {
-            Some((current, record_farm, record_owner)) => {
+            Some((current, record_farm, record_owner, minimum_schema)) => {
+                if write.schema_version < minimum_schema {
+                    return Err(auth::api_error(
+                        StatusCode::CONFLICT,
+                        "This record needs the current application. Reload before saving.",
+                    ));
+                }
                 if record_farm != farm || record_owner != write.owner {
                     return Err(auth::api_error(
                         StatusCode::CONFLICT,
@@ -1249,7 +1295,7 @@ async fn repair_farm(
         (
             "incompatible-schema",
             "record",
-            "SELECT id FROM data_records WHERE farm_context_id = ? AND schema_version > 5",
+            "SELECT id FROM data_records WHERE farm_context_id = ? AND schema_version > 6",
         ),
     ];
     let mut diagnostics_recorded = 0;
@@ -1323,6 +1369,10 @@ mod tests {
             .connect("sqlite::memory:")
             .await
             .expect("in-memory database should open");
+        fixture_on(database).await
+    }
+
+    async fn fixture_on(database: sqlx::SqlitePool) -> (AppState, auth::UserRecord, String) {
         sqlx::migrate!("../../migrations")
             .run(&database)
             .await
@@ -1372,6 +1422,94 @@ mod tests {
             source_owner: None,
             source_record_id: None,
             source_routine_id: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn five_writers_replay_one_operation_without_lock_upgrade_errors() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = SqlitePoolOptions::new()
+            .max_connections(5)
+            .connect_with(
+                sqlx::sqlite::SqliteConnectOptions::new()
+                    .filename(directory.path().join("race.db"))
+                    .create_if_missing(true),
+            )
+            .await
+            .unwrap();
+        let (state, actor, farm) = fixture_on(database).await;
+        let barrier = std::sync::Arc::new(tokio::sync::Barrier::new(5));
+        let mut writers = Vec::new();
+        for _ in 0..5 {
+            let state = state.clone();
+            let actor = actor.clone();
+            let farm = farm.clone();
+            let barrier = barrier.clone();
+            writers.push(tokio::spawn(async move {
+                barrier.wait().await;
+                apply_transaction(
+                    &state,
+                    &actor,
+                    &farm,
+                    TransactionRequest {
+                        operation_id: "simultaneous-retry".to_owned(),
+                        correction_of_operation_id: None,
+                        correlation_id: None,
+                        causation_id: None,
+                        source_kind: None,
+                        client_id: None,
+                        farm_context_id: Some(farm.clone()),
+                        writes: vec![write("record:race", Some(0), "Inspect fence")],
+                    },
+                    "update",
+                )
+                .await
+            }));
+        }
+        let mut created = 0;
+        for writer in writers {
+            let (result, was_created) = writer
+                .await
+                .unwrap()
+                .expect("concurrent retry should succeed");
+            created += usize::from(was_created);
+            assert_eq!(result.records[0].record_version, 1);
+        }
+        assert_eq!(created, 1);
+        let history: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM data_record_history WHERE record_id='record:race'",
+        )
+        .fetch_one(&state.database)
+        .await
+        .unwrap();
+        assert_eq!(history, 1);
+        state.database.close().await;
+    }
+
+    #[tokio::test]
+    async fn older_client_cannot_replace_partitioned_garden_history() {
+        let (state, actor, farm) = fixture().await;
+        for (index, marker) in [
+            serde_json::json!({"_gardenDocumentParts":{"version":1,"arrays":["plans"],"counts":{"plans":1}},"plans":[]}),
+            serde_json::json!({"id":"garden-part:plans:p1","_gardenDocumentPart":{"name":"plans","position":0},"plans":[{"id":"p1"}]}),
+        ].into_iter().enumerate() {
+            let id = format!("garden:guard:{index}");
+            sqlx::query("INSERT INTO data_records (id,farm_context_id,owner,record_type,schema_version,payload_json) VALUES (?,?,'garden','garden-records',6,?)")
+                .bind(&id).bind(&farm).bind(marker.to_string()).execute(&state.database).await.unwrap();
+            let mut stale = write(&id, Some(1), "Stale browser contents");
+            stale.owner = "garden".to_owned();
+            stale.schema_version = 5;
+            stale.status = Some("deleted".to_owned());
+            let request = TransactionRequest {
+                operation_id: format!("older-client:{index}"), correction_of_operation_id: None,
+                correlation_id: None, causation_id: None, source_kind: None, client_id: None,
+                farm_context_id: Some(farm.clone()), writes: vec![stale],
+            };
+            assert!(apply_transaction(&state, &actor, &farm, request, "update").await.is_err());
+            let saved: (String, i64, String) = sqlx::query_as("SELECT payload_json,record_version,status FROM data_records WHERE id=?")
+                .bind(&id).fetch_one(&state.database).await.unwrap();
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&saved.0).unwrap(), marker);
+            assert_eq!((saved.1, saved.2.as_str()), (1, "active"));
         }
     }
 

@@ -125,7 +125,7 @@ export function LivestockHealthPanel() {
   if (!permission.allowed) return <section className="health-panel health-locked"><LockKeyhole /><div><h2>Livestock health</h2><p>Sensitive health details require an active manager or veterinarian membership with Livestock permission.</p></div></section>;
 
   return <section className="health-panel">
-    <div className="health-heading"><div><span><HeartPulse /></span><div><h2>Health, treatment & withdrawal</h2><p>One private clinical history for individuals, selected animals, groups, and poultry.</p></div></div><button className="primary" onClick={() => setAdding(true)}>Add health record</button></div>
+    <div className="health-heading"><div><span><HeartPulse /></span><div><h2>Health, treatment & withdrawal</h2><p>One private clinical history for individuals, selected animals, groups, and poultry.</p></div></div><button data-process-action className="primary" onClick={() => setAdding(true)}>Add health record</button></div>
     <div className="health-privacy"><ShieldCheck /><span><b>Sensitive health data</b><small>Visible only to authorized managers and veterinarians. Follow-up tasks contain no diagnosis or medication details.</small></span></div>
     {selectedRecords.length === 0 ? <p className="empty-records">No authorized health records yet.</p> : <div className="health-history">{selectedRecords.map((record) => {
       const lifecycle = medicationLifecycle(record.medication);
@@ -149,7 +149,7 @@ export function LivestockHealthPanel() {
         <label>Follow-up title<input value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} /></label><label>Follow-up date<input type="date" value={followUpDate} onChange={(event) => setFollowUpDate(event.target.value)} /></label>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" onClick={() => setAdding(false)}>Cancel</button><button className="primary" disabled={!details.trim()} onClick={save}>Save private record</button></div>
+      <div className="modal-actions"><button type="button" onClick={() => setAdding(false)}>Cancel</button><button data-process-action className="primary" disabled={!details.trim()} onClick={save}>Save private record</button></div>
     </AccessibleDialog>}
   </section>;
 }

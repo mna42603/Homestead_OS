@@ -46,6 +46,27 @@ describe("SQLite data platform migration", () => {
     expect(second).toEqual(first);
   });
 
+  it("retains browser provider consent and diagnostics without importing or retiring them", async () => {
+    const records = {
+      "hearthland.external-consent.v1": JSON.stringify({ open_meteo: { disclosureVersion: "weather.v1", consentedAt: "2026-09-19" } }),
+      "hearthland.external-consent-history.v1": JSON.stringify([{ providerId: "open_meteo", action: "granted" }]),
+      "hearthland.external-health.v1": JSON.stringify({ open_meteo: { status: "healthy" } }),
+      "hearthland.external-rate-limit.v1": JSON.stringify({ open_meteo: [123] }),
+    };
+    for (const [key, value] of Object.entries(records)) localStorage.setItem(key, value);
+    localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "browser-task", title: "Retain this work" }]));
+    const plan = await planBrowserMigration(localStorage, "farm:home");
+    expect(plan.state).toBe("ready");
+    expect(plan.errors).toEqual([]);
+    expect(plan.items.map(item => item.storageKey)).toEqual(["homestead.chores.v1"]);
+    for (const [key, value] of Object.entries(records)) expect(localStorage.getItem(key)).toBe(value);
+    expect(localStorage.getItem(RETIRED_BROWSER_SOURCES_KEY)).toBeNull();
+    localStorage.setItem("hearthland.external-consent.v1", "{}");
+    expect(await planBrowserMigration(localStorage, "farm:home")).toEqual(plan);
+    localStorage.setItem("hearthland.external-unknown.v1", "{}");
+    expect((await planBrowserMigration(localStorage, "farm:home")).state).toBe("blocked");
+  });
+
   it("blocks unknown product keys rather than silently assigning authority", async () => {
     localStorage.setItem("hearthland.mystery.v1", JSON.stringify({ id: "unknown" }));
     const plan = await planBrowserMigration(localStorage, "farm:home");

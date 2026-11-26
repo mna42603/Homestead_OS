@@ -59,7 +59,7 @@ const key = "hearthland.schedule.v2";
 const anchorFor = (value: string) => Number(value.slice(8, 10)) || null;
 const stamp = () => new Date().toISOString();
 
-function migrate(value: Partial<ScheduleItem> & { id: string; title: string; dueDate: string }): ScheduleItem {
+export function migrateSchedule(value: Partial<ScheduleItem> & { id: string; title: string; dueDate: string }): ScheduleItem {
   const recurrence = value.recurrence ?? "none";
   return {
     farmContextId: value.farmContextId ?? activeFarmContextId(),
@@ -98,6 +98,7 @@ function migrate(value: Partial<ScheduleItem> & { id: string; title: string; due
     updatedAt: value.updatedAt ?? value.createdAt ?? stamp(),
   };
 }
+const migrate = migrateSchedule;
 function readAll() {
   const authoritative = productionDataPlatform.readCollection<ScheduleItem>("scheduling");
   if (authoritative) return authoritative.map(migrate);
@@ -122,10 +123,10 @@ function write(items: ScheduleItem[]) {
 }
 export const loadSchedule = () => read();
 export const saveSchedule = (items: ScheduleItem[]) => write(items.map(migrate));
-export const getSchedule = (id: string) => read().find(item => item.id === id) ?? null;
+export const getSchedule = (id: string) => { const cached = productionDataPlatform.cachedSourceRecord<ScheduleItem>("scheduling", key, id); return cached ? migrate(cached) : read().find(item => item.id === id) ?? null; };
 export const getScheduleByTask = (taskId: string) => read().find(item => item.taskId === taskId) ?? null;
 
-type CreateSchedule = Pick<ScheduleItem, "title" | "dueDate"> & Partial<Omit<ScheduleItem, "id" | "title" | "dueDate" | "createdAt" | "updatedAt">> & { id?: string };
+export type CreateSchedule = Pick<ScheduleItem, "title" | "dueDate"> & Partial<Omit<ScheduleItem, "id" | "title" | "dueDate" | "createdAt" | "updatedAt">> & { id?: string };
 export function createSchedule(input: CreateSchedule) {
   const items = read();
   const existing = input.taskId ? items.find(item => item.taskId === input.taskId) : input.dedupKey ? items.find(item => item.dedupKey === input.dedupKey) : null;

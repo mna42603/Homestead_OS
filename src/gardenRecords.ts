@@ -107,8 +107,9 @@ function write(document: GardenRecordsDocument, storage: Storage = localStorage)
   if (typeof window !== "undefined") window.dispatchEvent(new Event("hearthland-garden-records-change"));
 }
 export function loadGardenRecords(storage: Storage = localStorage): GardenRecordsDocument {
+  const authoritative = storage === localStorage ? productionDataPlatform.readDocument<GardenRecordsDocument>("garden", GARDEN_RECORDS_STORAGE_KEY) : null;
+  if (authoritative && (!Array.isArray(authoritative.placements) || !Array.isArray(authoritative.specimens) || !Array.isArray(authoritative.plans))) throw new Error("Garden records could not be verified. Reload before making changes.");
   try {
-    const authoritative = storage === localStorage ? productionDataPlatform.readDocument<GardenRecordsDocument>("garden", GARDEN_RECORDS_STORAGE_KEY) : null;
     const parsed = authoritative ?? JSON.parse(storage.getItem(GARDEN_RECORDS_STORAGE_KEY) || "null") as Partial<GardenRecordsDocument> | null;
     if (!parsed || !Array.isArray(parsed.placements) || !Array.isArray(parsed.specimens) || !Array.isArray(parsed.plans)) return empty();
     return { schemaVersion: 2, ...(Array.isArray(parsed.customPlants) ? { customPlants: parsed.customPlants } : {}), placements: parsed.placements, specimens: parsed.specimens, plans: parsed.plans, riskObservations: Array.isArray(parsed.riskObservations) ? parsed.riskObservations : [], mitigationPlans: Array.isArray(parsed.mitigationPlans) ? parsed.mitigationPlans : [] };

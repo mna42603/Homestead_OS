@@ -3,9 +3,9 @@ import type { DataTransactionResult } from "./dataPlatform";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { cachedParticipants, type Participant } from "./participants";
 import { loadSessionAccount } from "./userAccounts";
-import { ensureTaskSchedule } from "./taskScheduleSync";
-import { archiveSeries as archiveScheduleSeries, getSchedule, nextOccurrence, updateSchedule } from "./scheduling";
-import { createTask, getTask, listTasks, replaceTasks } from "./taskRepository";
+import { ensureTaskSchedule, taskScheduleInput } from "./taskScheduleSync";
+import { archiveSeries as archiveScheduleSeries, getSchedule, migrateSchedule, nextOccurrence, updateSchedule, type ScheduleItem } from "./scheduling";
+import { createTask, prepareTask, prepareTaskUpdate, getTask, listTasks, replaceTasks } from "./taskRepository";
 import type { LegacyTask } from "./taskDomain";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import type { OperationSurface, Task, TaskAudit, TaskCompletion, TaskStatus, TaskVerification } from "./taskDomain";
@@ -84,8 +84,44 @@ export function createManualTask(input: LegacyTask, context: Context) {
   return getTask(task.id) ?? task;
 }
 
+/** Create only this Task and its linked Schedule, without hydrating either history. */
+export async function createManualTaskWork(input: LegacyTask, context: Context) {
+  if (!productionDataPlatform.usesPagedWork) return productionDataPlatform.runAtomic(() => createManualTask(input, context));
+  const permission = taskCreationPermission(context);
+  if (!permission.ok) throw new Error(permission.message);
+  const acknowledged = productionDataPlatform.cachedSourceRecord<Task>("tasks", "homestead.chores.v1", input.id);
+  if (acknowledged) return acknowledged;
+  const task = prepareTask({ ...input, creatorId: permission.actor.id, source: "manual", dueDate: input.dueDate || dateOnlyFromLocalDate(), dueTime: input.dueTime || "", time: input.dueTime || "" });
+  const schedule = migrateSchedule({ ...taskScheduleInput(task), id: crypto.randomUUID() });
+  const linked = { ...task, scheduleId: schedule.id };
+  await productionDataPlatform.commitSourceRecords([
+    { owner: "tasks", sourceKey: "homestead.chores.v1", recordType: "task", value: linked, expectedVersion: 0 },
+    { owner: "scheduling", sourceKey: "hearthland.schedule.v2", recordType: "schedule", value: schedule, expectedVersion: 0 },
+  ]);
+  return linked;
+}
+
+export async function saveManualTaskWork(prior: Task, patch: Partial<Task>, expectedVersion: number, context: Context) {
+  const permission = taskActionPermission(prior, context, "edit");
+  if (!permission.ok) throw new Error(permission.message);
+  if (!productionDataPlatform.usesPagedWork || prior.source !== "manual" || prior.generated || prior.sourceRecordId || !prior.scheduleId || !patch.dueDate || expectedVersion < 1) throw new Error("Open the complete workflow to change this task.");
+  const schedule = await productionDataPlatform.fetchSourceRecord<ScheduleItem>("scheduling", "hearthland.schedule.v2", prior.scheduleId);
+  const scheduleVersion = productionDataPlatform.recordVersion("scheduling", schedule.id);
+  if (schedule.taskId !== prior.id || scheduleVersion === null) throw new Error("The task's linked schedule needs repair before editing.");
+  const task = prepareTaskUpdate(prior, patch);
+  const nextSchedule = migrateSchedule({ ...schedule, ...taskScheduleInput(task), id: schedule.id, points: schedule.points, createdAt: schedule.createdAt, updatedAt: new Date().toISOString() });
+  await productionDataPlatform.commitSourceRecords([
+    { owner: "tasks", sourceKey: "homestead.chores.v1", recordType: "task", value: task, expectedVersion },
+    { owner: "scheduling", sourceKey: "hearthland.schedule.v2", recordType: "schedule", value: nextSchedule, expectedVersion: scheduleVersion },
+  ]);
+  return task;
+}
+
 export function taskNeedsCompletionDetails(task: Task) {
   return Boolean(task.primaryAssetId || task.checklist.length || task.verificationRequired || maintenanceReadingRequirement(task));
+}
+export function taskRequiresWorkForm(task: Task) {
+  return usesServerTaskCompletion(task) || taskNeedsCompletionDetails(task);
 }
 function result(task: Task, next: Task | null): OperationSuccess {
   return { ok: true, task, schedule: task.scheduleId ? getSchedule(task.scheduleId) : null, nextOccurrence: next };
@@ -172,14 +208,23 @@ function preserveMaintenanceCompletion(operation: OperationResult): OperationRes
 
 const pendingCompletions = new Map<string, { signature: string; body: object }>();
 export async function completeTaskWork(taskId: string, context: Context): Promise<OperationResult> {
-  const task = getTask(taskId);
+  let task: Task | null;
+  try { task = getTask(taskId); }
+  catch (cause) {
+    if (cause instanceof Error) return fail("sync-failed", cause.message);
+    try { await productionDataPlatform.ensureWorkOwners(); task = getTask(taskId); }
+    catch (error) { return fail("sync-failed", error instanceof Error ? error.message : "These records are still loading. Wait before saving changes."); }
+  }
   if (!task) return fail("missing-task", "The task is unavailable.");
   if (!usesServerTaskCompletion(task)) {
-    try { return await productionDataPlatform.runAtomic(() => {
-      const operation = completeTaskOccurrence(taskId, context);
-      if (!operation.ok) throw new Error(operation.message);
-      return operation;
-    }); } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
+    try {
+      await productionDataPlatform.ensureWorkOwners();
+      return await productionDataPlatform.runAtomic(() => {
+        const operation = completeTaskOccurrence(taskId, context);
+        if (!operation.ok) throw new Error(operation.message);
+        return operation;
+      });
+    } catch (cause) { return fail("sync-failed", cause instanceof Error ? cause.message : "Could not save the linked work."); }
   }
   await productionDataPlatform.flush();
   const evidence = { taskId, notes: context.notes?.trim() ?? "", actualDurationMinutes: context.actualDurationMinutes ?? null, checkedSteps: context.checkedSteps ?? [], surface: context.surface, ...(["garden", "property"].includes(task.source) ? { completedLocalDate: dateOnlyFromLocalDate(), ...(context.maintenanceReading ? { maintenanceReading: context.maintenanceReading } : {}) } : {}) };

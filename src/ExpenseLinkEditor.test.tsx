@@ -3,7 +3,9 @@
 import React from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as maintenance from "./maintenanceStorage";
+import * as links from "./financialAssetLinks";
 import { ExpenseLinkEditor } from "./ExpenseLinkEditor";
 import type { ExpenseTransaction } from "./assetStorage";
 
@@ -25,7 +27,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  root.unmount();
+  vi.restoreAllMocks();
+  act(() => root.unmount());
   document.body.innerHTML = "";
 });
 
@@ -44,4 +47,17 @@ describe("expense link editor", () => {
     expect(host.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+});
+
+it("does not read historical references for closed rows and refreshes them when reopened", async () => {
+  const plans = vi.spyOn(maintenance, "listMaintenancePlans").mockReturnValue([]);
+  const history = vi.spyOn(maintenance, "listMaintenanceHistory").mockReturnValue([]);
+  const warnings = vi.spyOn(links, "expenseLinkWarnings").mockReturnValue([]);
+    await act(async () => root.render(<ExpenseLinkEditor expense={expense} assets={[]} />));
+    expect(plans).not.toHaveBeenCalled(); expect(history).not.toHaveBeenCalled(); expect(warnings).not.toHaveBeenCalled();
+    await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
+    expect(plans).toHaveBeenCalledTimes(1); expect(history).toHaveBeenCalledTimes(1); expect(warnings).toHaveBeenCalledTimes(1);
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close expense link editor"]')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
+    expect(plans).toHaveBeenCalledTimes(2); expect(history).toHaveBeenCalledTimes(2); expect(warnings).toHaveBeenCalledTimes(2);
 });

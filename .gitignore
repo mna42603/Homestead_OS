@@ -12,3 +12,6 @@ playwright-report/
 test-results/
 /artifacts/
 /task-workflow-validation.log
+__pycache__/
+*.pyc
+

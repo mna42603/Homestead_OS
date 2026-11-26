@@ -3,6 +3,29 @@ import React, { act, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { DeferredPage } from "./DeferredPage";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+
+it("does not mount an editable page until its records are ready", async () => {
+  (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+  let release!: () => void;
+  let ready = false;
+  const pending = new Promise<void>(resolve => { release = () => { ready = true; resolve(); }; });
+  const gate = vi.spyOn(productionDataPlatform, "requireOwners").mockImplementation(owners => {
+    if (owners.includes("garden") && !ready) throw pending;
+  });
+  const mounted = vi.fn();
+  function Editor() { mounted(); return <button>Save planting</button>; }
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => root.render(<><nav>Tasks and Calendar</nav><DeferredPage owners={["garden"]}><Editor /></DeferredPage></>));
+    expect(host.textContent).toContain("Tasks and Calendar");
+    expect(host.textContent).toContain("Opening this page");
+    expect(mounted).not.toHaveBeenCalled();
+    expect(host.querySelector("button")).toBeNull();
+    await act(async () => release());
+    expect(host.textContent).toContain("Save planting");
+  } finally { await act(async () => root.unmount()); gate.mockRestore(); }
+});
 it("keeps navigation outside the loading page and offers recovery after a failed download", async () => {
   (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
   let fail!: (error: Error) => void;

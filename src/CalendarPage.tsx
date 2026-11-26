@@ -1,4 +1,5 @@
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { PendingSaveRecovery } from "./PendingSaveRecovery";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -13,18 +14,22 @@ import {
 } from "lucide-react";
 import { categories, category } from "./categories";
 import {
-  archiveEvent,
+  changeEventRecord,
+  saveStandaloneEvent,
   createEvent,
   getEvent,
   listEvents,
-  removeEvent,
-  restoreEvent,
+  migrateEvent,
   updateEvent,
   type CalendarEvent,
 } from "./eventRepository";
 import { ParticipantSelector } from "./ParticipantSelector";
 import { visibleParticipants, type Participant } from "./participants";
 import { listTasks } from "./taskRepository";
+import { migrateTask, type Task } from "./taskDomain";
+import { useWorkPage, WorkPageControls } from "./useWorkPage";
+import { loadGrowingAreas } from "./growingAreaStorage";
+import { loadAssets } from "./assetStorage";
 import { canParticipantViewTask } from "./taskOperations";
 import { sessionLocationViewer } from "./landModel";
 import { openAsset } from "./assetStorage";
@@ -120,10 +125,16 @@ export function CalendarPage() {
   const detailTriggerRef = useRef<HTMLButtonElement | null>(null);
   const detailDialogRef = useRef<HTMLElement | null>(null);
   const eventFormRef = useRef<HTMLFormElement | null>(null);
-  function refresh() {
-    setEvents(listEvents(showArchived));
-  }
-  useEffect(refresh, [showArchived]);
+  const creationId = useRef<string | null>(null);
+  const editingEvent = useRef<CalendarEvent | null>(null), editingVersion = useRef<number>(0);
+  const windowDates = { fromDate: iso(week), throughDate: iso(new Date(week.getFullYear(), week.getMonth(), week.getDate() + 6)) };
+  const filters = { ...windowDates, archived: showArchived, categoryId: categoryFilter || undefined, participantId: participantFilter || undefined, maintenanceOnly, limit: 100 };
+  const eventPage = useWorkPage<CalendarEvent>({ owner: "calendar", workView: "calendar", ...filters }, () => listEvents(showArchived), record => migrateEvent(record.payload as CalendarEvent));
+  const taskPage = useWorkPage<Task>({ owner: "tasks", workView: "calendar", ...filters }, () => listTasks({ archived: showArchived }), record => migrateTask(record.payload as Task));
+  const [moduleRevision, setModuleRevision] = useState(0), [saving, setSaving] = useState(false);
+  useEffect(() => { const changed = () => setModuleRevision(value => value + 1); window.addEventListener("hearthland-data-owner-change", changed); return () => window.removeEventListener("hearthland-data-owner-change", changed); }, []);
+  useEffect(() => setEvents(eventPage.items), [eventPage.items]);
+  function refresh() { eventPage.refresh(); taskPage.refresh(); }
   useEffect(() => {
     const refreshWeekStart = () => {
       const next = configuredCalendarWeekStart();
@@ -156,19 +167,21 @@ export function CalendarPage() {
     workforce = Boolean(
       viewer && ["dependent", "employee", "volunteer", "contractor"].includes(viewer.type),
     );
-  const tasks = listTasks({ archived: showArchived }).filter(
+  const tasks = taskPage.items.filter(
     (t) => !workforce || !viewer || canParticipantViewTask(t, viewer),
   );
-  const schedules = activeSchedules(loadSchedule());
-  const animals = useMemo(loadAnimalRecords, []);
-  const infos = moduleScheduleItems(animals).filter(
+  const schedules = productionDataPlatform.isOwnerReady("scheduling") ? activeSchedules(loadSchedule()) : [];
+  const animals = useMemo(() => productionDataPlatform.isOwnerReady("livestock") ? loadAnimalRecords() : [], [moduleRevision]);
+  const areas = useMemo(() => productionDataPlatform.isOwnerReady("garden") && productionDataPlatform.canReadOwner("garden") ? loadGrowingAreas() : [], [moduleRevision]);
+  const assets = useMemo(() => productionDataPlatform.isSourceReady("accounting", "hearthland.assets.v1") ? loadAssets() : [], [moduleRevision]);
+  const infos = (eventPage.hasMore || taskPage.hasMore || eventPage.loading || taskPage.loading ? [] : moduleScheduleItems(animals, areas, assets)).filter(
     (i) =>
       !schedules.some(
         (s) =>
           s.source === i.source &&
           s.sourceRecordId === i.sourceRecordId &&
           s.dueDate === i.dueDate,
-      ),
+      ) && !tasks.some(task => task.source === i.source && task.sourceRecordId === i.sourceRecordId && task.dueDate === i.dueDate) && !events.some(event => event.source === i.source && event.sourceRecordId === i.sourceRecordId && event.startDate === i.dueDate),
   );
   const all: Display[] = [
     ...tasks
@@ -243,21 +256,27 @@ export function CalendarPage() {
     [week],
   );
   function openCreate(event: React.MouseEvent<HTMLButtonElement>) {
-    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(false); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
+    creationId.current = null; formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(false); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
   }
   function openCreatePlan(event: React.MouseEvent<HTMLButtonElement>) {
-    formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(true); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
+    creationId.current = null; formTriggerRef.current = event.currentTarget; setDraft(blank()); setPlanMode(true); setPlanStageTitle(""); setPlanStageOffsetDays("-7"); setPlanRecurrence("none"); setPlanIntervalMonths("1"); setMode("create"); setSelected(null); setError("");
   }
   function closeForm() {
     setMode(null); setPlanMode(false);
   }
-  function openDisplay(item: Display, trigger: HTMLButtonElement) {
+  async function openDisplay(item: Display, trigger: HTMLButtonElement) {
     if (item.kind === "task") {
       sessionStorage.setItem("hearthland.open-task", item.id);
       sessionStorage.setItem("hearthland.operation-surface", "calendar");
       window.location.hash = "tasks";
       return;
     }
+    try {
+      if (item.kind === "event" && productionDataPlatform.usesPagedWork) {
+        const event = await productionDataPlatform.fetchSourceRecord<CalendarEvent>("calendar", "hearthland.calendar.events.v1", item.id);
+        if (event.source === "events") await productionDataPlatform.ensureWorkOwners();
+      }
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "The event could not open."); return; }
     detailTriggerRef.current = trigger;
     setReuseDate(item.date); setPlanLesson("");
     setSelected(item);
@@ -266,6 +285,7 @@ export function CalendarPage() {
     setSelected(null);
   }
   function openEdit(event: CalendarEvent) {
+    editingEvent.current = event; editingVersion.current = productionDataPlatform.recordVersion("calendar", event.id) ?? 0;
     setDraft({
       title: event.title,
       description: event.description,
@@ -301,8 +321,9 @@ export function CalendarPage() {
     });
     setError("");
   }
-  function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     setError("");
     if (!draft.title.trim()) {
       setError("Event title is required.");
@@ -340,31 +361,44 @@ export function CalendarPage() {
       linkedTaskIds: [],
       location: draft.location,
     };
+    setSaving(true);
+    try {
+    const prior = mode === "edit" ? editingEvent.current : null;
+    if (!planMode && (!prior || (!prior.generated && !prior.linkedTaskIds.length && prior.source === "manual"))) {
+      creationId.current ??= crypto.randomUUID();
+      await saveStandaloneEvent(input, prior?.id ?? creationId.current, prior, prior ? editingVersion.current : 0);
+    } else {
+    await productionDataPlatform.ensureWorkOwners();
+    await productionDataPlatform.runAtomic(() => {
     if (planMode && mode === "create") {
-      try {
+
         const offsetDays = Number(planStageOffsetDays), intervalMonths = Number(planIntervalMonths);
         if (!Number.isInteger(offsetDays)) throw new Error("Preparation timing must be whole days.");
         if (planRecurrence === "custom" && (!Number.isInteger(intervalMonths) || intervalMonths < 1)) throw new Error("Choose a custom recurrence in whole months.");
         const plan = createEventPlan({ title: input.title, attendeeSummary: input.description, internalNotes: "", startDate: input.startDate, startTime: input.startTime, allDay: input.allDay, location: input.location, visibility: input.visibility, participantIds: input.participantIds, stages: planStageTitle.trim() ? [{ id: crypto.randomUUID(), title: planStageTitle.trim(), instructions: "", kind: offsetDays < 0 ? "before" : offsetDays > 0 ? "after" : "day-of", offsetMinutes: offsetDays * 1440, time: "", assigneeIds: [], categoryId: input.categoryId, priority: "normal", visibility: input.visibility, estimatedMinutes: null, checklist: [], enabled: true }] : [] });
         if (planRecurrence !== "none") createEventPlanTemplate(plan.id, { recurrence: planRecurrence, intervalMonths });
-      } catch (reason) { setError(reason instanceof Error ? reason.message : "Event Plan could not be saved."); return; }
+
     } else if (mode === "edit" && selected) updateEvent(selected.id, input);
-    else createEvent(input);
+    else { creationId.current ??= crypto.randomUUID(); createEvent(input, creationId.current); }
+    });
+    }
     closeForm();
     setSelected(null);
     refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "The event could not be saved."); } finally { setSaving(false); }
+  }
+  async function changeDetail(event: CalendarEvent, action: "archive" | "restore" | "delete") {
+    if (saving) return;
+    setSaving(true);
+    try { await changeEventRecord(event, action, detailVersion); setSelected(null); refresh(); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "The event could not be saved."); }
+    finally { setSaving(false); }
   }
   function destroy(event: CalendarEvent) {
-    if (!confirm(`Permanently delete ${event.title}?`)) return;
-    const result = removeEvent(event.id);
-    if (!result.ok) {
-      setError("Generated events and events linked to tasks must be archived.");
-      return;
-    }
-    setSelected(null);
-    refresh();
+    if (confirm(`Permanently delete ${event.title}?`)) void changeDetail(event, "delete");
   }
   const detail = selected?.kind === "event" ? getEvent(selected.id) : null;
+  const detailVersion = detail ? productionDataPlatform.recordVersion("calendar", detail.id) : null;
   const linkedPlan = detail?.source === "events" && detail.sourceRecordId ? getEventPlan(detail.sourceRecordId) : null;
   function reuseLinkedPlan() {
     if (!linkedPlan) return;
@@ -380,6 +414,7 @@ export function CalendarPage() {
   useModalSurface(Boolean(mode), closeForm, eventFormRef, formTriggerRef);
   return (
     <section className={tabletView ? "calendar-page calendar-tablet" : "calendar-page"}>
+      <WorkPageControls page={taskPage} label="scheduled tasks"/><WorkPageControls page={eventPage} label="events"/>
       {tabletView ? <SecondScreen days={days} items={all} participants={participants} person={participantFilter} onPerson={setParticipantFilter} onWeek={offset => setWeek(current => { const next = new Date(current); next.setDate(next.getDate() + offset * 7); return next; })} onToday={() => setWeek(startOfCalendarWeek(new Date(), weekStart))} onOpen={openDisplay} onCreate={(event, date) => { openCreate(event); setDraft(current => ({ ...current, startDate: date })); }} onExit={() => setTabletView(false)} onFullScreen={toggleFullScreen} fullScreen={fullScreen}/> : <>
       <section className="page-title">
         <div>
@@ -644,22 +679,14 @@ export function CalendarPage() {
               </button>
               {detail.archived ? (
                 <button
-                  onClick={() => {
-                    restoreEvent(detail.id);
-                    setSelected(null);
-                    refresh();
-                  }}
+                  disabled={saving} onClick={() => void changeDetail(detail, "restore")}
                 >
                   <RotateCcw />
                   Restore
                 </button>
               ) : (
                 <button
-                  onClick={() => {
-                    archiveEvent(detail.id);
-                    setSelected(null);
-                    refresh();
-                  }}
+                  disabled={saving} onClick={() => void changeDetail(detail, "archive")}
                 >
                   <Archive />
                   Archive
@@ -669,16 +696,17 @@ export function CalendarPage() {
                 onClick={() => {
                   const { id, archived, createdAt, updatedAt, ...copy } =
                     detail;
-                  createEvent({
+                  editingEvent.current = null; creationId.current = null;
+                  openEdit(migrateEvent({
                     ...copy,
+                    id: crypto.randomUUID(),
                     title: `${copy.title} (copy)`,
                     generated: false,
                     source: "manual",
                     sourceRecordId: null,
                     sourceRoutineId: null,
-                  });
-                  setSelected(null);
-                  refresh();
+                  }));
+                  setMode("create"); setSelected(null);
                 }}
               >
                 <Copy />
@@ -915,11 +943,13 @@ export function CalendarPage() {
                 {error}
               </p>
             )}
+            <section className="workflow-preview" aria-label="Event preview"><b>{draft.title.trim() || "New event"}</b><p>{draft.startDate}{draft.allDay ? " · All day" : ` · ${draft.startTime || "Choose a start time"}`}{draft.endDate ? ` to ${draft.endDate}` : ""}{!draft.allDay && draft.endTime ? ` at ${draft.endTime}` : ""}.</p><p>{draft.recurrence === "none" ? "One-time event" : draft.recurrence === "interval" ? `Repeats every ${draft.recurrenceIntervalDays || "—"} days` : `Repeats ${draft.recurrence}`}. {draft.participantIds.length} participant(s).</p>{planMode?<p>{planStageTitle.trim()?`Preparation Task: ${planStageTitle.trim()} · ${Number(planStageOffsetDays)===0?"on the event day":`${Math.abs(Number(planStageOffsetDays))} days ${Number(planStageOffsetDays)<0?"before":"after"} the event`}.`:"No preparation Task selected."} {planRecurrence!=="none"?`Reusable plan: ${planRecurrence === "custom" ? `every ${planIntervalMonths} months` : planRecurrence}.`:"No repeating plan selected."}</p>:<p>This records a date on your Calendar. Preparation work is planned separately as Tasks.</p>}</section>
             <div className="modal-actions">
-              <button type="button" onClick={closeForm}>
+              <button data-process-action type="button" onClick={closeForm}>
                 Cancel
               </button>
-              <button className={controlClass("primary")}>Save event</button>
+              <PendingSaveRecovery/>
+              <button className={controlClass("primary")} disabled={saving}>{saving ? "Saving…" : "Save event"}</button>
             </div>
           </form>
         </div>, document.body)}

@@ -49,7 +49,7 @@ fn write(row: &RecordRow, payload: Value) -> WriteRecord {
         id: row.id.clone(),
         owner: row.owner.clone(),
         record_type: row.record_type.clone(),
-        schema_version: row.schema_version,
+        schema_version: row.schema_version.max(DATA_SCHEMA_VERSION),
         expected_version: Some(row.record_version),
         status: Some(row.status.clone()),
         payload,

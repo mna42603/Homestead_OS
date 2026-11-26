@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BookOpen, Leaf, Plus } from "lucide-react";
 import { deriveClimateProfile } from "./climateProfile";
-import { loadPublicPlants, publicPlantManifest, publicPlantSources, publicPlantTiming, usePublicPlant, type PublicPlant } from "./publicPlantData";
+import { publicPlantManifest, publicPlantSources, publicPlantTiming, usePublicPlant, type PublicPlant } from "./publicPlantData";
+import type { PlantSearchPage } from "./publicPlantSearch";
 import type { CustomPlant } from "./plantLibraryTypes";
 import { controlClass } from "./controlSystem";
 
@@ -12,7 +13,9 @@ const safeUrl = (url?: string) => url && /^https?:\/\//.test(url) ? url : undefi
 export function PublicPlantCatalog({ onUse }: { onUse: (plant: CustomPlant) => void }) {
   const detailRef = useRef<HTMLElement>(null);
   const [collection, setCollection] = useState<"growing" | "taxonomy">("growing");
-  const [rows, setRows] = useState<PublicPlant[]>([]);
+  const [result, setResult] = useState<PlantSearchPage>({ rows: [], total: 0, page: 0, categories: [] });
+  const workerRef = useRef<Worker | null>(null);
+  const requestId = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -28,25 +31,34 @@ export function PublicPlantCatalog({ onUse }: { onUse: (plant: CustomPlant) => v
   const [sowingDate, setSowingDate] = useState("");
   const [transplantDate, setTransplantDate] = useState("");
   useEffect(() => {
-    let active = true; setLoading(true); setRows([]); setSelected(null); setError("");
-    loadPublicPlants(collection).then((data) => { if (active) { setRows(data); setLoading(false); } }, () => { if (active) { setError("The bundled reference collection could not be loaded. Retry after refreshing the application."); setLoading(false); } });
-    return () => { active = false; };
+    let active = true;
+    setSelected(null); setLoading(true); setError("");
+    setResult({ rows: [], total: 0, page: 0, categories: [] });
+    try {
+      const worker = new Worker(new URL("./publicPlantCatalog.worker.ts", import.meta.url), { type: "module" });
+      workerRef.current = worker;
+      worker.onmessage = (event: MessageEvent<{ id: number; result?: PlantSearchPage; error?: string }>) => {
+        if (!active || event.data.id !== requestId.current) return;
+        if (event.data.result) setResult(event.data.result);
+        setError(event.data.error ?? ""); setLoading(false);
+      };
+      worker.onerror = () => { if (active) { setError("The reference collection could not be opened. Retry the collection."); setLoading(false); } };
+      return () => { active = false; worker.terminate(); workerRef.current = null; };
+    } catch {
+      setError("The reference collection could not be opened. Retry the collection."); setLoading(false);
+    }
   }, [collection, attempt]);
+  useEffect(() => {
+    const id = ++requestId.current;
+    if (!workerRef.current) return;
+    setLoading(true); setError("");
+    const timer = setTimeout(() => workerRef.current?.postMessage({ id, collection, query, category, sourceId, coverage, page }), 100);
+    return () => clearTimeout(timer);
+  }, [collection, attempt, query, category, sourceId, coverage, page]);
   useEffect(() => { if (selected) detailRef.current?.scrollIntoView({ block: "start" }); }, [selected]);
-  const categories = useMemo(() => [...new Set(rows.map((r) => r.category))].sort(), [rows]);
-  const matches = useMemo(() => {
-    const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-    return rows.filter((r) => {
-      if ((category && r.category !== category) || (sourceId && r.sourceId !== sourceId)) return false;
-      if (coverage === "germination" && !r.germinationDays) return false;
-      if (coverage === "maturity" && (!r.maturityDays || r.maturityBasis === "unknown")) return false;
-      if (coverage === "frost" && !["last_frost", "first_frost"].includes(r.plantingAnchor ?? "")) return false;
-      const text = `${r.name} ${r.scientificName} ${r.family ?? ""} ${r.aliases?.join(" ") ?? ""} ${r.sourceRecordId}`.toLocaleLowerCase();
-      return terms.every((term) => text.includes(term));
-    });
-  }, [rows, query, category, sourceId, coverage]);
-  const pages = Math.max(1, Math.ceil(matches.length / 24)), current = Math.min(page, pages - 1);
-  const shown = matches.slice(current * 24, (current + 1) * 24);
+  const categories = result.categories;
+  const pages = Math.max(1, Math.ceil(result.total / 24)), current = result.page;
+  const shown = result.rows;
   const source = selected ? publicPlantSources[selected.sourceId] : null;
   const timing = selected ? publicPlantTiming(selected, { lastFrost, firstFrost, sowingDate, transplantDate }) : null;
   const filter = (action: () => void) => { action(); setPage(0); };
@@ -58,7 +70,7 @@ export function PublicPlantCatalog({ onUse }: { onUse: (plant: CustomPlant) => v
     </div>
     {loading && <p role="status" className="plant-notice">Loading the bundled {collection === "taxonomy" ? "USDA checklist" : "growing reference collection"}…</p>}
     {error && <p role="alert" className="form-error">{error} <button className={controlClass("secondary")} onClick={() => setAttempt((n) => n + 1)}>Retry collection</button></p>}
-    {!loading && !error && <div className="plant-library-layout public-catalog-results"><section className="plant-panel"><h3>{matches.length.toLocaleString()} matching records</h3><p className="plant-muted">Showing {matches.length ? current * 24 + 1 : 0}–{Math.min((current + 1) * 24, matches.length)}. Choose a record to inspect its dates and sources.</p><div className="plant-planting-list">{shown.map((p) => <button key={p.id} aria-pressed={selected?.id === p.id} className={selected?.id === p.id ? "is-selected" : ""} onClick={() => { setSelected(p); setSowingDate(""); setTransplantDate(""); }}><b>{p.name}</b><span>{p.scientificName}</span><small>{publicPlantSources[p.sourceId].name} · {p.category.replaceAll("-", " ")}</small></button>)}</div>{!matches.length && <p>No matches. Try another name, source, or group.</p>}<div className="plant-actions"><button className={controlClass("secondary")} disabled={current === 0} onClick={() => setPage(current - 1)}>Previous plants</button><span>Page {current + 1} / {pages}</span><button className={controlClass("secondary")} disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next plants</button></div></section>
+    {!loading && !error && <div className="plant-library-layout public-catalog-results"><section className="plant-panel"><h3>{result.total.toLocaleString()} matching records</h3><p className="plant-muted">Showing {result.total ? current * 24 + 1 : 0}–{Math.min((current + 1) * 24, result.total)}. Choose a record to inspect its dates and sources.</p><div className="plant-planting-list">{shown.map((p) => <button key={p.id} aria-pressed={selected?.id === p.id} className={selected?.id === p.id ? "is-selected" : ""} onClick={() => { setSelected(p); setSowingDate(""); setTransplantDate(""); }}><b>{p.name}</b><span>{p.scientificName}</span><small>{publicPlantSources[p.sourceId].name} · {p.category.replaceAll("-", " ")}</small></button>)}</div>{!result.total && <p>No matches. Try another name, source, or group.</p>}<div className="plant-actions"><button className={controlClass("secondary")} disabled={current === 0} onClick={() => setPage(current - 1)}>Previous plants</button><span>Page {current + 1} / {pages}</span><button className={controlClass("secondary")} disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>Next plants</button></div></section>
       {selected && source && timing ? <section ref={detailRef} className="plant-panel public-plant-profile" aria-label="Selected public plant"><span className="eyebrow">{selected.category === "taxonomy" ? "Taxonomic reference" : "Imported growing reference"}</span><h2>{selected.name}</h2><p className="plant-scientific">{selected.scientificName}</p><p className="plant-muted">{source.name} · {source.license} · {source.status}</p><button className={controlClass("primary")} onClick={() => { try { onUse(usePublicPlant(selected)); } catch (reason) { setError(reason instanceof Error ? reason.message : "Unable to add this plant."); } }}><Plus size={16} />Use this plant</button><p className="plant-muted">Adds a local plant with its source snapshot, ready for planting and supplier records. Reusing this reference keeps your existing plant and edits.</p>
         {selected.category === "taxonomy" ? <><h3>Names & classification</h3><p>Family: {selected.family || "Not supplied"} · USDA symbol: {selected.sourceRecordId}</p><p>No germination, growth, harvest, or frost timing is supplied by this checklist.</p><details><summary>Synonyms ({selected.aliases?.length ?? 0})</summary>{selected.aliases?.map((name) => <p key={name}>{name}</p>)}</details></> : <><dl className="plant-traits"><div><dt>Germination</dt><dd>{range(selected.germinationDays)}</dd></div><div><dt>{selected.category === "cover-crop" ? "Growth / maturity milestone" : "First maturity / harvest / bloom"}</dt><dd>{range(selected.maturityDays)}</dd></div><div><dt>Maturity measured from</dt><dd>{selected.maturityBasis}</dd></div><div><dt>Germination soil temperature</dt><dd>{range(selected.germinationTemperatureF, "°F")}</dd></div><div><dt>Propagation</dt><dd>{selected.propagation || "Not supplied"}</dd></div><div><dt>Plant spacing</dt><dd>{range(selected.spacingIn, "in")}</dd></div><div><dt>Sun</dt><dd>{selected.sun || "Not supplied"}</dd></div><div><dt>Water</dt><dd>{selected.water || "Not supplied"}</dd></div></dl>
           <details><summary>Growth, soil & establishment details</summary><dl className="plant-traits"><div><dt>Mature height</dt><dd>{selected.heightText || (selected.heightIn ? range(selected.heightIn, "in") : range(selected.heightCm, "cm"))}</dd></div><div><dt>Mature spread</dt><dd>{selected.spreadIn ? range(selected.spreadIn, "in") : range(selected.spreadCm, "cm")}</dd></div><div><dt>Row spacing</dt><dd>{selected.spacingText || range(selected.rowSpacingCm, "cm")}</dd></div><div><dt>Soil pH</dt><dd>{range(selected.soilPh, "")}</dd></div><div><dt>Source zone range</dt><dd>{range(selected.hardinessZones, "")}</dd></div><div><dt>Seed starting before transplant</dt><dd>{range(selected.seedStartLeadWeeks, "weeks")}</dd></div><div><dt>Hardening</dt><dd>{range(selected.hardeningDays)}</dd></div><div><dt>Pollination</dt><dd>{selected.pollination?.replaceAll("_", " ") || "Not supplied"}</dd></div></dl></details><h3>Frost-relative planting</h3><p>{selected.plantingNote || "No seasonal planting note supplied."}</p><p>{selected.plantingOffsetWeeks && ["first_frost", "last_frost"].includes(selected.plantingAnchor ?? "") ? `${selected.plantingOffsetWeeks.join(" to ")} weeks relative to ${selected.plantingAnchor === "last_frost" ? "last spring frost" : "first fall frost"}. Negative values mean before frost.` : "No explicit frost offset is available."}</p>

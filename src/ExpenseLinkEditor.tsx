@@ -8,7 +8,9 @@ export function ExpenseLinkEditor({ expense, assets }: { expense: ExpenseTransac
   const [open, setOpen] = useState(false), [drafts, setDrafts] = useState(expense.allocations), [reason, setReason] = useState(""), [message, setMessage] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const plans = useMemo(listMaintenancePlans, []), history = useMemo(listMaintenanceHistory, []), warnings = expenseLinkWarnings(expense);
+  const plans = useMemo(() => open ? listMaintenancePlans() : [], [open]);
+  const history = useMemo(() => open ? listMaintenanceHistory() : [], [open]);
+  const warnings = useMemo(() => open ? expenseLinkWarnings(expense) : [], [open, expense]);
   const update = (id: string, patch: Partial<ExpenseAllocation>) => setDrafts((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   const close = () => setOpen(false);
 

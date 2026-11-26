@@ -1,12 +1,24 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+import { migrateTask } from "./taskDomain";
 import { initializeContextAuthority } from "./contextModel";
 import { createLocation, openLocationOnMap, updateLocation, type LocationInput } from "./landModel";
 import { createAsset, openAsset, retireAsset, updateAsset, type AssetInput } from "./assetStorage";
 import { createTask, getTask, listTasks, updateTask } from "./taskRepository";
 import { completeTaskOccurrence } from "./taskOperations";
-import { resolveTaskLocation, taskLinkWarnings } from "./taskAssetLocation";
+import { refreshTaskLinks, resolveTaskLocation, taskLinkWarnings } from "./taskAssetLocation";
 import type { Participant } from "./participants";
+
+it("preserves saved task links without suspending on incomplete reference reads", () => {
+  const task = migrateTask({ id: "loading-linked-task", done: false, title: "Inspect tractor", primaryAssetId: "tractor", derivedCurrentLocationId: "barn", locationResolutionSource: "primary-asset" });
+  const ready = vi.spyOn(productionDataPlatform, "isSourceReady").mockReturnValue(false);
+  const read = vi.spyOn(productionDataPlatform, "readSourceCollection").mockImplementation(() => { throw new Error("Unloaded records must not be read"); });
+  try {
+    expect(refreshTaskLinks(task)).toBe(task);
+    expect(read).not.toHaveBeenCalled();
+  } finally { ready.mockRestore(); read.mockRestore(); }
+});
 
 const ownerAccount = { id: "owner", username: "owner", display_name: "Owner", role: "owner", birth_date: null, sex: null, color: "#345", permissions: { "*": "manage" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" } as const;
 const owner: Participant = { id: "owner", accountId: "owner", displayName: "Owner", color: "#345", type: "owner", active: true, updatedAt: "", inactiveLabel: "Owner" };

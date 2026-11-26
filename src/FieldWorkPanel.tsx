@@ -1,3 +1,5 @@
+import { fieldInstructions } from "./fieldInstructions";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock3, Gauge, MapPinned, PackageOpen, Play, ShieldAlert, Square, Tractor, Wrench } from "lucide-react";
 import { listAssets, openAsset } from "./assetStorage";
@@ -33,9 +35,9 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
   const localReading = useMemo(() => serverWork ? null : maintenanceReadingRequirement(task), [task.id, task.updatedAt, serverWork]);
   const reading = serverWork ? currentContext?.readingRequirement ?? null : localReading;
   const authorizedIds = task.assigneeIds.includes(viewer?.id ?? "") ? [task.primaryAssetId, ...task.relatedAssetIds].filter((id): id is string => Boolean(id)) : [];
-  const assets = listAssets({ includeArchived: true, viewer, authorizedAssetIds: authorizedIds });
+  const assets = productionDataPlatform.isSourceReady("accounting", "hearthland.assets.v1") ? listAssets({ includeArchived: true, viewer, authorizedAssetIds: authorizedIds }) : [];
   const primary = assets.find((item) => item.id === task.primaryAssetId), related = assets.filter((item) => task.relatedAssetIds.includes(item.id));
-  const locations = listLocations({ includeArchived: true, viewer, authorizedLocationIds: task.assigneeIds.includes(viewer?.id ?? "") && task.derivedCurrentLocationId ? [task.derivedCurrentLocationId] : [] });
+  const locations = productionDataPlatform.isSourceReady("property", "hearthland.land.features.v1") ? listLocations({ includeArchived: true, viewer, authorizedLocationIds: task.assigneeIds.includes(viewer?.id ?? "") && task.derivedCurrentLocationId ? [task.derivedCurrentLocationId] : [] }) : [];
   const location = locations.find((item) => item.id === task.derivedCurrentLocationId);
   const warnings = serverWork ? [] : taskLinkWarnings(task, viewer);
   const completionPermission = taskActionPermission(task, { actorId: actor?.id, participants, surface }, "complete");
@@ -69,8 +71,9 @@ export function FieldWorkPanel({ task, actor, participants, viewer, manager, sur
   return <section className="field-work-panel" aria-label="Field work">
     {!navigator.onLine && <p className="field-banner"><AlertTriangle />Internet is unavailable. Saving work still requires your local Homestead OS service.</p>}
     <header><div><small className="field-context-label">Field context</small><span className={`field-priority ${task.priority}`}>{task.priority}</span><h3>{task.title}</h3></div><span className="field-status">{task.status.replaceAll("_", " ")}</span></header>
-    <p className="field-instructions">{task.workInstructions || task.description || "No additional instructions."}</p>
-    <div className="field-facts"><span><b>Due</b>{task.dueDate}{task.dueTime ? ` · ${task.dueTime}` : ""}</span><span><b>Estimated</b>{task.estimatedMinutes === null ? "Not set" : `${task.estimatedMinutes} min`}</span><span><b>Verification</b>{task.verificationRequired ? task.verificationState.replaceAll("_", " ") : "Not required"}</span></div>
+    <p className="field-instructions">{fieldInstructions(task)}</p>
+    {task.source === "garden" && task.description && task.description !== fieldInstructions(task) && <details><summary>Garden source details</summary><p>{task.description}</p></details>}
+    <div className="field-facts"><span><b>Due</b>{task.dueDate}{task.dueTime ? ` · ${task.dueTime}` : ""}</span><span><b>Estimated</b>{task.estimatedMinutes === null ? "Not set" : `${task.estimatedMinutes} min`}</span><span><b>Verification</b>{task.verificationRequired ? task.verificationState === "not_required" ? "Required when completed" : task.verificationState === "awaiting" ? "Awaiting review" : task.verificationState === "rejected" ? "Rework requested" : "Approved" : "Not required"}</span></div>
     <div className="field-routing"><article><Tractor /><div><b>Primary asset</b><span>{currentContext?.assetSnapshot?.name ?? primary?.name ?? task.assignmentAssetSnapshot?.name ?? (task.primaryAssetId ? "Unavailable linked asset" : "None")}</span></div>{primary && <button className={controlClass("secondary", "compact")} onClick={() => openAsset(primary.id)}>Open asset</button>}</article>
       {related.map((asset) => <article key={asset.id}><PackageOpen /><div><b>Related asset</b><span>{asset.name}</span></div><button className={controlClass("secondary", "compact")} onClick={() => openAsset(asset.id)}>Open</button></article>)}
       <article><MapPinned /><div><b>Work location</b><span>{currentContext?.locationSnapshot?.name ?? location?.name ?? task.assignmentLocationSnapshot?.name ?? (task.derivedCurrentLocationId ? "Unavailable linked location" : "No resolved location")}</span></div>{location && <button className={controlClass("secondary", "compact")} onClick={() => openLocationOnMap(location.id)}>Open map</button>}</article></div>

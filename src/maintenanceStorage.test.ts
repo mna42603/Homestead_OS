@@ -119,3 +119,17 @@ describe("asset maintenance repository", () => {
     expect(listTasks({}).some((item) => item.sourceRoutineId === manual.value.id && !item.archived)).toBe(true);
   });
 });
+
+
+it("changes plan assignments for successors while retaining an occurrence override and completion history", () => {
+  const asset=createTestAsset(),created=createMaintenancePlan(planInput(asset.id,{assigneeIds:[owner.id]}));
+  if(!created.ok)throw new Error(created.message);
+  const current=listTasks()[0];
+  updateTask(current.id,{assigneeIds:["occurrence-worker"],userOverriddenFields:["assigneeIds"]});
+  expect(updateMaintenancePlan(created.value.id,{assigneeIds:["next-worker"]}).ok).toBe(true);
+  expect(getTask(current.id)?.assigneeIds).toEqual(["occurrence-worker"]);
+  expect(completeTaskOccurrence(current.id,context).ok).toBe(true);
+  expect(getTask(current.id)?.assigneeIds).toEqual(["occurrence-worker"]);
+  expect(getTask(current.id)?.completionHistory).toHaveLength(1);
+  expect(listTasks().find(item=>!item.done&&!item.archived)?.assigneeIds).toEqual(["next-worker"]);
+});

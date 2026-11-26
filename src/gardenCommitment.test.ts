@@ -25,7 +25,10 @@ describe("Garden plan commitment", () => {
     expect(first.created).toMatchObject({ placement: true, specimens: 2, tasks: 1, events: 1 });
     expect(second.reused).toMatchObject({ placement: true, specimens: 2, tasks: 1, events: 1 });
     expect(listPlacements()).toHaveLength(1); expect(listSpecimens()).toHaveLength(2); expect(listTasks()).toHaveLength(1); expect(allEvents()).toHaveLength(1);
-    expect(listTasks()[0].description).toContain("Selected date: 2026-04-12");
+    expect(listTasks()[0].description).toContain("Planned for 2026-04-12");
+    expect(listTasks()[0].workInstructions).toBe("Plant blueberry: Blueberry in Orchard row A. Planned for 2026-04-12.");
+    expect(listTasks()[0].workInstructions).not.toContain("plan-commit");
+
     expect(allEvents()[0]).toMatchObject({ startDate: "2026-04-12", source: "garden" });
     expect(listPlacements()[0].coordinates).toMatchObject({ source: "map", latitude: 41.58 });
     expect(listSpecimens().every((item) => item.coordinates?.source === "map" && item.coordinateHistory.length === 1)).toBe(true);

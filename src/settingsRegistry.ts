@@ -60,6 +60,7 @@ export const moduleRegistry = freeze<ModuleDefinition>([
   { id: "module.homeschool", name: "Homeschool", defaultEnabled: false, required: false },
 ]);
 export const capabilityRegistry = freeze<CapabilityDefinition>([
+  { id: "capability.device-onboarding", moduleId: "module.setup", name: "Device connection setup", kind: "string", defaultEnabled: true, defaultValue: "" },
   { id: "capability.overview", moduleId: "module.shell", name: "Overview", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.homestead-profile", moduleId: "module.setup", name: "Homestead profile", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.module-selection", moduleId: "module.setup", name: "Selected operating areas", kind: "string-list", defaultEnabled: true, defaultValue: [] },
