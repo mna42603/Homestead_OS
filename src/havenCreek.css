@@ -1,0 +1,101 @@
+/* Keep these selectors scoped so other farm profiles retain their own theme. */
+.shell[data-haven] {
+  --line: #d8c8ab;
+  --haven-sage: #dce1ce;
+  color: var(--site-text);
+  background: radial-gradient(ellipse at 20% 5%, #fffaf1, transparent 55%),var(--site-bg);
+}
+.shell[data-haven] .sidebar,
+.shell[data-haven] :is(.mobile-navigation,.search-results,.local-card) {
+  background:var(--site-surface); border-color:var(--line);
+}
+.shell[data-haven] .sidebar { overflow-y:auto; }
+.shell[data-haven] .sidebar .brand {
+  background:var(--green); color:#faf5eb; padding:1rem .85rem;
+  margin:-28px -20px 1rem; border-bottom:3px solid var(--sage);
+}
+.shell[data-haven] .brand .brand-logo {
+  width:4.75rem; height:4.25rem; object-fit:contain;
+  background:transparent; border:0; flex:none;
+}
+.shell[data-haven] .brand strong { font-style:italic; line-height:1.12; overflow-wrap:anywhere; }
+.shell[data-haven] .brand small { color:#f0e5ce; }
+.shell[data-haven] .nav-label { color:#695b44; }
+.shell[data-haven] :is(.sidebar nav,.mobile-navigation) a.active {
+  color:var(--green); background:var(--haven-sage); box-shadow:inset 0 -3px var(--green);
+}
+.shell[data-haven] > main > header {
+  background:var(--green); color:#faf5eb; border-bottom:2px solid var(--sage);
+}
+.shell[data-haven] > main > header :is(.topbar-status,.menu-button) { color:#faf5eb; background:transparent; }
+.shell[data-haven] .search { color:var(--site-text); background:var(--site-surface); }
+.shell[data-haven] .search-results { color:var(--site-text); }
+.shell[data-haven] :is(h1,h2,h3) { color:var(--green); }
+.shell[data-haven] :is(.panel,.module-card,.settings-card,.modal,.setup-card) {
+  background-color:var(--site-surface); border-color:var(--line);
+}
+.shell[data-haven] button.primary { background:var(--site-accent); color:#fffaf0; border-color:var(--site-accent); }
+.shell[data-haven] :focus-visible { outline:3px solid #9a4320; outline-offset:2px; box-shadow:0 0 0 2px #fffaf0; }
+.haven-mobile-logo { display:none; }
+@media(max-width:900px) {
+  .shell[data-haven] .haven-mobile-logo { display:block; width:2.75rem; height:2.75rem; object-fit:contain; }
+  .shell[data-haven] .sidebar .brand { padding-right:2.75rem; }
+  .shell[data-haven] .sidebar .close-menu { color:#fffaf0; background:var(--green); }
+}
+@media(max-width:620px) {
+  .shell[data-haven] > main > header { height:auto; min-height:4.5rem; flex-wrap:wrap; padding-block:.4rem; }
+  .shell[data-haven] .topbar-status { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .shell[data-haven] .mobile-navigation span { font-size:.75rem; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+  .shell[data-haven] :is(.primary,.menu-button,.close-menu,.sidebar a) { min-height:44px; }
+  .shell[data-haven] :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:max(16px,1rem); }
+}
+@media(any-pointer:coarse) and (min-width:621px) {
+  .shell[data-haven] :is(.primary,.menu-button,.sidebar nav a) { min-height:48px; }
+}
+@media(max-width:620px) {
+  .shell[data-haven] .welcome { flex-wrap:wrap; gap:.75rem; }
+  .shell[data-haven] .welcome .primary { width:auto; flex:0 0 auto; height:auto; padding:.65rem .9rem; font-size:max(.9375rem,15px); }
+}
+
+.demo-shell[data-haven] > main > header { top:var(--demo-banner-height); }
+@media(max-width:620px) {
+  .demo-shell[data-haven] ~ .demo-feedback-button,
+  body:has(.demo-shell[data-haven]) .demo-feedback-button { position:static; display:flex; width:fit-content; margin:1rem auto calc(9rem + env(safe-area-inset-bottom)); padding:.75rem 1rem; }
+  .shell[data-haven] .mobile-navigation { padding-bottom:calc(.25rem + env(safe-area-inset-bottom)); }
+  body:has(.demo-shell[data-haven]) .demo-feedback-button span { position:static; width:auto; height:auto; clip:auto; margin:0; }
+  .shell[data-haven] .content { padding-bottom:calc(9rem + env(safe-area-inset-bottom)); }
+}
+@media(max-width:360px) {
+  :root:has(.demo-shell[data-haven]) { --demo-banner-height:150px; }
+}
+
+.shell[data-haven] .calendar-page .week-panel { background:var(--site-surface); }
+.shell[data-haven] .calendar-day > header { position:static; height:auto; min-height:3rem; background:var(--haven-sage); }
+.shell[data-haven] .calendar-day > header small { color:inherit; font-size:.78rem; }
+.shell[data-haven] .calendar-day.today > header { background:var(--green); color:#fffaf0; }
+.shell[data-haven] .calendar-day.today > header::after { content:'Today'; font-size:.75rem; }
+.shell[data-haven] .calendar-day > header { flex-wrap:wrap; }
+.shell[data-haven] .calendar-page :is(.calendar-toolbar button,.calendar-filters button,.calendar-filters label,.calendar-filters select,.calendar-item) {
+  min-height:44px; font-size:.9375rem; white-space:normal; overflow-wrap:anywhere;
+}
+.shell[data-haven] .calendar-item b { font-size:.9rem; line-height:1.32; }
+.shell[data-haven] .calendar-item small { font-size:.78rem; color:#574b40; }
+.shell[data-haven] .calendar-item > div { min-width:0; overflow-wrap:anywhere; }
+.shell[data-haven] .calendar-toolbar { flex-wrap:wrap; }
+@media(max-width:620px) {
+  .shell[data-haven] .calendar-page .page-title { flex-wrap:wrap; gap:.75rem; }
+  .shell[data-haven] .calendar-page .page-title button.primary {
+    width:auto; flex:0 0 auto; height:auto; font-size:.9375rem; padding:.65rem .9rem;
+  }
+  .shell[data-haven] .calendar-page .calendar-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shell[data-haven] .calendar-page .calendar-filters select { min-width:0; max-width:100%; font-size:1rem; white-space:nowrap; text-overflow:ellipsis; }
+  .shell[data-haven] .calendar-page .week-board { grid-template-columns:minmax(0,1fr); }
+  .shell[data-haven] .calendar-day { min-height:0; border:0; }
+  .shell[data-haven] .calendar-day > div:not(:empty) { padding-bottom:.6rem; }
+  .shell[data-haven] .calendar-toolbar { gap:4px; padding:.7rem; }
+  .shell[data-haven] .calendar-toolbar button { padding-inline:.45rem; flex:auto; }
+  .shell[data-haven] .calendar-toolbar h2 { margin-bottom:.5rem; font-size:1.05rem; }
+}
+@media(any-pointer:coarse) and (min-width:621px) {
+  .shell[data-haven] .calendar-page :is(.calendar-toolbar button,.calendar-filters button,.calendar-filters label,.calendar-filters select,.calendar-item) { min-height:48px; }
+}

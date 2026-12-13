@@ -33,3 +33,6 @@ service-account*.json
 *.tfstate
 *.tfstate.*
 # <<< Secret protection rules <<<
+
+# Local static demo candidates only
+.haven-stage/
