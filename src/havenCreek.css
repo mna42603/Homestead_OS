@@ -60,10 +60,42 @@
 .demo-shell[data-haven] > main > header { top:var(--demo-banner-height); }
 @media(max-width:620px) {
   .demo-shell[data-haven] ~ .demo-feedback-button,
-  body:has(.demo-shell[data-haven]) .demo-feedback-button { bottom:calc(9rem + env(safe-area-inset-bottom)); }
+  body:has(.demo-shell[data-haven]) .demo-feedback-button { position:static; display:flex; width:fit-content; margin:1rem auto calc(9rem + env(safe-area-inset-bottom)); padding:.75rem 1rem; }
   .shell[data-haven] .mobile-navigation { padding-bottom:calc(.25rem + env(safe-area-inset-bottom)); }
-  .shell[data-haven] .content { padding-bottom:calc(13rem + env(safe-area-inset-bottom)); }
+  body:has(.demo-shell[data-haven]) .demo-feedback-button span { position:static; width:auto; height:auto; clip:auto; margin:0; }
+  .shell[data-haven] .content { padding-bottom:calc(9rem + env(safe-area-inset-bottom)); }
 }
 @media(max-width:360px) {
   :root:has(.demo-shell[data-haven]) { --demo-banner-height:150px; }
+}
+
+.shell[data-haven] .calendar-page .week-panel { background:var(--site-surface); }
+.shell[data-haven] .calendar-day > header { position:static; height:auto; min-height:3rem; background:var(--haven-sage); }
+.shell[data-haven] .calendar-day > header small { color:inherit; font-size:.78rem; }
+.shell[data-haven] .calendar-day.today > header { background:var(--green); color:#fffaf0; }
+.shell[data-haven] .calendar-day.today > header::after { content:'Today'; font-size:.75rem; }
+.shell[data-haven] .calendar-day > header { flex-wrap:wrap; }
+.shell[data-haven] .calendar-page :is(.calendar-toolbar button,.calendar-filters button,.calendar-filters label,.calendar-filters select,.calendar-item) {
+  min-height:44px; font-size:.9375rem; white-space:normal; overflow-wrap:anywhere;
+}
+.shell[data-haven] .calendar-item b { font-size:.9rem; line-height:1.32; }
+.shell[data-haven] .calendar-item small { font-size:.78rem; color:#574b40; }
+.shell[data-haven] .calendar-item > div { min-width:0; overflow-wrap:anywhere; }
+.shell[data-haven] .calendar-toolbar { flex-wrap:wrap; }
+@media(max-width:620px) {
+  .shell[data-haven] .calendar-page .page-title { flex-wrap:wrap; gap:.75rem; }
+  .shell[data-haven] .calendar-page .page-title button.primary {
+    width:auto; flex:0 0 auto; height:auto; font-size:.9375rem; padding:.65rem .9rem;
+  }
+  .shell[data-haven] .calendar-page .calendar-filters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .shell[data-haven] .calendar-page .calendar-filters select { min-width:0; max-width:100%; font-size:1rem; white-space:nowrap; text-overflow:ellipsis; }
+  .shell[data-haven] .calendar-page .week-board { grid-template-columns:minmax(0,1fr); }
+  .shell[data-haven] .calendar-day { min-height:0; border:0; }
+  .shell[data-haven] .calendar-day > div:not(:empty) { padding-bottom:.6rem; }
+  .shell[data-haven] .calendar-toolbar { gap:4px; padding:.7rem; }
+  .shell[data-haven] .calendar-toolbar button { padding-inline:.45rem; flex:auto; }
+  .shell[data-haven] .calendar-toolbar h2 { margin-bottom:.5rem; font-size:1.05rem; }
+}
+@media(any-pointer:coarse) and (min-width:621px) {
+  .shell[data-haven] .calendar-page :is(.calendar-toolbar button,.calendar-filters button,.calendar-filters label,.calendar-filters select,.calendar-item) { min-height:48px; }
 }
