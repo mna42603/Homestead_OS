@@ -21,8 +21,41 @@ function atlasTree(key,variant){const id=key+variant;if(inkStampCache.has(id))re
 function treeInk(ctx,x,y,r,kind,seed,ink,wash){const key=$('theme').value,stamp=atlasTree(key,Math.abs(seed)%10),size=Math.max(13,r*6.6);ctx.drawImage(stamp,x-size/2,y-size*.79,size,size);}
 function paperTexture(key,asCanvas=false){const p=paperStyles[key],m=model,c=document.createElement('canvas'),ratio=m.w/m.h;c.width=Math.max(380,Math.round(2400*Math.min(1,ratio)));c.height=Math.max(380,Math.round(2400*Math.min(1,1/ratio)));const ctx=c.getContext('2d'),w=c.width,h=c.height,rand=rng(4001+key.charCodeAt(0)),im=ctx.createImageData(w,h),data=im.data;let src=null;try{if(texture?.image){const a=document.createElement('canvas');a.width=w;a.height=h;const ac=a.getContext('2d',{willReadFrequently:true});ac.drawImage(texture.image,0,0,w,h);src=ac.getImageData(0,0,w,h).data;}}catch(e){}const spots=Array.from({length:26},()=>[rand(),rand(),.015+rand()*.10,4+rand()*15]);const ageMap=new Float32Array(80*80);for(let j=0;j<80;j++)for(let i=0;i<80;i++){let u=i/79,v=j/79,age=0;for(const [x,y,r,s] of spots){const d=((u-x)**2+(v-y)**2)/(r*r);if(d<4)age+=s*Math.exp(-d*1.8);}ageMap[j*80+i]=age;}
  const meadow=key==='asia'?[198,186,125]:key==='greek'?[209,183,104]:[196,179,107],woods=key==='asia'?[119,130,87]:key==='greek'?[137,136,78]:[112,124,68],stone=[211,190,143];
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){let u=i/(w-1),v=j/(h-1),ix=Math.round(u*(m.w-1)),iy=Math.round(v*(m.h-1)),k=(j*w+i)*4,n=iy*m.w+ix;const e=Math.min(u,v,1-u,1-v);let age=19*Math.exp(-e*45)+ageMap[Math.round(v*79)*80+Math.round(u*79)]*.65+3*Math.sin(u*17+v*11)+2*Math.sin(u*49-v*32)+(rand()-.5)*15;const west=m.data[iy*m.w+Math.max(0,ix-1)],east=m.data[iy*m.w+Math.min(m.w-1,ix+1)],north=m.data[Math.max(0,iy-1)*m.w+ix],south=m.data[Math.min(m.h-1,iy+1)*m.w+ix];const gx=(east-west)/(2*m.dx),gy=(south-north)/(2*m.dy);const shade=Math.max(-16,Math.min(23,(gx+gy)*37));let base=p.paper,weight=0;if(src){const R=src[k],G=src[k+1],B=src[k+2],lum=.299*R+.587*G+.114*B,green=G>=R*.94&&G>B*1.08;let woodland=green?Math.max(0,Math.min(1,(151-lum)/63)):0;base=green?meadow.map((q,a)=>q+(woods[a]-q)*woodland):stone;weight=green?.79+woodland*.17:.48; if(B>R*1.12&&B>G*.98){base=[115,146,142];weight=.43;} }
- for(let q=0;q<3;q++)data[k+q]=p.paper[q]*(1-weight)+base[q]*weight-age*(q===2?1.25:1)-shade;data[k+3]=255;}
+ // Blend land cover before laying down the fine paper grain and pen work.
+ const relief = new Float32Array(m.w*m.h);
+ for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++){
+   const n=y*m.w+x;
+   const gx=(m.data[n+(x<m.w-1?1:0)]-m.data[n-(x?1:0)])/(2*m.dx);
+   const gy=(m.data[n+(y<m.h-1?m.w:0)]-m.data[n-(y?m.w:0)])/(2*m.dy);
+   relief[n]=Math.max(-16,Math.min(23,(gx+gy)*37));
+ }
+ const waterInk=[115,146,142];
+ for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+   const u=i/(w-1),v=j/(h-1),k=(j*w+i)*4;
+   const edge=Math.min(u,v,1-u,1-v);
+   const age=19*Math.exp(-edge*45)+washSample(ageMap,80,80,u,v)*.65
+     +3*Math.sin(u*17+v*11)+2*Math.sin(u*49-v*32)+(rand()-.5)*15;
+   const shade=washSample(relief,m.w,m.h,u,v);
+   let green=0,wood=0,water=0;
+   if(src){
+     const r=src[k],g=src[k+1],b=src[k+2];
+     green=washRamp(Math.min(g-r*.94,g-b*1.08));
+     wood=washRamp((119.5-(.299*r+.587*g+.114*b))*.38);
+     water=washRamp(Math.min(b-r*1.12,b-g*.98));
+   }
+   for(let q=0;q<3;q++){
+     const paper=p.paper[q];
+     let pigment=paper;
+     if(src){
+       const field=meadow[q]+(woods[q]-meadow[q])*wood;
+       const earth=paper+(stone[q]-paper)*.48;
+       pigment=earth+(paper+(field-paper)*(.79+wood*.17)-earth)*green;
+       pigment+=(paper+(waterInk[q]-paper)*.43-pigment)*water;
+     }
+     data[k+q]=pigment-age*(q===2?1.25:1)-shade;
+   }
+   data[k+3]=255;
+ }
  ctx.putImageData(im,0,0);const meter=w/(m.dx*m.w);ctx.lineCap='round';// Engraved slope hachures and tiny grass marks follow the actual elevation raster.
  for(let j=2;j<m.h-2;j+=3)for(let i=2;i<m.w-2;i+=3){let gx=(m.data[j*m.w+i+1]-m.data[j*m.w+i-1])/(2*m.dx),gy=(m.data[(j+1)*m.w+i]-m.data[(j-1)*m.w+i])/(2*m.dy),s=Math.hypot(gx,gy),x=i/m.w*w+(rand()-.5)*3,y=j/m.h*h+(rand()-.5)*3;if(rand()>.67)continue;ctx.strokeStyle=s>.12?'rgba(83,55,28,.28)':'rgba(112,92,45,.21)';ctx.lineWidth=.5+rand()*.35;let ln=Math.min(12,2+s*17);ctx.beginPath();if(s>.08){ctx.moveTo(x,y);ctx.quadraticCurveTo(x-gx/s*ln*.45+1,y-gy/s*ln*.55,x-gx/s*ln,y-gy/s*ln);}else{ctx.moveTo(x-2,y);ctx.quadraticCurveTo(x-1,y-2,x,y);ctx.lineTo(x+2,y-2);}ctx.stroke();}
  // Inked outlines are calculated from real coordinates, never from the concept map.
@@ -46,3 +79,15 @@ function drawAtlasDetails(ctx,w,h,p){
 }
 function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource=p?'url(\"'+atlasArt[key]+'\")':'none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=p.title;$('paperTitle').querySelector('em').textContent=p.sub;}}
 
+
+function washRamp(delta){
+  const t=Math.max(0,Math.min(1,.5+delta/24));
+  return t*t*(3-2*t);
+}
+function washSample(grid,w,h,u,v){
+  const x=u*(w-1),y=v*(h-1),i=Math.floor(x),j=Math.floor(y);
+  const a=j*w+i,b=a+(i<w-1?1:0),step=j<h-1?w:0;
+  const top=grid[a]+(grid[b]-grid[a])*(x-i);
+  const bottom=grid[a+step]+(grid[b+step]-grid[a+step])*(x-i);
+  return top+(bottom-top)*(y-j);
+}

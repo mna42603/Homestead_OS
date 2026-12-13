@@ -28,7 +28,33 @@ if($('boundary').checked)for(let r of m.rings){let c=[...r,r[0]];inkLine(c,'#ead
 // Render mapped footprints as illustrated roof shapes. No house or shop location is guessed.
 function building(r,name){let center=[r.reduce((n,q)=>n+q[0],0)/r.length,r.reduce((n,q)=>n+q[1],0)/r.length];let corners=r.map(q=>pt(...q));g.save();g.lineJoin='round';g.beginPath();corners.forEach((q,i)=>i?g.lineTo(q[0]+3,q[1]+5):g.moveTo(q[0]+3,q[1]+5));g.closePath();g.fillStyle='#5c3b2c66';g.fill();path(r);g.closePath();g.fillStyle='#b09a72';g.fill();g.strokeStyle=p.ink;g.lineWidth=1.3;g.stroke();g.clip();let xs=corners.map(q=>q[0]),ys=corners.map(q=>q[1]);g.strokeStyle='#55442f99';g.lineWidth=.65;for(let x=Math.min(...xs)-15;x<Math.max(...xs)+25;x+=3.5){g.beginPath();g.moveTo(x,Math.min(...ys)-5);g.lineTo(x+12,Math.max(...ys)+5);g.stroke();}g.restore();if(name)label(center,name,-12);}
 for(let r of footprints){if(!homeRect||!r.some(q=>inside(...q,[homeRect])))building(r,'');}if(homeRect&&$('showHome').checked)building(homeRect,'Our home');
-function feature(a){let geom=a.geometry,c=geom.type==='Point'?[geom.coordinates]:geom.type==='Polygon'?geom.coordinates[0]:geom.coordinates;let pts;try{pts=c.map(toGrid);}catch(e){return;}let type=a.properties.type;if(geom.type==='Point'&&['Tree','Spring','Treehouse','Creek crossing'].includes(type)){let [x,y]=pt(...pts[0]);g.save();g.translate(x,y);g.strokeStyle=p.ink;g.fillStyle='#cfb482';g.lineWidth=1.3;if(type==='Tree'){g.beginPath();g.moveTo(0,-12);g.lineTo(-8,5);g.lineTo(8,5);g.closePath();g.fill();g.stroke();g.beginPath();g.moveTo(0,5);g.lineTo(0,10);g.stroke();}else if(type==='Spring'){g.strokeStyle='#527e85';for(let r of [3,7,11]){g.beginPath();g.arc(0,0,r,0,6.283);g.stroke();}}else if(type==='Treehouse'){g.fillRect(-6,-5,12,9);g.strokeRect(-6,-5,12,9);g.beginPath();g.moveTo(-9,-5);g.lineTo(0,-12);g.lineTo(9,-5);g.closePath();g.stroke();g.beginPath();g.moveTo(-4,4);g.lineTo(-6,12);g.moveTo(4,4);g.lineTo(6,12);g.stroke();}else{g.beginPath();g.moveTo(-8,-4);g.lineTo(8,-4);g.moveTo(-8,4);g.lineTo(8,4);g.stroke();}g.restore();}else if(geom.type==='Point'){let [x,y]=pt(...pts[0]);g.fillStyle='#f7d992';g.strokeStyle=p.ink;g.lineWidth=1.5;g.beginPath();g.arc(x,y,4.4,0,Math.PI*2);g.fill();g.stroke();}else if(type==='Building'&&geom.type==='Polygon'){building(pts,'');}else{let col=type==='Water line'?'#386e83':type==='Electrical line'?'#9c5524':p.ink;if(geom.type==='Polygon'){path(pts);g.closePath();g.fillStyle='#b4a45b30';g.fill();}inkLine(pts,col,type==='Bridge'?5:type==='Fence'?1.8:2,type==='Zipline'?[9,3,2,3]:type==='Bridge'?[]:[5,3]);if(type==='Fence'){for(let i=1;i<pts.length;i++){let a=pt(...pts[i-1]),b=pt(...pts[i]),dist=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=0;n<dist;n+=10){let t=n/dist,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;g.beginPath();g.moveTo(x,y+2);g.lineTo(x,y-4);g.stroke();}}}}label(pts[Math.floor((pts.length-1)/2)],a.properties.name,geom.type==='Point'?-11:-7);}
+function feature(a){let geom=a.geometry,c=geom.type==='Point'?[geom.coordinates]:geom.type==='Polygon'?geom.coordinates[0]:geom.coordinates;let pts;try{pts=c.map(toGrid);}catch(e){return;}let type=a.properties.type;if(geom.type==='Point'&&['Tree','Spring','Treehouse','Creek crossing'].includes(type)){let [x,y]=pt(...pts[0]);g.save();g.translate(x,y);g.strokeStyle=p.ink;g.fillStyle='#cfb482';g.lineWidth=1.3;if(type==='Tree'){g.beginPath();g.moveTo(0,-12);g.lineTo(-8,5);g.lineTo(8,5);g.closePath();g.fill();g.stroke();g.beginPath();g.moveTo(0,5);g.lineTo(0,10);g.stroke();}else if(type==='Spring'){g.strokeStyle='#527e85';for(let r of [3,7,11]){g.beginPath();g.arc(0,0,r,0,6.283);g.stroke();}}else if(type==='Treehouse'){g.fillRect(-6,-5,12,9);g.strokeRect(-6,-5,12,9);g.beginPath();g.moveTo(-9,-5);g.lineTo(0,-12);g.lineTo(9,-5);g.closePath();g.stroke();g.beginPath();g.moveTo(-4,4);g.lineTo(-6,12);g.moveTo(4,4);g.lineTo(6,12);g.stroke();}else{g.beginPath();g.moveTo(-8,-4);g.lineTo(8,-4);g.moveTo(-8,4);g.lineTo(8,4);g.stroke();}g.restore();}else if(geom.type==='Point'){let [x,y]=pt(...pts[0]);g.fillStyle='#f7d992';g.strokeStyle=p.ink;g.lineWidth=1.5;g.beginPath();g.arc(x,y,4.4,0,Math.PI*2);g.fill();g.stroke();}else if(geom.type==='LineString' && ['Trail','ATV trail','Bridge','Zipline'].includes(type)){
+  g.save();
+  if(type==='Bridge'){
+    inkLine(pts,p.ink,8);
+    inkLine(pts,'#d9b879',5.5);
+    g.lineCap='butt';
+    path(pts);
+    g.strokeStyle='#74502e';
+    g.lineWidth=5.5;
+    g.setLineDash([1,4]);
+    g.stroke();
+  }else if(type==='Zipline'){
+    inkLine(pts,'#fae5b9',3);
+    inkLine(pts,p.ink,1.4,[9,3,2,3]);
+    for(const end of [pts[0],pts[pts.length-1]]){
+      const [x,y]=pt(...end);
+      g.beginPath();g.arc(x,y,3,0,Math.PI*2);
+      g.fillStyle='#edd49d';g.fill();g.stroke();
+    }
+  }else{
+    const wide=type==='ATV trail';
+    inkLine(pts,'#68432280',wide?6:4);
+    inkLine(pts,'#f4d89f',wide?4.5:3);
+    inkLine(pts,'#80512e',wide?2:1.3,wide?[6,4]:[2,4]);
+  }
+  g.restore();
+}else if(type==='Building'&&geom.type==='Polygon'){building(pts,'');}else{let col=type==='Water line'?'#386e83':type==='Electrical line'?'#9c5524':p.ink;if(geom.type==='Polygon'){path(pts);g.closePath();g.fillStyle='#b4a45b30';g.fill();}inkLine(pts,col,type==='Fence'?1.8:2,[5,3]);if(type==='Fence'){for(let i=1;i<pts.length;i++){let a=pt(...pts[i-1]),b=pt(...pts[i]),dist=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=0;n<dist;n+=10){let t=n/dist,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;g.beginPath();g.moveTo(x,y+2);g.lineTo(x,y-4);g.stroke();}}}}label(pts[Math.floor((pts.length-1)/2)],a.properties.name,geom.type==='Point'?-11:-7);}
 if($('showAssets').checked){for(let a of assets)feature(a);if(draft.length){let pts=draft.map(v=>toGrid(v.c));inkLine(pts,'#d37d24',2,[4,3]);for(let p of pts){let [x,y]=pt(...p);g.fillStyle='#d37d24';g.beginPath();g.arc(x,y,3,0,6.283);g.fill();}}if(currentFix()){let [x,y]=pt(...toGrid(gpsFix.c));g.beginPath();g.arc(x,y,Math.max(4,gpsFix.accuracy*scale),0,6.283);g.fillStyle='#407acc30';g.fill();g.beginPath();g.arc(x,y,4.5,0,6.283);g.fillStyle='#3479bc';g.fill();g.strokeStyle='white';g.stroke();}}
 if(tracePoints.length)inkLine(tracePoints,'#a44a2e',2,[4,3]);if(points.length){let pts=points.map(q=>[q.x+m.cx,m.cy-q.z]);inkLine(pts,'#ad632e',2);for(let c of pts){let [x,y]=pt(...c);g.fillStyle='#ad632e';g.beginPath();g.arc(x,y,4,0,6.283);g.fill();}}if($('water').checked){let seen=new Set();for(let r of creekPaths){if(seen.has(r.name)||!r.points.length)continue;seen.add(r.name);label(r.points[Math.floor(r.points.length/2)],r.name==='Unnamed stream'?'Creek':r.name,13);}}g.restore();
 // Fixed north-up compass and an accurate scale bar for the atlas projection.

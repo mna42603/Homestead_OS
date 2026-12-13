@@ -27,3 +27,10 @@ for (const theme of ['asia','greek','fantasy']) {
 }
 for (const path of ['index.html','atlas.css']) assert(read(path).length < 65536);
 console.log('Atlas startup, source sizes and artwork links passed');
+
+const grid = [0,10,20,30];
+assert.equal(context.washSample(grid,2,2,.5,.5),15);
+assert.equal(context.washSample(grid,2,2,1,1),30);
+assert.equal(context.washSample(grid,2,2,0,.5),10);
+assert.deepEqual([-20,0,20].map(context.washRamp),[0,.5,1]);
+console.log('Paper wash interpolation and pigment transitions passed');
