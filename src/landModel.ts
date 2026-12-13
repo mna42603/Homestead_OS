@@ -15,9 +15,10 @@ export type LandFeatureKind =
   | "well" | "tank" | "trough" | "perimeter-fence" | "cross-fence" | "fence"
   | "creek" | "creek-bank" | "gate" | "lane" | "water-station" | "hydrant"
   | "mineral-station" | "feed-station" | "storage" | "workshop" | "outbuilding"
-  | "utility" | "hazard" | "temporary-zone" | "other";
+  | "utility" | "hazard" | "temporary-zone" | "other"
+  | "trail" | "atv-trail" | "zipline" | "treehouse" | "bridge" | "creek-crossing" | "spring" | "tree" | "planned-clearing" | "house";
 export const landFeatureKinds: LandFeatureKind[] = [
-  "property-boundary", "field", "pasture", "paddock", "barn", "coop", "greenhouse", "garden", "bed", "orchard", "woodland", "pond", "well", "tank", "trough", "perimeter-fence", "cross-fence", "fence", "creek", "creek-bank", "gate", "lane", "water-station", "hydrant", "mineral-station", "feed-station", "storage", "workshop", "outbuilding", "utility", "hazard", "temporary-zone", "other",
+  "property-boundary", "field", "pasture", "paddock", "barn", "coop", "greenhouse", "garden", "bed", "orchard", "woodland", "pond", "well", "tank", "trough", "perimeter-fence", "cross-fence", "fence", "creek", "creek-bank", "gate", "lane", "water-station", "hydrant", "mineral-station", "feed-station", "storage", "workshop", "outbuilding", "utility", "hazard", "temporary-zone", "other", "trail", "atv-trail", "zipline", "treehouse", "bridge", "creek-crossing", "spring", "tree", "planned-clearing", "house",
 ];
 export type LocationAccess = {
   visibility: "household" | "workforce" | "restricted";
@@ -273,8 +274,8 @@ export function openLocationOnMap(id: string) {
   window.dispatchEvent(new CustomEvent("hearthland-open-location", { detail: { id } }));
 }
 export function featureGeometryForKind(kind: LandFeatureKind): LandGeometry["type"] {
-  if (["property-boundary", "field", "pasture", "paddock", "garden", "bed", "orchard", "woodland", "pond", "temporary-zone"].includes(kind)) return "Polygon";
-  if (["perimeter-fence", "cross-fence", "fence", "creek", "creek-bank", "lane"].includes(kind)) return "LineString";
+  if (["property-boundary", "field", "pasture", "paddock", "garden", "bed", "orchard", "woodland", "pond", "temporary-zone", "planned-clearing", "house"].includes(kind)) return "Polygon";
+  if (["perimeter-fence", "cross-fence", "fence", "creek", "creek-bank", "lane", "trail", "atv-trail", "zipline", "bridge"].includes(kind)) return "LineString";
   return "Point";
 }
 export function approximateFeature(feature: LandFeature) { return feature.accuracyMeters === null || feature.accuracyMeters > 3; }

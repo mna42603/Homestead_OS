@@ -1,0 +1,11 @@
+.landmap-frame[class*="atlas-"] .landmap-layer img{transition:filter .35s ease; }
+.landmap-frame.atlas-middle-earth,.landmap-frame.atlas-greek,.landmap-frame.atlas-asian{background:#dfcba1;}
+.atlas-middle-earth .landmap-layer img{filter:sepia(.95) saturate(.65) contrast(.8) brightness(1.15) blur(.55px);opacity:.68;}
+.atlas-greek .landmap-layer img{filter:sepia(1) saturate(.55) contrast(.72) brightness(1.23) blur(.7px);opacity:.52;}
+.atlas-asian .landmap-layer img{filter:grayscale(1) sepia(.3) contrast(.65) brightness(1.2) blur(1px);opacity:.48;}
+.atlas-tron .landmap-layer img{filter:grayscale(1) invert(1) sepia(1) hue-rotate(135deg) saturate(3) brightness(.55);}
+.atlas-tree{fill:#66805a;stroke:#364e35;stroke-width:1.5;stroke-linejoin:round;}
+.atlas-greek .atlas-tree,.atlas-asian .atlas-tree{fill:#89764e;stroke:#59472f;}
+.atlas-tron .atlas-tree{fill:#123c40;stroke:#5fffea;}
+.atlas-label{font:italic 15px Georgia,serif;fill:#45351e;paint-order:stroke;stroke:#e7d5ad;stroke-width:2px;stroke-linejoin:round;}
+.atlas-tron .atlas-label{fill:#7fffee;stroke:#102733;font-family:monospace;}
