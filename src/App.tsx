@@ -1,3 +1,5 @@
+import { hasHavenPalette, havenLogo } from "./havenCreek";
+import "./havenCreek.css";
 import { useEffect, useRef, useState } from "react";
 import { dateOnlyFromLocalDate } from "./canonicalValues";
 import {
@@ -86,6 +88,8 @@ export function App() {
   const [chores, setChores] = useState(() => loadChores(initialChores));
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>(() => listEvents());
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
+  const haven = hasHavenPalette(homestead);
+  const brandImage = homestead.logoDataUrl || (haven ? havenLogo : "");
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const [composerOpen, setComposerOpen] = useState(false);
@@ -150,9 +154,9 @@ export function App() {
   useEffect(() => {
     let active = true;
     document.title = homestead.name.trim() ? `${homestead.name.trim()} · Homestead OS` : "Homestead OS";
-    void faviconFromLogo(homestead.logoDataUrl).then((favicon) => { if (active) setDocumentFavicon(favicon); });
+    void faviconFromLogo(brandImage).then((favicon) => { if (active) setDocumentFavicon(favicon); });
     return () => { active = false; };
-  }, [homestead.logoDataUrl, homestead.name]);
+  }, [brandImage, homestead.name]);
   useEffect(() => {
     const updateRoute = () => {
       const raw = window.location.hash.slice(1) || (hasHomesteadProfile() ? "overview" : "setup");
@@ -193,10 +197,10 @@ export function App() {
   return (
     <>
       {showStartup && <StartupExperience firstStart={firstStart} homestead={homestead} onContinue={() => { window.location.hash = "setup/profile"; setShowStartup(false); }} />}
-    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} style={siteTheme} data-feedback-id="app.shell">
+    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} data-haven={haven || undefined} style={siteTheme} data-feedback-id="app.shell">
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand">
-          {homestead.logoDataUrl ? <img className="brand-logo" src={homestead.logoDataUrl} alt={(homestead.name || "Homestead") + " logo"} /> : <span className="brand-mark">{(homestead.name.trim() || "H").slice(0, 1).toUpperCase()}</span>}
+          {brandImage ? <img className="brand-logo" src={brandImage} alt={(homestead.name || "Homestead") + " logo"} /> : <span className="brand-mark">{(homestead.name.trim() || "H").slice(0, 1).toUpperCase()}</span>}
           <span>
             <strong>{homestead.name.trim() || "Your"}</strong>
             <small>Homestead OS</small>
@@ -248,6 +252,7 @@ export function App() {
 
       <main>
         <header>
+          {haven && <img className="haven-mobile-logo" src={brandImage} alt="" />}
           <button
             ref={menuButtonRef}
             className="menu-button"

@@ -1,0 +1,20 @@
+# Static rehearsal only. No farm data, secrets, backend or public listener.
+services:
+  preview:
+    image: nginxinc/nginx-unprivileged:stable-alpine
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=32m
+    ports:
+      - "127.0.0.1:4180:8080"
+    volumes:
+      - type: bind
+        source: ./site
+        target: /usr/share/nginx/html
+        read_only: true
+        bind:
+          create_host_path: false

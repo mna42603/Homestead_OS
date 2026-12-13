@@ -1,4 +1,4 @@
-const fallbackFavicon = "/favicon.svg";
+const fallbackFavicon = `${import.meta.env.BASE_URL}favicon.svg`;
 
 export function setDocumentFavicon(href: string) {
   document.querySelectorAll<HTMLLinkElement>('link[rel="icon"],link[rel="shortcut icon"]').forEach((link) => link.remove());

@@ -1,7 +1,9 @@
+import { havenAppearance } from "../havenCreek";
 import { DEMO_SCHEMA_VERSION, DEMO_SEED_VERSION } from "./demoRegistry";
 
-export const DEMO_NATIVE_STORAGE_KEY = "homestead.demo.preview.v1.dataset";
-export const DEMO_NATIVE_SESSION_KEY = "homestead.demo.preview.v1.session";
+const havenPreview = import.meta.env.VITE_HAVEN_PREVIEW === "1";
+export const DEMO_NATIVE_STORAGE_KEY = havenPreview ? "homestead.haven.preview.v1.dataset" : "homestead.demo.preview.v1.dataset";
+export const DEMO_NATIVE_SESSION_KEY = havenPreview ? "homestead.haven.preview.v1.session" : "homestead.demo.preview.v1.session";
 
 export type DemoAcknowledgement = {
   version: string;
@@ -192,6 +194,7 @@ export function createDemoSeed(now = new Date()): DemoDataset {
     brandText: "#24342d",
     brandAccent: "#c58d52",
     logoDataUrl: "",
+    ...(havenPreview ? havenAppearance : {}),
   };
 
   const growingAreas = [

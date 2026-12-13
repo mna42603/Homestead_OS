@@ -73,3 +73,8 @@ background-job rules are documented in
 [journal](docs/architecture/change-journal-v1.md),
 [job](docs/architecture/background-jobs-v1.md), and
 [SQLite](docs/architecture/sqlite-transaction-requirements-v1.md) contracts.
+
+
+## Haven Creek appearance and preview staging
+
+Choose **Haven Creek** under Homestead setup → Homestead profile → Logo & color palette. Existing saved names and uploaded logos take precedence. The preview builds start with the Farm Kitchen appearance and fictional Pine Hollow data. See [staging and recovery](docs/haven-preview.md) before copying any output. Neither command publishes.
