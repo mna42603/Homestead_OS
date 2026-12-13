@@ -155,3 +155,16 @@ aside{position:absolute;left:0;top:0;bottom:0;width:min(90vw,330px);z-index:9;bo
 #view[data-paper]:not([data-paper=""]) .welcome .fine{color:#745a3b}
 #atlasTools{bottom:75px}
 #atlasTools button{min-width:36px;padding:5px 8px;font-size:12px}
+
+body.sample{height:100dvh;display:flex;flex-direction:column}
+.sample header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px;height:auto;min-height:0}
+.sample header strong{font:italic 19px Georgia,serif;color:#f6dfad}
+.sample nav{display:flex;gap:4px}
+.sample header button{width:auto;margin:0;padding:7px 12px;min-height:36px}
+.sample button[aria-pressed=true]{background:#f1d8a4;color:#302d20}
+body.sample .shell{flex:1;min-height:0;height:auto;display:block;position:relative}
+body.sample #view{position:absolute;inset:0;height:100%;min-height:0;width:100%}
+body.sample aside,.sample #view .overlay,.sample #view .bottom,.sample #view #gpsQuick{display:none!important}
+.sample #view #atlasTools{bottom:14%;right:5%}
+@media(max-width:680px){.sample nav{order:3;width:100%}.sample nav button{flex:1}
+.sample header strong{font-size:16px}.sample header button{padding:5px 7px;font-size:13px}}
