@@ -18,7 +18,7 @@ function canopyScan(image){
 }
 function distanceToCreek(x,y){let min=Infinity;for(const reach of creekPaths)for(let i=1;i<reach.points.length;i++){let a=reach.points[i-1],b=reach.points[i],dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/d)):0;min=Math.min(min,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy));}return min;}
 function buildTrees(){removeNature(trees);trees=null;if(!group||!canopyCandidates.length){natureStatus('treeStatus','No confident canopy candidates. No trees invented outside imagery.');return;}
-  const density=Number($('density').value), halfWidth=Number($('waterWidth').value)/FT/2;let selected=canopyCandidates.filter(p=>!treeHidden(p)&&p.rank<density*p.score&&distanceToCreek(p.x,p.y)>halfWidth+1.1).sort((a,b)=>a.rank-b.rank).slice(0,2300);
+  const selected=visibleCanopy();
   trees=new THREE.Group();group.add(trees);trees.visible=$('trees').checked;if(!selected.length){natureStatus('treeStatus','No trees at this density.');return;}
   const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.32,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),selected.length*3);
   const leafGeo=new THREE.IcosahedronGeometry(1,1);let p=leafGeo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.13*Math.sin(x*17+y*9+z*23);p.setXYZ(i,x*f,y*f,z*f);}leafGeo.computeVertexNormals();
@@ -49,3 +49,13 @@ function natureFrame(now){let dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;l
 $('trees').onchange=()=>{if(trees)trees.visible=$('trees').checked&&!isPaper();markPaper();};$('density').onchange=()=>{buildTreesIfReady();markPaper();};$('water').onchange=()=>{if(water)water.visible=$('water').checked;};$('waterWidth').onchange=()=>{$('widthVal').textContent=$('waterWidth').value+' ft';buildWater();markPaper();};$('speed').oninput=()=>{$('speedVal').textContent=Number($('speed').value).toFixed(1)+'×';};$('trace').onclick=startTrace;$('finishTrace').onclick=finishTrace;$('reverseFlow').onclick=()=>{creekPaths=creekPaths.map(p=>({...p,points:p.points.slice().reverse(),source:p.source+' (reversed by user)'}));buildWater();};$('restoreFlow').onclick=()=>{creekPaths=originalCreek;buildWater();if(!creekPaths.length)natureStatus('waterStatus','No mapped stream returned. Trace creek to add one.');};
 
 
+
+// Select one set of estimated tree locations for every renderer.
+function visibleCanopy(){
+  const density=Number($('density').value);
+  const clearance=Number($('waterWidth').value)/FT/2+1.1;
+  return canopyCandidates.filter(t=>t.rank<density*t.score
+    && !(homeRect && inside(t.x,t.y,[homeRect]))
+    && distanceToCreek(t.x,t.y)>clearance)
+    .sort((a,b)=>a.rank-b.rank).slice(0,2300).filter(t=>!treeHidden(t));
+}

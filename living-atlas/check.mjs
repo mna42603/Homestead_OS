@@ -34,3 +34,27 @@ assert.equal(context.washSample(grid,2,2,1,1),30);
 assert.equal(context.washSample(grid,2,2,0,.5),10);
 assert.deepEqual([-20,0,20].map(context.washRamp),[0,.5,1]);
 console.log('Paper wash interpolation and pigment transitions passed');
+
+// The same camera and estimated tree locations must survive a style change.
+const evaluate = code => runInNewContext(code,context);
+evaluate(`
+  model={rings:[]};
+  atlasPan=[32,-11];atlasZoom=2;
+  $('density').value=1;$('waterWidth').value=10;
+  canopyCandidates=Array.from({length:2301},(_,x)=>({x,y:0,rank:x/3000,score:1}));
+  treePlan=[[[7,0,.75]]];
+`);
+for(const key of ['asia','greek','fantasy']){
+  getElementById('theme').value=key;
+  getElementById('theme').onchange();
+  assert.equal(evaluate('JSON.stringify([atlasZoom,...atlasPan])'),'[2,32,-11]');
+  assert.equal(getElementById('atlasFrame').style.borderImageSource,'none');
+  getElementById('treeScenario').value='existing';
+  assert.equal(evaluate('visibleCanopy().length'),2300);
+  getElementById('treeScenario').value='planned';
+  assert.equal(evaluate('visibleCanopy().length'),2299);
+  assert.equal(evaluate('visibleCanopy().some(t=>t.x===7 || t.x===2300)'),false);
+}
+evaluate('canopyCandidates=[]');
+assert.equal(evaluate('visibleCanopy().length'),0);
+console.log('Style switching and canopy consistency passed');

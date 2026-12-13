@@ -8,6 +8,7 @@ These are ordered classic scripts sharing one browser global scope. Keep all fil
 - nature.js handles vegetation and water. canopy.js handles proposed tree removals.
 - themes.js defines styles. paper.js draws paper textures and links reference art. materials.js applies 3D styles.
 - home.js handles buildings. field.js handles GPS and mapped features.
+- illustration.js draws style-specific symbols using mapped geometry. Keep reference images confined to the reference dialog. Use visibleCanopy() for shared tree selection.
 - atlas.js draws the 2D atlas and handles navigation. atlas.css styles the interface.
 
 Run node living-atlas/check.mjs for a startup smoke test with a simulated DOM. Also check rendering and GIS loading in a browser when available.

@@ -1,5 +1,5 @@
 'use strict';
-// Parchment cartography uses the same DEM and coordinates. Mockups supply decorative borders and a separate reference preview only.
+// Parchment cartography uses the same DEM and coordinates. Artwork is only opened in the reference dialog.
 const paperStyles={
  asia:{paper:[241,216,163],ink:'#51463a',wash:'#79826a',water:'#657f80',frame:'#796047',title:'Haven Creek Farm',sub:'The ink-wash atlas',ornament:'雲',tree:'pine'},
  greek:{paper:[242,211,151],ink:'#674326',wash:'#92915a',water:'#658b92',frame:'#82532d',title:'Haven Creek Farm',sub:'The classical atlas',ornament:'❧',tree:'olive'},
@@ -14,8 +14,9 @@ let paperKey=null,paperDirty=true,paperLast=0;
 const inkStampCache=new Map();
 function atlasTree(key,variant){const id=key+variant;if(inkStampCache.has(id))return inkStampCache.get(id);const c=document.createElement('canvas');c.width=c.height=144;const x=c.getContext('2d'),r=rng(8191+variant*772+key.charCodeAt(0));const p=paperStyles[key];x.translate(72,110);x.lineCap='round';x.lineJoin='round';const pal=key==='asia'?['#283e30','#465742','#68714a','#84916c','#a2a075']:key==='greek'?['#3b4027','#555934','#737342','#96915b','#b0a471']:['#313b22','#4e5a30','#65723c','#8a8e48','#b6a35a'];
  x.fillStyle='#72552b22';x.beginPath();x.ellipse(7,5,48,8,-.06,0,Math.PI*2);x.fill();x.strokeStyle='#49351f';x.lineWidth=3.2;x.beginPath();x.moveTo(-3,4);x.quadraticCurveTo(2,-23,-3,-58);x.stroke();x.lineWidth=1.2;
+ if(inkSpecimen(x,key,variant,r)){inkStampCache.set(id,c);return c;}
  for(let k=0;k<13;k++){let a=(r()-.5)*2.5,yy=-22-r()*38,xx=Math.sin(a)*(17+r()*27);x.beginPath();x.moveTo(-2,-12-r()*18);x.quadraticCurveTo(xx*.3,yy*.65,xx,yy);x.stroke();}
- const pine=key==='asia'&&variant%3===0;
+ const pine=key==='fantasy'&&variant%4===0;
  for(let i=0;i<28;i++){let a=i*2.399,rad=Math.sqrt(r()),cx=Math.cos(a)*rad*43,cy=-51+Math.sin(a)*rad*31;if(pine){cy=-15-r()*73;cx=(r()-.5)*95*(1+(cy/105));}let rx=9+r()*13,ry=6+r()*9;x.beginPath();for(let j=0;j<18;j++){let t=j*Math.PI/9,q=.76+r()*.36,xx=cx+Math.cos(t)*rx*q,yy=cy+Math.sin(t)*ry*q;j?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.closePath();x.fillStyle=pal[Math.floor(r()*pal.length)];x.fill();x.strokeStyle='#3d3625';x.lineWidth=.65;x.stroke();for(let n=0;n<8;n++){let xx=cx+(r()-.5)*rx*1.5,yy=cy+(r()-.5)*ry*1.5;x.strokeStyle=r()<.5?'#c7b77d99':'#292e20aa';x.lineWidth=.65;x.beginPath();x.moveTo(xx,yy);x.quadraticCurveTo(xx+2,yy-3,xx+4,yy-1);x.stroke();}}
  inkStampCache.set(id,c);return c;}
 function treeInk(ctx,x,y,r,kind,seed,ink,wash){const key=$('theme').value,stamp=atlasTree(key,Math.abs(seed)%10),size=Math.max(13,r*6.6);ctx.drawImage(stamp,x-size/2,y-size*.79,size,size);}
@@ -29,19 +30,19 @@ function paperTexture(key,asCanvas=false){const p=paperStyles[key],m=model,c=doc
    const gy=(m.data[n+(y<m.h-1?m.w:0)]-m.data[n-(y?m.w:0)])/(2*m.dy);
    relief[n]=Math.max(-16,Math.min(23,(gx+gy)*37));
  }
- const waterInk=[115,146,142];
+ // Only draw water from mapped reaches or user traces.
  for(let j=0;j<h;j++) for(let i=0;i<w;i++){
    const u=i/(w-1),v=j/(h-1),k=(j*w+i)*4;
    const edge=Math.min(u,v,1-u,1-v);
    const age=19*Math.exp(-edge*45)+washSample(ageMap,80,80,u,v)*.65
      +3*Math.sin(u*17+v*11)+2*Math.sin(u*49-v*32)+(rand()-.5)*15;
    const shade=washSample(relief,m.w,m.h,u,v);
-   let green=0,wood=0,water=0;
+   let green=0,wood=0;
    if(src){
      const r=src[k],g=src[k+1],b=src[k+2];
      green=washRamp(Math.min(g-r*.94,g-b*1.08));
      wood=washRamp((119.5-(.299*r+.587*g+.114*b))*.38);
-     water=washRamp(Math.min(b-r*1.12,b-g*.98));
+
    }
    for(let q=0;q<3;q++){
      const paper=p.paper[q];
@@ -50,7 +51,7 @@ function paperTexture(key,asCanvas=false){const p=paperStyles[key],m=model,c=doc
        const field=meadow[q]+(woods[q]-meadow[q])*wood;
        const earth=paper+(stone[q]-paper)*.48;
        pigment=earth+(paper+(field-paper)*(.79+wood*.17)-earth)*green;
-       pigment+=(paper+(waterInk[q]-paper)*.43-pigment)*water;
+
      }
      data[k+q]=pigment-age*(q===2?1.25:1)-shade;
    }
@@ -59,7 +60,7 @@ function paperTexture(key,asCanvas=false){const p=paperStyles[key],m=model,c=doc
  ctx.putImageData(im,0,0);const meter=w/(m.dx*m.w);ctx.lineCap='round';// Engraved slope hachures and tiny grass marks follow the actual elevation raster.
  for(let j=2;j<m.h-2;j+=3)for(let i=2;i<m.w-2;i+=3){let gx=(m.data[j*m.w+i+1]-m.data[j*m.w+i-1])/(2*m.dx),gy=(m.data[(j+1)*m.w+i]-m.data[(j-1)*m.w+i])/(2*m.dy),s=Math.hypot(gx,gy),x=i/m.w*w+(rand()-.5)*3,y=j/m.h*h+(rand()-.5)*3;if(rand()>.67)continue;ctx.strokeStyle=s>.12?'rgba(83,55,28,.28)':'rgba(112,92,45,.21)';ctx.lineWidth=.5+rand()*.35;let ln=Math.min(12,2+s*17);ctx.beginPath();if(s>.08){ctx.moveTo(x,y);ctx.quadraticCurveTo(x-gx/s*ln*.45+1,y-gy/s*ln*.55,x-gx/s*ln,y-gy/s*ln);}else{ctx.moveTo(x-2,y);ctx.quadraticCurveTo(x-1,y-2,x,y);ctx.lineTo(x+2,y-2);}ctx.stroke();}
  // Inked outlines are calculated from real coordinates, never from the concept map.
- if($('trees').checked){let half=Number($('waterWidth').value)/FT/2,density=Number($('density').value);for(const t of canopyCandidates.filter(t=>!treeHidden(t)&&t.rank<density*t.score&&distanceToCreek(t.x,t.y)>half+1.1).sort((a,b)=>a.rank-b.rank).slice(0,6500).sort((a,b)=>b.y-a.y)){if(homeRect&&inside(t.x,t.y,[homeRect]))continue;let x=(t.x-(m.x0-m.dx/2))/(m.dx*m.w)*w,y=(m.y1+m.dy/2-t.y)/(m.dy*m.h)*h;treeInk(ctx,x,y,Math.max(3.4,t.r*meter*.70),p.tree,t.seed,p.ink,p.wash);}}
+ if($('trees').checked){for(const t of visibleCanopy().sort((a,b)=>b.y-a.y)){let x=(t.x-(m.x0-m.dx/2))/(m.dx*m.w)*w,y=(m.y1+m.dy/2-t.y)/(m.dy*m.h)*h;treeInk(ctx,x,y,Math.max(3.4,t.r*meter*.70),p.tree,t.seed,p.ink,p.wash);}}
  if(asCanvas)return c;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return tex;}
 function updatePaper(){atlasDirty=true;}
 function markPaper(){paperDirty=true;if(isPaper()&&model)updatePaper();}
@@ -77,7 +78,7 @@ function drawAtlasDetails(ctx,w,h,p){
  // Scale uses two projected ground points at the camera target. It is local, not a survey scale under perspective.
  const xx=model.cx+controls.target.x,yy=model.cy-controls.target.z;if(xx>model.x0&&xx<model.x0+(model.w-1)*model.dx&&yy<model.y1&&yy>model.y1-(model.h-1)*model.dy){let ft=100,px=0;for(let f of [50,100,200,500]){let A=project(xx,yy),B=project(xx+f/FT*Math.cos(a),yy+f/FT*Math.sin(a));let d=Math.hypot(B[0]-A[0],B[1]-A[1]);if(d>=30&&d<=Math.min(w*.28,145)){ft=f;px=d;break;}}if(px){let x=w-36-px,y=h-55;ctx.save();ctx.fillStyle='#eed8a9e6';ctx.fillRect(x-10,y-18,px+20,35);ctx.strokeStyle=p.ink;ctx.strokeRect(x-10,y-18,px+20,35);for(let i=0;i<4;i++){ctx.fillStyle=i%2?'#e8cc95':p.ink;ctx.fillRect(x+i*px/4,y,px/4,5);}ctx.strokeRect(x,y,px,5);ctx.fillStyle=p.ink;ctx.font='italic 10px Georgia';ctx.textAlign='center';ctx.fillText(ft+' ft · approx.',x+px/2,y-7);ctx.restore();}}
 }
-function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource=p?'url(\"'+atlasArt[key]+'\")':'none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=p.title;$('paperTitle').querySelector('em').textContent=p.sub;}}
+function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource='none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=p.title;$('paperTitle').querySelector('em').textContent=p.sub;}}
 
 
 function washRamp(delta){
