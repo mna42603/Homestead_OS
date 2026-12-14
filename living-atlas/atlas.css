@@ -168,3 +168,5 @@ body.sample aside,.sample #view .overlay,.sample #view .bottom,.sample #view #gp
 .sample #view #atlasTools{bottom:14%;right:5%}
 @media(max-width:680px){.sample nav{order:3;width:100%}.sample nav button{flex:1}
 .sample header strong{font-size:16px}.sample header button{padding:5px 7px;font-size:13px}}
+
+.sampleLink{display:block;margin-top:16px;color:inherit;text-decoration:underline;text-underline-offset:4px;font-size:.9rem} input[type=file]{max-width:100%;font-size:.8rem}

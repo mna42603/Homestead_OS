@@ -11,4 +11,4 @@ const html=read('index.html')
     if(path==='paper.js') js=js.replace("$('atlasReference').hidden=!isPaper()","$('atlasReference').hidden=true");
     return '<script>\n'+js+'\n</script>';
   }).replace('</head>','<style>#atlasReference{display:none!important}</style></head>');
-writeFileSync(process.argv[2] || 'Haven-Creek-Atlas.html',html);
+writeFileSync(process.argv[2] || 'Living-Atlas.html',html);

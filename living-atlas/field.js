@@ -1,11 +1,11 @@
 'use strict';
 // Field mapping uses WGS84 GeoJSON and projects to the same UTM CRS as the parcel.
-const FIELD_CRS='+proj=utm +zone=15 +datum=NAD83 +units=m +no_defs';
+// Preserve WGS84 assets across property-specific metric projections.
 let assets=[],draft=[],draftKind=null,fieldGroup=null,gpsFix=null,gpsWatch=null,walking=false,mapMode=false;
 const fieldIds=['gpsStart','mapAdd','exportAssets','importAssets','gpsQuick'];
 const fieldColors={'Gate':0xffb74d,'Fence':0xffc978,'Water hydrant':0x42d8ff,'Water line':0x42d8ff,'Electrical line':0xffeb55,'Building':0xf2f2dc,'Pasture':0x8be377,'Tree':0x65d47e,'Trail':0xebad84,'Creek feature':0x54caff,'ATV trail':0xc89a66,'Zipline':0xf8cf72,'Treehouse':0xcba275,'Bridge':0xbc946b,'Creek crossing':0x7ab6bb,'Spring':0x4ec9dc,'Planned clearing':0xb1ce8b,'Other':0xecb9f5};
-function toGrid(c){if(!window.proj4)throw Error('Coordinate projection library unavailable. Reopen with internet access.');return proj4('EPSG:4326',FIELD_CRS,c);}
-function toLonLat(c){if(!window.proj4)throw Error('Coordinate projection library unavailable.');return proj4(FIELD_CRS,'EPSG:4326',c);}
+function toGrid(c){if(!window.proj4)throw Error('Coordinate projection library unavailable. Reopen with internet access.');return proj4('EPSG:4326',projectionFor(model?.sr??SR),c);}
+function toLonLat(c){if(!window.proj4)throw Error('Coordinate projection library unavailable.');return proj4(projectionFor(model?.sr??SR),'EPSG:4326',c);}
 function validCoord(c){return Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;}
 function withinTerrain(c){let [x,y]=toGrid(c),m=model;return x>=m.x0&&x<=m.x0+(m.w-1)*m.dx&&y<=m.y1&&y>=m.y1-(m.h-1)*m.dy;}
 function fieldKey(){return 'haven-field-v1-'+model.parcel;}

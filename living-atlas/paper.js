@@ -1,9 +1,9 @@
 'use strict';
 // Parchment cartography uses the same DEM and coordinates. Artwork is only opened in the reference dialog.
 const paperStyles={
- asia:{paper:[241,216,163],ink:'#51463a',wash:'#79826a',water:'#657f80',frame:'#796047',title:'Haven Creek Farm',sub:'The ink-wash atlas',ornament:'雲',tree:'pine'},
- greek:{paper:[242,211,151],ink:'#674326',wash:'#92915a',water:'#658b92',frame:'#82532d',title:'Haven Creek Farm',sub:'The classical atlas',ornament:'❧',tree:'olive'},
- fantasy:{paper:[235,207,158],ink:'#493421',wash:'#71815b',water:'#748b85',frame:'#705134',title:'Haven Creek Farm',sub:'An atlas of the homestead',ornament:'✧',tree:'oak'}
+ asia:{paper:[241,216,163],ink:'#51463a',wash:'#79826a',water:'#657f80',frame:'#796047',title:'Living Atlas',sub:'The ink-wash atlas',ornament:'雲',tree:'pine'},
+ greek:{paper:[242,211,151],ink:'#674326',wash:'#92915a',water:'#658b92',frame:'#82532d',title:'Living Atlas',sub:'The classical atlas',ornament:'❧',tree:'olive'},
+ fantasy:{paper:[235,207,158],ink:'#493421',wash:'#71815b',water:'#748b85',frame:'#705134',title:'Living Atlas',sub:'An atlas of the homestead',ornament:'✧',tree:'oak'}
 };
 const isPaper=()=>Object.hasOwn(paperStyles,$('theme').value);
 const atlasArt={"asia":"art/asia.webp","greek":"art/greek.webp","fantasy":"art/fantasy.webp"};
@@ -78,7 +78,7 @@ function drawAtlasDetails(ctx,w,h,p){
  // Scale uses two projected ground points at the camera target. It is local, not a survey scale under perspective.
  const xx=model.cx+controls.target.x,yy=model.cy-controls.target.z;if(xx>model.x0&&xx<model.x0+(model.w-1)*model.dx&&yy<model.y1&&yy>model.y1-(model.h-1)*model.dy){let ft=100,px=0;for(let f of [50,100,200,500]){let A=project(xx,yy),B=project(xx+f/FT*Math.cos(a),yy+f/FT*Math.sin(a));let d=Math.hypot(B[0]-A[0],B[1]-A[1]);if(d>=30&&d<=Math.min(w*.28,145)){ft=f;px=d;break;}}if(px){let x=w-36-px,y=h-55;ctx.save();ctx.fillStyle='#eed8a9e6';ctx.fillRect(x-10,y-18,px+20,35);ctx.strokeStyle=p.ink;ctx.strokeRect(x-10,y-18,px+20,35);for(let i=0;i<4;i++){ctx.fillStyle=i%2?'#e8cc95':p.ink;ctx.fillRect(x+i*px/4,y,px/4,5);}ctx.strokeRect(x,y,px,5);ctx.fillStyle=p.ink;ctx.font='italic 10px Georgia';ctx.textAlign='center';ctx.fillText(ft+' ft · approx.',x+px/2,y-7);ctx.restore();}}
 }
-function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource='none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=p.title;$('paperTitle').querySelector('em').textContent=p.sub;}}
+function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource='none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=model?.sample?'Sample Valley':(model?.name||p.title);$('paperTitle').querySelector('em').textContent=p.sub;}}
 
 
 function washRamp(delta){

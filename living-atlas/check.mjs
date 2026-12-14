@@ -58,3 +58,18 @@ for(const key of ['asia','greek','fantasy']){
 evaluate('canopyCandidates=[]');
 assert.equal(evaluate('visibleCanopy().length'),0);
 console.log('Style switching and canopy consistency passed');
+
+// Synthetic properties only: test import parsing and coordinate zone selection.
+const polygon=(lon,lat)=>({type:'Polygon',coordinates:[[[lon,lat],[lon+.001,lat],[lon+.001,lat+.001],[lon,lat+.001],[lon,lat]]]});
+for(const [lon,lat,zone] of [[-122,38,10],[-94,36,15],[-75,40,18]]) {
+  const p=polygon(lon,lat);
+  assert.equal(context.boundaryZone(context.readBoundaryPolygon(p)),zone);
+  assert.match(context.projectionFor(32600+zone),new RegExp('zone='+zone+' '));
+  assert.equal(context.readBoundaryPolygon({type:'FeatureCollection',features:[{type:'Feature',geometry:p}]}).length,1);
+}
+assert.throws(()=>context.readBoundaryPolygon({type:'Point',coordinates:[0,0]}));
+assert.throws(()=>context.readBoundaryPolygon({type:'Polygon',coordinates:[[[0,0],[1,0],[1,1],[0,1]]]}));
+assert.throws(()=>context.readBoundaryPolygon({...polygon(-94,36),crs:{}}));
+assert.throws(()=>context.readBoundaryPolygon(polygon(10,-30)));
+assert.match(context.projectionFor(26915),/datum=NAD83/);
+console.log('Synthetic boundary parsing, UTM zones and legacy CRS passed');

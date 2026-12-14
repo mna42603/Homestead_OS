@@ -39,7 +39,7 @@ function sampleLandscape(){
 }
 function openSample(){
   document.body.className='sample';
-  document.title='Haven Creek • Sample landscape';
+  document.title='Living Atlas · Sample landscape';
   document.querySelector('header').innerHTML=`
     <strong>Sample landscape</strong>
     <nav aria-label="Map style"><button data-style="asia">Ink wash</button>
