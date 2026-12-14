@@ -44,7 +44,7 @@ function openSample(){
     <strong>Sample landscape</strong>
     <nav aria-label="Map style"><button data-style="asia">Ink wash</button>
     <button data-style="greek">Greek</button><button data-style="fantasy">Fantasy</button></nav>
-    <button id="actual">Open farm map ↗</button>`;
+    <button id="actual">Set up your property ↗</button>`;
   $('actual').onclick=()=>{location.hash='farm';location.reload();};
   const choices=document.querySelectorAll('[data-style]');
   function choose(key){

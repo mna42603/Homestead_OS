@@ -18,6 +18,6 @@ The same sample landscape is shown three ways. Follow the trail across Willow Cr
 
 ## Interactive test
 
-Download the living-atlas branch as a ZIP, extract it and open **living-atlas/test.html** in Chrome or Edge. Switch styles, drag to pan and scroll or pinch to zoom. Use **Open farm map** to leave the sample, then **Load actual property** to request GIS data online. The sample never saves changes to your farm.
+Download the living-atlas branch as a ZIP, extract it and open **living-atlas/test.html** in Chrome or Edge. Switch styles, drag to pan and scroll or pinch to zoom. Use **Set up your property** to leave the sample. For real property imports, serve the directory on localhost or private HTTPS, then use **Load actual property** to request GIS data online. The sample never saves changes to your farm.
 
-For a portable single-file copy, run `node living-atlas/portable.mjs` locally. Keep the resulting HTML private because it includes the farm map settings.
+For a portable single-file copy, run `node living-atlas/portable.mjs` locally. The generated HTML includes the sample map and property setup, not a default real parcel. Keep any separately exported real property data private.
