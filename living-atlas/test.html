@@ -1,4 +1,851 @@
-<!doctype html><html lang="en"><meta charset="utf-8">
-<title>Haven Creek • Style test</title>
-<meta http-equiv="refresh" content="0; url=index.html#sample">
-<a href="index.html#sample">Open the illustrated sample</a></html>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Living Atlas · Property digital twin</title>
+<style>
+:root{color-scheme:dark;--bg:#202923;--panel:#28372e;--line:#46574a;--cream:#f3e8d2;--muted:#b9c5b6;--gold:#e6be78}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:15px system-ui,sans-serif}
+header{height:auto;min-height:70px;display:flex;align-items:center;justify-content:space-between;padding:13px 22px;border-bottom:1px solid var(--line);gap:12px}
+h1{font:25px Georgia,serif;margin:0}
+small{color:var(--muted)}
+.shell{display:grid;grid-template-columns:310px 1fr;height:calc(100dvh - 74px);min-height:510px}
+aside{overflow:auto;background:var(--panel);padding:20px;border-right:1px solid var(--line)}
+h2{font:18px Georgia,serif;margin:20px 0 8px}
+h2:first-child{margin-top:0}
+p{line-height:1.5;margin:8px 0}
+label{display:block;margin:12px 0 6px}
+input,button,select{font:inherit}
+input[type=text],select{width:100%;background:#19251e;border:1px solid var(--line);color:var(--cream);padding:10px;border-radius:7px}
+button{border:1px solid var(--line);background:#35473a;color:var(--cream);padding:10px 13px;border-radius:7px;cursor:pointer;min-height:42px}
+button:hover{background:#435a47}
+button.primary{background:var(--gold);color:#21291f;font-weight:700;width:100%;margin-top:12px}
+button:disabled{opacity:.45;cursor:default}
+input[type=range]{width:100%;accent-color:var(--gold)}
+input[type=checkbox]{accent-color:var(--gold)}
+.buttons{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.stat b{font-variant-numeric:tabular-nums;text-align:right}
+.view{position:relative;min-width:0;min-height:360px;background:#1b2520;overflow:hidden}
+#scene{position:absolute;inset:0}
+canvas{display:block;touch-action:none}
+.overlay{position:absolute;top:16px;left:16px;right:16px;pointer-events:none;display:flex;justify-content:space-between;gap:8px}
+.chip{background:#1b2722e8;border:1px solid #566558;padding:8px 11px;border-radius:7px;font-size:12px;max-width:80%}
+.welcome{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:24px;text-align:center}
+.welcome div{max-width:430px}
+.welcome h2{font:30px Georgia,serif}
+.bottom{position:absolute;bottom:12px;left:12px;right:12px;pointer-events:none;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.bottom .chip{max-width:75%}
+#status{padding:10px;border-left:3px solid var(--gold);background:#1d2a22;overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+a{color:#e6be78}
+hr{border:0;border-top:1px solid var(--line);margin:20px 0}
+.fine{font-size:12px;color:var(--muted)}
+#pick{font-variant-numeric:tabular-nums}
+@media(max-width:720px){header{padding:12px;min-height:64px}
+h1{font-size:20px}
+.shell{display:flex;flex-direction:column;height:auto;min-height:0}
+.view{height:62dvh;min-height:350px;order:-1}
+aside{border:0;padding:15px}
+.bottom .chip{font-size:10px}
+.welcome h2{font-size:25px}
+}
+ 
+#fieldPanel{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:16px}
+#fieldPanel h2{margin-top:0}
+#fieldPanel button{width:100%}
+#fieldPanel .buttons button{width:auto}
+#assetList{max-height:260px;overflow:auto}
+ .assetRow{padding:8px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.assetRow button{min-height:36px;padding:6px;font-size:12px}
+#gpsQuick{position:absolute;right:12px;top:66px;pointer-events:auto;background:#243d34ef;border-color:#a9c9af}
+#gpsQuick:disabled{display:none}
+#gpsStatus{white-space:pre-wrap;overflow-wrap:anywhere}
+#assetNote{width:100%;background:#19251e;border:1px solid var(--line);color:var(--cream);padding:8px;border-radius:7px;font:inherit}
+ @media(max-width:720px){#gpsQuick{top:62px;right:8px}
+.view{position:sticky;top:0;z-index:2;height:48dvh;min-height:270px}
+#fieldPanel{scroll-margin-top:50dvh}
+}
+ 
+#paperLabels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none;z-index:1}
+#paperTitle{position:absolute;top:55px;left:22px;pointer-events:none;z-index:2;color:#503720;text-shadow:0 1px #f6dfad;font-family:Georgia,serif}
+#paperTitle strong{display:block;font-family:"URW Chancery L","Apple Chancery","Segoe Script",cursive,Georgia,serif;font-size:clamp(18px,3.2vw,36px);font-style:italic;letter-spacing:-.04em}
+#paperTitle em{font-size:12px;letter-spacing:.1em}
+#paperTitle[hidden]{display:none}
+#view[data-paper]:not([data-paper=""]) .chip{color:#523921;background:#ead4a9e8;border-color:#90704e;font-family:Georgia,serif}
+#view[data-paper]:not([data-paper=""]) #north{visibility:hidden}
+#view[data-paper]:not([data-paper=""])::after{content:"";position:absolute;inset:7px;border:3px double #785534a0;box-shadow:inset 0 0 28px #70441e33;pointer-events:none;z-index:2}
+#view[data-paper="greek"]::after{border:7px double #875b35;outline:1px solid #81502b;outline-offset:-10px}
+#view[data-paper="asia"]::after{border:2px solid #706052;box-shadow:inset 0 0 0 5px #8a674d20,inset 0 0 25px #6e523f33}
+#view[data-paper="fantasy"]::after{border:4px double #755234;box-shadow:inset 0 0 0 3px #aa7b4433,inset 0 0 30px #79533755}
+#view[data-paper]:not([data-paper=""]) .overlay,#view[data-paper]:not([data-paper=""]) .bottom{z-index:3}
+@media(max-width:720px){#paperTitle{top:47px;left:15px}
+#paperTitle em{font-size:9px}
+#paperTitle strong{font-size:20px}
+}
+
+
+#atlasFrame{display:none;position:absolute;inset:0;pointer-events:none;z-index:2;border:clamp(12px,2.1vw,30px) solid transparent;border-image-slice:36;border-image-repeat:stretch;box-shadow:inset 0 0 38px #56310a66}
+
+#view[data-paper]:not([data-paper=""]) #atlasFrame{display:block}
+#view[data-paper]:not([data-paper=""])::after{display:none}
+
+#paperTitle{top:48px;left:35px;max-width:65%;padding:8px 15px 10px;border-top:2px solid #694321;border-bottom:1px solid #694321;background:radial-gradient(ellipse,#efdbafea 15%,#ead2a3c9 55%,transparent 75%);text-align:center}
+
+#paperTitle strong{font-family:"Apple Chancery","URW Chancery L","Brush Script MT","Segoe Script",Georgia,serif;font-size:clamp(20px,3.7vw,47px);font-weight:500;line-height:1.05}
+#paperTitle em{font-size:11px;letter-spacing:.04em}
+#view[data-paper="fantasy"] #paperTitle{border-color:#75451c;color:#4e2b17}
+#view[data-paper="asia"] #paperTitle{border-color:#6a5034}
+#view[data-paper="greek"] #paperTitle{border:3px double #764923}
+
+#atlasReference{position:absolute;right:12px;top:45px;z-index:5;background:#f0d8a8;color:#4a301d;border:1px solid #8f6031;font:italic 13px Georgia;padding:5px 9px;min-height:32px;display:none}
+#view[data-paper]:not([data-paper=""]) #atlasReference{display:block}
+
+#atlasDialog{max-width:min(96vw,1180px);max-height:96dvh;padding:12px;background:#30251b;color:#f7e9cd;border:1px solid #a27b47;border-radius:10px;overflow:auto}
+#atlasDialog::backdrop{background:#0e0b08d9}
+#atlasDialog img{display:block;max-width:100%;max-height:79dvh;object-fit:contain;margin:auto}
+#atlasDialog .refHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+#atlasDialog p{font-size:13px;margin:6px 0}
+#atlasDialog button{min-height:36px}
+#view[data-paper]:not([data-paper=""]) .chip{background:#efdbb9d9;border:1px solid #977347}
+
+@media(max-width:720px){#paperTitle{top:42px;left:16px;padding:5px 8px}
+#paperTitle strong{font-size:21px}
+#paperTitle em{font-size:9px}
+#atlasReference{top:44px;right:8px;font-size:11px}
+#atlasFrame{border-width:12px}
+}
+
+
+/* V8: map-first layout; parchment is an independent north-up illustrated renderer. */
+header{min-height:64px;height:64px;padding:8px 16px}
+ .shell{height:calc(100dvh - 64px);min-height:0;grid-template-columns:300px minmax(0,1fr)}
+
+#livingAtlas{position:absolute;inset:0;width:100%;height:100%;display:none;touch-action:none;z-index:1;cursor:grab}
+#livingAtlas:active{cursor:grabbing}
+
+#view[data-paper]:not([data-paper=""]) #livingAtlas{display:block}
+#view[data-paper]:not([data-paper=""]) #scene{visibility:hidden}
+#view[data-paper]:not([data-paper=""]) #paperTitle,#view[data-paper]:not([data-paper=""]) #paperLabels{display:none!important}
+
+#view[data-paper]:not([data-paper=""]) #atlasFrame{z-index:3;border-width:clamp(11px,2vw,25px);opacity:.85}
+#view[data-paper]:not([data-paper=""]) .overlay{top:8px;left:8px;right:8px;z-index:4}
+#view[data-paper]:not([data-paper=""]) .bottom{z-index:4;bottom:7px}
+#view[data-paper]:not([data-paper=""]) .welcome{z-index:4;color:#523921}
+#view[data-paper]:not([data-paper=""]) #gpsQuick{top:8px;right:8px;z-index:5}
+#atlasReference{top:42px;right:8px;z-index:5;font-size:11px}
+#atlasTools{display:none;position:absolute;right:12px;bottom:49px;z-index:5;gap:3px}
+#view[data-paper]:not([data-paper=""]) #atlasTools{display:flex}
+#atlasTools button{background:#eddbb3f0;color:#51351f;border:1px solid #8e6b46;min-height:36px;padding:5px 12px}
+#panelToggle{min-height:36px;font-size:12px}
+body:not(.controls-open) .shell{grid-template-columns:minmax(0,1fr)}
+body:not(.controls-open) aside{display:none}
+
+@media(max-width:720px){header{height:60px;min-height:60px;padding:7px 12px}
+.shell,body:not(.controls-open) .shell{display:block;position:relative;height:calc(100dvh - 60px);overflow:hidden}
+.view{position:absolute;inset:0;height:100%;min-height:0;z-index:1}
+aside{position:absolute;left:0;top:0;bottom:0;width:min(90vw,330px);z-index:9;box-shadow:12px 0 36px #13231988;overflow:auto}
+#fieldPanel{scroll-margin-top:12px}
+#view[data-paper]:not([data-paper=""]) .bottom .chip:last-child{display:none}
+#view[data-paper]:not([data-paper=""]) #atlasFrame{border-width:11px}
+#atlasReference{top:44px}
+#view .overlay .chip{font-size:10px;max-width:65%}
+ }
+
+#atlasReference{position:static!important;display:block!important;margin:8px 0;width:100%;min-height:40px;text-align:center}
+#atlasReference[hidden]{display:none!important}
+#quickLoad{pointer-events:auto;max-width:230px}
+#view[data-paper]:not([data-paper=""]) #gpsQuick{top:37px;right:10px;font-size:11px;min-height:32px;padding:4px 8px}
+#view[data-paper]:not([data-paper=""]) .welcome div{background:#eedbb9ed;border:1px solid #967449;border-radius:8px;padding:18px;box-shadow:0 5px 20px #5f412722}
+#view[data-paper]:not([data-paper=""]) .welcome .fine{color:#745a3b}
+#atlasTools{bottom:75px}
+#atlasTools button{min-width:36px;padding:5px 8px;font-size:12px}
+
+body.sample{height:100dvh;display:flex;flex-direction:column}
+.sample header{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 14px;height:auto;min-height:0}
+.sample header strong{font:italic 19px Georgia,serif;color:#f6dfad}
+.sample nav{display:flex;gap:4px}
+.sample header button{width:auto;margin:0;padding:7px 12px;min-height:36px}
+.sample button[aria-pressed=true]{background:#f1d8a4;color:#302d20}
+body.sample .shell{flex:1;min-height:0;height:auto;display:block;position:relative}
+body.sample #view{position:absolute;inset:0;height:100%;min-height:0;width:100%}
+body.sample aside,.sample #view .overlay,.sample #view .bottom,.sample #view #gpsQuick{display:none!important}
+.sample #view #atlasTools{bottom:14%;right:5%}
+@media(max-width:680px){.sample nav{order:3;width:100%}.sample nav button{flex:1}
+.sample header strong{font-size:16px}.sample header button{padding:5px 7px;font-size:13px}}
+
+ .sampleLink{pointer-events:auto;display:block;margin-top:16px;color:inherit;text-decoration:underline;text-underline-offset:4px;font-size:.9rem} input[type=file]{max-width:100%;font-size:.8rem}
+
+/* Keep the map's title legible while controls are visible. */
+header h1{max-width:min(60vw,650px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sampleLink:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+#launchError{position:fixed;bottom:0;left:0;right:0;padding:12px;background:#fff1d9;color:#512b19;z-index:9999}#launchError[hidden]{display:none}</style></head><body><div id="launchError" role="alert" hidden></div><script>window.addEventListener('error',function(e){var x=document.getElementById('launchError');if(x){x.hidden=false;x.textContent='Living Atlas startup error: '+(e.message||'A required resource did not load.');}});</script><header><div><h1 id="propertyHeading">Living Atlas</h1><small>Property terrain explorer</small></div><button id="panelToggle" type="button" aria-expanded="false">Map controls</button></header><main class="shell"><aside><h2>Visual world</h2><label for="theme">Landscape style</label><select id="theme"><option value="real">Realistic aerial</option><option value="asia" selected>East Asian · ink-wash parchment</option><option value="greek">Ancient Greek · classical parchment</option><option value="fantasy">Middle-earth · quill-drawn parchment</option><option value="future">High-tech · silver &amp; glass</option><option value="tron">Tron-inspired · neon grid</option></select><p id="worldDescription" class="fine" aria-live="polite">Real aerial photography. Switch to a parchment atlas or a futuristic 3D world.</p><button id="atlasReference" type="button">View original artwork (concept)</button><h2>Property data</h2><p class="fine">Imported or county-mapped boundaries, USGS elevation and USDA aerial photography where available. The map includes at least 1,000 feet of real surrounding terrain beyond the parcel on every side. Nothing is drawn until real terrain arrives.</p><label for="propertyName">Property name</label><input id="propertyName" type="text" maxlength="100" placeholder="My property" autocomplete="off"><label for="propertySource">Boundary source</label><select id="propertySource"><option value="geojson" selected>Import GeoJSON boundary (US)</option><option value="benton">Benton County, Arkansas parcel lookup</option></select><label for="boundaryFile">WGS84 GeoJSON polygon (import mode)</label><input id="boundaryFile" type="file" accept=".geojson,.json,application/geo+json"><label for="parcel">Parcel ID (Benton County only)</label><input id="parcel" type="text" autocomplete="off" placeholder="00-00000-000"><button class="primary" id="load">Load actual property</button><p class="fine">Internet required. Imported boundaries stay in this browser; the surrounding map extent is sent to USGS services. County lookup also sends the parcel ID to county GIS. Re-select the same boundary file to restore saved edits.</p><div id="status" role="status">Ready to request property data.</div><section id="fieldPanel"><h2>Field mapping · digital twin</h2><p class="fine">Capture GPS locations on your phone, or tap the map. Nothing is sent to a cloud database. Export a backup before clearing browser data.</p><label><input id="showAssets" type="checkbox" checked> Show mapped assets</label><label for="assetType">Asset type</label><select id="assetType"><option>Gate</option><option>Fence</option><option>Water hydrant</option><option>Water line</option><option>Electrical line</option><option>Building</option><option>Pasture</option><option>Tree</option><option>Trail</option><option>Creek feature</option><option>ATV trail</option><option>Zipline</option><option>Treehouse</option><option>Bridge</option><option>Creek crossing</option><option>Spring</option><option>Planned clearing</option><option>Other</option></select><label for="assetName">Name</label><input id="assetName" type="text" placeholder="e.g. North pasture gate" maxlength="100"><label for="assetNote">Notes (optional)</label><textarea id="assetNote" rows="2" maxlength="1000"></textarea><label for="assetShape">Geometry</label><select id="assetShape"><option value="Point">Point · one location</option><option value="LineString">Line · fence, pipe, trail</option><option value="Polygon">Area · pasture, building</option></select><button id="gpsStart" disabled class="primary">Enable phone GPS</button><p id="gpsStatus" class="fine" role="status">Load the parcel before capturing.</p><div class="buttons"><button id="gpsAdd" disabled>Capture GPS point</button><button id="mapAdd" disabled>Tap map to add</button><button id="gpsWalk" disabled>Start walk</button><button id="undoPoint" disabled>Undo last point</button></div><p class="fine" id="draftStatus">No draft points.</p><div class="buttons"><button id="saveAsset" disabled>Save asset</button><button id="cancelAsset" disabled>Discard draft</button></div><p class="fine" id="assetStatus" role="status">GPS accuracy is reported by the phone; not survey-grade. Lines are recorded only while the page stays active.</p><div id="assetList"></div><div class="buttons"><button id="exportAssets" disabled>Export GeoJSON</button><button id="importAssets" disabled>Import GeoJSON</button></div><input id="assetFile" type="file" accept=".geojson,.json,application/geo+json" hidden><p class="fine">For dependable phone GPS, host privately on HTTPS and allow location access. Data is local to this browser; export/import transfers it between devices.</p></section><h2>Our home</h2><label><input id="showHome" type="checkbox" checked disabled> Show placed house</label><div class="buttons"><button id="placeHome" disabled>Place house</button><button id="removeHome" disabled>Remove house</button></div><label for="houseHeight">Wall height (feet, estimated)</label><input id="houseHeight" type="range" min="8" max="20" step="1" value="10" disabled><p id="houseStatus" class="fine">Load the aerial map, then mark three adjacent roof corners. Placement and roof shape are editable estimates.</p><h2>Map layers</h2><label for="surface">Surface</label><select id="surface" disabled><option value="aerial">Aerial photography</option><option value="relief">Elevation colors</option></select><label><input id="boundary" type="checkbox" checked disabled> Property boundary</label><label><input id="contours" type="checkbox" checked disabled> Topographic contours</label><label for="interval">Contour interval</label><select id="interval" disabled><option value="5">5 feet</option><option value="10" selected>10 feet</option><option value="20">20 feet</option></select><label for="exag">Vertical scale <span id="exval">1.0×</span></label><input id="exag" type="range" min="1" max="3" value="1" step="0.25" disabled><h2>Living landscape</h2><section id="treeEditor"><label>Landscape scenario<select id="treeScenario"><option value="existing">Existing canopy</option><option value="planned">Proposed changes</option></select></label><label>Removal radius (feet)<input id="treeRadius" type="range" min="5" max="100" value="20"></label><div class="buttons"><button id="treeSingle">Remove tree</button><button id="treeBrush">Clear circle</button><button id="treeUndo">Undo</button><button id="treeRedo">Redo</button></div><p id="treeEditStatus" class="fine">Load the property to plan canopy changes. Original imagery remains unchanged.</p><button id="treeExport">Export landscape plan</button></section><label><input id="trees" type="checkbox" checked disabled> 3D woodland canopy (estimated)</label><p id="treeStatus" class="fine" role="status">Waiting for aerial imagery.</p><label for="density">Tree density</label><input id="density" type="range" min="0.15" max="1.5" step="0.05" value="1" disabled><label><input id="water" type="checkbox" checked disabled> Animated creek</label><p id="waterStatus" class="fine" role="status">Waiting for mapped hydrography.</p><label for="waterWidth">Visual creek width · <span id="widthVal">12 ft</span></label><input id="waterWidth" type="range" min="3" max="60" step="1" value="12" disabled><label for="speed">Visual flow speed · <span id="speedVal">1.0×</span></label><input id="speed" type="range" min="0.1" max="3" step="0.1" value="1" disabled><label><input id="pause" type="checkbox" disabled> Pause water animation</label><div class="buttons"><button id="trace" disabled>Trace creek</button><button id="finishTrace" disabled>Finish trace</button><button id="reverseFlow" disabled>Reverse flow</button><button id="restoreFlow" disabled>Restore GIS</button></div><p class="fine">Tree locations are estimated from aerial colors and texture; heights and species are illustrative. Creek animation follows USGS mapped centerlines or your trace, not a hydraulic simulation. It does not indicate actual wetness, depth or current speed.</p><h2>View controls</h2><div class="buttons"><button id="reset" disabled>Oblique</button><button id="top" disabled>Top down</button><button id="measure" disabled>Measure</button><button id="clear" disabled>Clear</button></div><h2>Terrain statistics</h2><div class="stat"><span>GIS acreage</span><b id="acre">—</b></div><div class="stat"><span>Minimum elevation*</span><b id="low">—</b></div><div class="stat"><span>Maximum elevation*</span><b id="high">—</b></div><div class="stat"><span>Elevation range*</span><b id="range">—</b></div><div class="stat"><span>DEM sample spacing</span><b id="spacing">—</b></div><p class="fine">*Sampled within supplied property boundary. Sample spacing is not the native LiDAR resolution. Not a legal survey or engineering-grade analysis.</p><hr><p class="fine">Sources: <a href="https://gis.bentonvillear.com/arcgis/rest/services/Base_map/Benton_County_Data/FeatureServer/2" target="_blank" rel="noreferrer">Benton County tax parcels (county mode only)</a>, <a href="https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer" target="_blank" rel="noreferrer">USGS 3DEP</a>, <a href="https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer" target="_blank" rel="noreferrer">USGS / USDA NAIP</a>. <a href="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6" target="_blank" rel="noreferrer">USGS stream centerlines</a>. <a href="https://gis.bentonvillear.com/arcgis/rest/services/Electric_System/Catalyst_BaseMap/MapServer/4" target="_blank" rel="noreferrer">Benton County building footprints (county mode only)</a>. House is an estimated 3D barndominium on a user-confirmed or selected mapped footprint. Other buildings remain aerial textures. Tree meshes and water appearance are illustrative overlays on real terrain.</p></aside><section class="view" id="view"><div id="scene"></div><canvas id="livingAtlas" aria-label="Interactive illustrated map of the farm and surrounding landscape"></canvas><div id="atlasTools"><button id="atlasMinus" aria-label="Zoom out">−</button><button id="atlasFit" aria-label="Fit farm with surrounding terrain">Farm</button><button id="atlasArea" aria-label="Show wider surrounding area">Area</button><button id="atlasPlus" aria-label="Zoom in">+</button></div><div id="atlasFrame" aria-hidden="true"></div><canvas id="paperLabels" aria-hidden="true"></canvas><div id="paperTitle" hidden><strong>Living Atlas</strong><em></em></div><div class="welcome" id="welcome"><div><h2>The real lay of the land</h2><p>Name your property and import its boundary or enter a supported county parcel ID in Map controls.</p><p class="fine">The illustrated atlas is drawn from actual parcel and elevation data, not the concept artwork.</p><button id="quickLoad" class="primary">Set up your property</button><a class="sampleLink" href="#sample" onclick="location.hash='sample';location.reload();return false">Explore an illustrated sample landscape</a></div></div><div class="overlay"><div class="chip" id="mode">Awaiting verified GIS data</div><div class="chip" id="north">N ↑</div></div><button id="gpsQuick" disabled>Field mapping</button><div class="bottom"><div class="chip" id="pick">Drag to orbit · scroll/pinch to zoom · right drag/two fingers to pan</div><div class="chip">USGS / USDA / County GIS</div></div></section></main><dialog id="atlasDialog"><div class="refHead"><strong>Original style mockup</strong><button id="closeAtlas" type="button">Return to live map</button></div><img id="atlasArt" alt="Original illustrated style concept"><p>Concept art only — its geography, buildings and scale are not your surveyed property. The live map uses actual GIS coordinates.</p></dialog>
+
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), FT=3.280839895;
+let SR=26915;
+const PAR='https://gis.bentonvillear.com/arcgis/rest/services/Base_map/Benton_County_Data/FeatureServer/2/query', DEM='https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage', IMG='https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage';
+const ui=['surface','boundary','contours','interval','exag','reset','top','measure','clear'];
+let renderer,scene,camera,controls,group,mesh,edge,contour,texture,relief,photoMat,ray,model,measureGroup,points=[],measureOn=false,down;
+const status=s=>$('status').textContent=s, url=(base,params)=>base+'?'+new URLSearchParams(params);
+async function get(u){const r=await fetch(u,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error('GIS request failed (HTTP '+r.status+')');return r;}
+async function json(u){const d=await (await get(u)).json();if(d.error)throw Error(d.error.message);return d;}
+// Reject malformed or incorrectly projected county geometry before building terrain.
+function validateParcelGeometry(data){
+  const wkid=data.spatialReference?.latestWkid ?? data.spatialReference?.wkid;
+  if(wkid!==SR)throw Error('County polygon coordinate reference is missing or does not match EPSG:'+SR+'.');
+  const rings=data.features?.[0]?.geometry?.rings;
+  if(!Array.isArray(rings)||!rings.length)throw Error('County did not return a polygon.');
+  for(const ring of rings){
+    if(!Array.isArray(ring)||ring.length<4||ring.some(p=>!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])||p[0]<100000||p[0]>900000||p[1]<0||p[1]>10000000))throw Error('Malformed parcel ring or invalid UTM coordinates.');
+    const a=ring[0],b=ring[ring.length-1];
+    if(a[0]!==b[0]||a[1]!==b[1])throw Error('County polygon ring is not closed.');
+  }
+  return rings;
+}
+// Local metric projection and property identity are independent of rendering.
+function readBoundaryPolygon(input){
+  if(input?.crs)throw Error('Use RFC 7946 WGS84 longitude/latitude GeoJSON, without a custom CRS.');
+  if(input?.type==='FeatureCollection'){
+    if(input.features?.length!==1)throw Error('Import exactly one polygon feature.');
+    input=input.features[0];
+  }
+  if(input?.crs)throw Error('Custom GeoJSON CRS is not supported.');
+  if(input?.type==='Feature')input=input.geometry;
+  if(input?.crs||input?.type!=='Polygon'||!Array.isArray(input.coordinates)||!input.coordinates.length)throw Error('Expected one WGS84 GeoJSON Polygon (MultiPolygon is not yet supported).');
+  let count=0;
+  for(const ring of input.coordinates){
+    if(!Array.isArray(ring)||ring.length<4||(count+=ring.length)>20000)throw Error('Invalid boundary ring or more than 20,000 vertices.');
+    if(ring.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)||p[0]<-180||p[0]>180||p[1]<0||p[1]>84))throw Error('Expected 2D longitude/latitude coordinates in the northern UTM region.');
+    if(ring[0][0]!==ring.at(-1)[0]||ring[0][1]!==ring.at(-1)[1])throw Error('Boundary ring must be closed.');
+  }
+  const lons=input.coordinates.flat().map(p=>p[0]);
+  if(Math.max(...lons)-Math.min(...lons)>3)throw Error('Boundary spans too much longitude for a local UTM map.');
+  return input.coordinates;
+}
+function boundaryZone(rings){
+  const lons=rings[0].map(p=>p[0]),mid=(Math.min(...lons)+Math.max(...lons))/2;
+  return Math.max(1,Math.min(60,Math.floor((mid+180)/6)+1));
+}
+function projectionFor(sr=SR){
+  if(sr===26915)return '+proj=utm +zone=15 +datum=NAD83 +units=m +no_defs';
+  if(sr>=32601&&sr<=32660)return '+proj=utm +zone='+(sr-32600)+' +datum=WGS84 +units=m +no_defs';
+  throw Error('Unsupported local projection.');
+}
+function signedRingArea(r){const [ox,oy]=r[0];return r.reduce((sum,p,i)=>{const q=r[(i+1)%r.length];return sum+(p[0]-ox)*(q[1]-oy)-(q[0]-ox)*(p[1]-oy);},0)/2;}
+async function importPropertyBoundary(file){
+  if(!file)throw Error('Choose a GeoJSON property boundary file.');
+  if(file.size>2000000)throw Error('Boundary file exceeds 2 MB.');
+  const geographic=readBoundaryPolygon(JSON.parse(await file.text()));
+  const sr=32600+boundaryZone(geographic);
+  if(!window.proj4)throw Error('Coordinate projection library unavailable.');
+  const rings=geographic.map((r,i)=>{
+    const projected=r.map(p=>proj4('EPSG:4326',projectionFor(sr),p));
+    if(projected.some(p=>!p.every(Number.isFinite)))throw Error('Boundary projection failed.');
+    const area=signedRingArea(projected);
+    if(!area)throw Error('Boundary contains a zero-area ring.');
+    return (area>0)===(i===0)?projected:projected.reverse();
+  });
+  if(!globalThis.crypto?.subtle)throw Error('Boundary import requires localhost or HTTPS.');
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(geographic)));
+  const id='geojson-'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+  return {rings,sr,id,source:'geojson'};
+}
+async function selectProperty(){
+  if($('propertySource').value==='geojson')return importPropertyBoundary($('boundaryFile').files?.[0]);
+  const id=$('parcel').value.trim();
+  if(!/^\d{2}-\d{5}-\d{3}$/.test(id))throw Error('Enter a Benton County parcel ID in the form 00-00000-000.');
+  SR=26915;
+  status('Requesting the county parcel polygon…');
+  const data=await json(url(PAR,{f:'json',where:"PARCELID = '"+id+"'",outFields:'PARCELID',returnGeometry:'true',outSR:SR}));
+  if(data.features?.length!==1)throw Error('Expected exactly one matching county parcel; found '+(data.features?.length||0)+'.');
+  return {rings:validateParcelGeometry(data),sr:SR,id,source:'benton'};
+}
+function acresOf(rings){return Math.abs(rings.reduce((sum,r)=>sum+r.reduce((a,p,i)=>{let q=r[(i+1)%r.length];return a+p[0]*q[1]-q[0]*p[1]},0)/2,0))/4046.8564224;}
+function inside(x,y,rings){let yes=false;for(const ring of rings){for(let i=0,j=ring.length-1;i<ring.length;j=i++){let a=ring[i],b=ring[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])yes=!yes;}}return yes;}
+function limits(rings){let xs=[],ys=[];for(const r of rings)for(const p of r){xs.push(p[0]);ys.push(p[1]);}return [Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];}
+// UTM meters. Request at least 1,000 ft beyond every parcel edge, with extra
+// coverage for the tall phone atlas or wide desktop atlas when necessary.
+const CONTEXT_M=1000/FT, FOCUS_M=300/FT;
+function expandedExtent(bb,aspect=1){let [x0,y0,x1,y1]=bb,bw=x1-x0,bh=y1-y0;aspect=Math.max(.3,Math.min(3,aspect));let focusW=bw+2*FOCUS_M,focusH=bh+2*FOCUS_M;let w=Math.max(bw+2*CONTEXT_M,focusW*1.06,focusH*aspect*1.06),h=Math.max(bh+2*CONTEXT_M,focusH*1.06,focusW/aspect*1.06);let cx=(x0+x1)/2,cy=(y0+y1)/2;return [cx-w/2,cy-h/2,cx+w/2,cy+h/2];}
+function atlasWindow(w,h){let border=Math.max(13,Math.min(w,h)*.035),compact=w<600,top=Math.min(h*.19,compact?116:135)+12,bot=h-Math.min(70,h*.13)-12;return {border,top,bot,width:Math.max(1,w-2*border-10),height:Math.max(1,bot-top)};}
+function init(){if(renderer)return;if(!window.THREE||!window.GeoTIFF||!THREE.OrbitControls)throw Error('Rendering libraries could not load. Open this file in an internet-connected Chrome or Edge browser.');scene=new THREE.Scene();scene.background=new THREE.Color(0x26382e);camera=new THREE.PerspectiveCamera(43,1,.1,50000);renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=THREE.sRGBEncoding;$('scene').appendChild(renderer.domElement);controls=new THREE.OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-.025;controls.minDistance=12;controls.maxDistance=15000;ray=new THREE.Raycaster();scene.add(new THREE.HemisphereLight(0xffffff,0x526449,.9));const sun=new THREE.DirectionalLight(0xfff0d6,.55);sun.position.set(-1,2,-1);scene.add(sun);function size(){let v=$('view');renderer.setSize(v.clientWidth,v.clientHeight);camera.aspect=v.clientWidth/v.clientHeight;camera.updateProjectionMatrix();}new ResizeObserver(size).observe($('view'));size();renderer.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);renderer.domElement.addEventListener('pointerup',pick);function animate(now=0){requestAnimationFrame(animate);natureFrame(now);controls.update();if(!isPaper())renderer.render(scene,camera);paperFrame(now);if(model){const a=controls.getAzimuthalAngle()*180/Math.PI;$('north').textContent='N '+Math.round((a+360)%360)+'° orbit';}}animate();}
+function dispose(obj){obj.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){let a=Array.isArray(o.material)?o.material:[o.material];a.forEach(m=>m.dispose());}});}
+function resetModel(){$('paperTitle').hidden=true;if(group){scene.remove(group);dispose(group);}if(texture)texture.dispose();resetNature();resetHome();resetField();originalCreek=[];texture=null;group=null;edge=contour=mesh=measureGroup=null;model=null;points=[];measureOn=false;$('measure').textContent='Measure';ui.forEach(i=>$(i).disabled=true);for(const k of ['acre','low','high','range','spacing'])$(k).textContent='—';$('welcome').style.display='grid';$('mode').textContent='Awaiting verified GIS data';}
+function heightAt(x,y){const m=model,u=(x-m.x0)/m.dx,v=(m.y1-y)/m.dy;let i=Math.max(0,Math.min(m.w-2,Math.floor(u))),j=Math.max(0,Math.min(m.h-2,Math.floor(v))),a=Math.max(0,Math.min(1,u-i)),b=Math.max(0,Math.min(1,v-j)),n=j*m.w+i;let q=m.data;return a+b<=1?q[n]+a*(q[n+1]-q[n])+b*(q[n+m.w]-q[n]):q[n+m.w+1]+(1-a)*(q[n+m.w]-q[n+m.w+1])+(1-b)*(q[n+1]-q[n+m.w+1]);}
+function point(x,y,h){let m=model;return new THREE.Vector3(x-m.cx,h-m.base,m.cy-y);}
+function view(top=false){if(isPaper())atlasReset();if(!model)return;let bb=limits(model.rings),d=Math.max((bb[2]-bb[0]+2*FOCUS_M)/Math.min(1,camera.aspect),bb[3]-bb[1]+2*FOCUS_M),mid=(model.max-model.base)*Number($('exag').value)/2;controls.target.set(0,mid,0);camera.position.set(top?0:d*.75,mid+d*(top?1.65:.85),top?.001:d*.95);controls.update();}
+function atlasView(){atlasReset();if(!model)return;const d=Math.max(model.dx*(model.w-1)/Math.min(1,camera.aspect),model.dy*(model.h-1)),mid=(model.max-model.base)*Number($('exag').value)/2;controls.target.set(0,mid,0);camera.position.set(0,mid+d*1.40,d*.54);controls.update();}
+function lines(coords,color,opacity=1){return new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(coords,3)),new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));}
+function buildBoundary(){let arr=[];for(const r of model.rings)for(let i=1;i<=r.length;i++){const a=r[i-1],b=r[i%r.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/Math.min(model.dx,model.dy)));let p;for(let j=0;j<=n;j++){let t=j/n,x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),q=point(x,y,heightAt(x,y)+.8);if(p)arr.push(p.x,p.y,p.z,q.x,q.y,q.z);p=q;}}edge=lines(arr,0xffd06d);group.add(edge);edge.visible=$('boundary').checked;}
+function triangleContour(a,b,c,step,out){const lo=Math.min(a[1],b[1],c[1]),hi=Math.max(a[1],b[1],c[1]);for(let h=Math.ceil(lo/step)*step;h<hi;h+=step){let hit=[];for(const [p,q] of [[a,b],[b,c],[c,a]]){if((p[1]<=h&&q[1]>h)||(q[1]<=h&&p[1]>h)){let t=(h-p[1])/(q[1]-p[1]);hit.push([p[0]+t*(q[0]-p[0]),h-model.base+.23,p[2]+t*(q[2]-p[2])]);}}if(hit.length===2)out.push(...hit[0],...hit[1]);}}
+function buildContours(){if(contour){group.remove(contour);dispose(contour);}let m=model,arr=[],step=Number($('interval').value)/FT;function v(i,j){return [m.x0+i*m.dx-m.cx,m.data[j*m.w+i],m.cy-(m.y1-j*m.dy)];}for(let j=0;j<m.h-1;j++)for(let i=0;i<m.w-1;i++){let a=v(i,j),b=v(i+1,j),c=v(i,j+1),d=v(i+1,j+1);triangleContour(a,b,c,step,arr);triangleContour(b,d,c,step,arr);}contour=lines(arr,0xfff1c9,.62);group.add(contour);contour.visible=$('contours').checked;}
+function makeMesh(){const m=model,vertices=[],uv=[],colors=[],idx=[];for(let j=0;j<m.h;j++)for(let i=0;i<m.w;i++){let z=m.data[j*m.w+i];vertices.push(m.x0+i*m.dx-m.cx,z-m.base,m.cy-(m.y1-j*m.dy));uv.push((i+.5)/m.w,1-(j+.5)/m.h);let t=(z-m.base)/Math.max(1,m.max-m.base),c=new THREE.Color();c.setHSL(.31-.22*t,.43,.30+.31*t);colors.push(c.r,c.g,c.b);if(i<m.w-1&&j<m.h-1){let a=j*m.w+i,b=a+1,c=a+m.w,d=c+1;idx.push(a,c,b,b,c,d);}}let geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();relief=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});mesh=new THREE.Mesh(geo,relief);group=new THREE.Group();scene.add(group);group.add(mesh);measureGroup=new THREE.Group();group.add(measureGroup);buildBoundary();buildContours();group.scale.y=Number($('exag').value);view();}
+function clearMeasure(){if(!measureGroup)return;for(const o of [...measureGroup.children]){measureGroup.remove(o);dispose(o);}points=[];$('pick').textContent='Drag to orbit · scroll/pinch to zoom · right drag/two fingers to pan';}
+function pick(e){if(!model||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;let r=renderer.domElement.getBoundingClientRect();ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),camera);let hit=ray.intersectObject(mesh)[0];if(!hit)return;let p=group.worldToLocal(hit.point.clone());handleGroundPick(p);}
+function handleGroundPick(p){if(treeEditMode&&model){editCanopy(p.x+model.cx,model.cy-p.z);return;}let h=p.y+model.base;if(mapMode){captureMap(p);return;}if(homePlacing){homePick(p);return;}if(tracing){tracePoints.push([p.x+model.cx,model.cy-p.z]);drawTrace();return;}if(!measureOn){$('pick').textContent='Ground elevation: '+(h*FT).toFixed(1)+' ft';return;}if(points.length===2)clearMeasure();points.push(p);let dot=new THREE.Mesh(new THREE.SphereGeometry(Math.max(1,model.dx*.7),12,8),new THREE.MeshBasicMaterial({color:0xffb34b}));dot.position.copy(p);dot.position.y+=.4;measureGroup.add(dot);if(points.length===1){$('pick').textContent='First point: '+(h*FT).toFixed(1)+' ft · choose second point';return;}let [a,b]=points,run=Math.hypot(b.x-a.x,b.z-a.z),rise=b.y-a.y;let coords=[];const n=Math.max(1,Math.ceil(run/Math.min(model.dx,model.dy)));let last;for(let i=0;i<=n;i++){let t=i/n,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,q=new THREE.Vector3(x,heightAt(x+model.cx,model.cy-z)-model.base+.65,z);if(last)coords.push(last.x,last.y,last.z,q.x,q.y,q.z);last=q;}measureGroup.add(lines(coords,0xffb34b));$('pick').textContent='Horizontal '+(run*FT).toFixed(1)+' ft · rise '+(rise*FT).toFixed(1)+' ft · grade '+(run>0?(100*rise/run).toFixed(1)+'%':'—');}
+async function load(){if($('load').disabled)return;$('load').disabled=true;try{init();resetModel();$('propertyHeading').textContent='Living Atlas';document.title='Living Atlas';let {rings,sr,id,source}=await selectProperty();SR=sr;let name=$('propertyName').value.trim()||'My property',ac=acresOf(rings);if(!Number.isFinite(ac)||ac<.001||ac>10000)throw Error('Invalid boundary area or outside supported size range (0.001–10,000 acres).');$('acre').textContent=ac.toFixed(2)+' acres';let win=atlasWindow($("view").clientWidth,$("view").clientHeight),[xmin,ymin,xmax,ymax]=expandedExtent(limits(rings),win.width/win.height);let width=xmax-xmin,height=ymax-ymin,step=Math.max(1,Math.max(width,height)/560),w=Math.max(2,Math.ceil(width/step)),h=Math.max(2,Math.ceil(height/step));let bbox=[xmin,ymin,xmax,ymax].join(',');status('Property boundary received ('+ac.toFixed(2)+' acres). Requesting USGS ground elevations for farm and surroundings…');let common={bbox,bboxSR:SR,imageSR:SR,adjustAspectRatio:'false',f:'image'};let resp=await get(url(DEM,{...common,size:w+','+h,format:'tiff',pixelType:'F32',renderingRule:JSON.stringify({rasterFunction:'None'}),interpolation:'RSP_BilinearInterpolation',noData:'-9999'}));let tiff=await GeoTIFF.fromArrayBuffer(await resp.arrayBuffer()),im=await tiff.getImage();let raw=await im.readRasters({samples:[0],interleave:true});w=im.getWidth();h=im.getHeight();let extent=im.getBoundingBox();if(extent.some(x=>!Number.isFinite(x))||Math.max(...extent.map((x,i)=>Math.abs(x-[xmin,ymin,xmax,ymax][i])))>5)throw Error('Elevation raster is not aligned to the requested parcel extent.');let dx=(extent[2]-extent[0])/w,dy=(extent[3]-extent[1])/h,x0=extent[0]+dx/2,y1=extent[3]-dy/2;let min=Infinity,max=-Infinity,lo=Infinity,hi=-Infinity,count=0;const no=im.getGDALNoData();for(let j=0;j<h;j++)for(let i=0;i<w;i++){let z=raw[j*w+i];if(!Number.isFinite(z)||z===no||z<-150||z>9000)throw Error('Missing or invalid elevation pixels. No substitute elevations generated.');min=Math.min(min,z);max=Math.max(max,z);if(inside(x0+i*dx,y1-j*dy,rings)){lo=Math.min(lo,z);hi=Math.max(hi,z);count++;}}if(!count)throw Error('No terrain samples inside the parcel.');model={parcel:id,name,source,sr,rings,w,h,dx,dy,x0,y1,cx:(extent[0]+extent[2])/2,cy:(extent[1]+extent[3])/2,base:min,max,data:raw};$('propertyHeading').textContent=name;document.title=name+' · Living Atlas';makeMesh();restoreHome();restoreField();applyTheme();$('welcome').style.display='none';$('low').textContent=(lo*FT).toFixed(1)+' ft';$('high').textContent=(hi*FT).toFixed(1)+' ft';$('range').textContent=((hi-lo)*FT).toFixed(1)+' ft';$('spacing').textContent=(dx*FT).toFixed(1)+' × '+(dy*FT).toFixed(1)+' ft';ui.forEach(i=>$(i).disabled=false);$('surface').value='relief';if(isPaper()){applyTheme();atlasView();}$('mode').textContent=(source==='benton'?'County GIS':'Imported boundary')+' + USGS 3DEP • bare earth';status('Real elevation loaded. Requesting aligned USDA aerial photography…');loadFootprints();const hydroPromise=loadHydro();try{let ratio=Math.min(4,2048/Math.max(w,h)),aw=Math.round(w*ratio),ah=Math.round(h*ratio);let aerial=await get(url(IMG,{...common,bbox:extent.join(','),size:aw+','+ah,format:'jpg',renderingRule:JSON.stringify({rasterFunction:'NaturalColor'})}));let blob=await aerial.blob();let object=URL.createObjectURL(blob);try{texture=await new THREE.TextureLoader().loadAsync(object);}finally{URL.revokeObjectURL(object);}texture.encoding=THREE.sRGBEncoding;texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);clearWorldTextures();photoMat=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});mesh.material=photoMat;$('surface').value='aerial';$('mode').textContent=(source==='benton'?'County GIS':'Imported boundary')+' + USGS 3DEP + USDA NAIP';status('Property and surrounding landscape loaded (at least 1,000 ft beyond every parcel edge). Compare the aerial view before using it for planning.');try{canopyCandidates=canopyScan(texture.image);$('trees').disabled=$('density').disabled=false;buildTrees();applyTheme();}catch(e){natureStatus('treeStatus','Canopy analysis unavailable: '+e.message);}applyTheme();}catch(e){$('surface').options[0].disabled=true;status('Real ground terrain loaded, but the aerial request failed: '+e.message+' . Elevation colors are shown instead.');natureStatus('treeStatus','No aerial image available; no estimated trees drawn.');}await hydroPromise;applyTheme();}catch(e){status((model?'Property terrain received; processing error: ':'Unable to load property: ')+e.message);$('mode').textContent=model?'Terrain received · processing incomplete':'GIS retrieval failed — no invented terrain';if(model){$('welcome').style.display='none';atlasDirty=true;}}finally{$('load').disabled=false;}}
+$('load').onclick=()=>{$('surface').options[0].disabled=false;load();};$('surface').onchange=()=>{if(mesh)applyTheme();};$('boundary').onchange=()=>{if(edge)edge.visible=$('boundary').checked&&!isPaper();};$('contours').onchange=()=>{if(contour)contour.visible=$('contours').checked;};$('interval').onchange=()=>{if(model){buildContours();applyTheme();}};$('exag').oninput=()=>{$('exval').textContent=Number($('exag').value).toFixed(2).replace(/0$/,'')+'×';if(group)group.scale.y=Number($('exag').value);};$('reset').onclick=()=>view();$('top').onclick=()=>view(true);$('measure').onclick=()=>{stopMapMode();cancelHome();if(tracing)startTrace();measureOn=!measureOn;$('measure').textContent=measureOn?'Measuring…':'Measure';$('pick').textContent=measureOn?'Tap two points on the terrain':'Tap terrain for ground elevation';};$('clear').onclick=clearMeasure;
+
+function propertySourceUI(){const imported=$('propertySource').value==='geojson';$('boundaryFile').disabled=!imported;$('parcel').disabled=imported;}
+$('propertySource').onchange=propertySourceUI;
+propertySourceUI();
+
+</script>
+<script>
+'use strict';
+// Nature layers: estimates from the actual aerial raster and mapped USGS stream centerlines.
+let trees=null, water=null, waterMaterials=[], creekPaths=[], tracePoints=[], tracing=false, traceOverlay=null, canopyCandidates=[];
+const HYDRO='https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query';
+function natureStatus(id,msg){$(id).textContent=msg;}
+function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
+function removeNature(o){if(o&&group){group.remove(o);dispose(o);}}
+function resetNature(){trees=water=traceOverlay=null;waterMaterials=[];creekPaths=[];tracePoints=[];canopyCandidates=[];tracing=false;for(const id of natureIds)$(id).disabled=true;$('trace').textContent='Trace creek';natureStatus('treeStatus','Waiting for aerial imagery.');natureStatus('waterStatus','Waiting for mapped hydrography.');}
+const natureIds=['trees','density','water','waterWidth','speed','pause','trace','finishTrace','reverseFlow','restoreFlow'];
+function canopyScan(image){
+  const m=model, c=document.createElement('canvas');c.width=image.width;c.height=image.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const data=ctx.getImageData(0,0,c.width,c.height).data;
+  const width=m.dx*m.w,height=m.dy*m.h,xmin=m.x0-m.dx/2,ymax=m.y1+m.dy/2;const rand=rng(17342);let out=[];
+  function sample(x,y){let i=Math.max(0,Math.min(c.width-1,Math.floor((x-xmin)/width*c.width))),j=Math.max(0,Math.min(c.height-1,Math.floor((ymax-y)/height*c.height))),k=(j*c.width+i)*4;let r=data[k],g=data[k+1],b=data[k+2];return {l:.299*r+.587*g+.114*b,green:g-r*.88-b*.12,valid:g>b*1.12&&g>r*.99&&g>30};}
+  const spacing=Math.max(4,Math.sqrt(width*height/45000));
+  for(let y=ymax-spacing;y>ymax-height+spacing;y-=spacing)for(let x=xmin+spacing;x<xmin+width-spacing;x+=spacing){let xx=x+(rand()-.5)*spacing*.72,yy=y+(rand()-.5)*spacing*.72;// The wider landscape uses the same aerial canopy classifier as the farm.
+    let s=[];for(let dy of [-2,0,2])for(let dx of [-2,0,2])s.push(sample(xx+dx,yy+dy));let avg=s.reduce((n,p)=>n+p.l,0)/s.length,sd=Math.sqrt(s.reduce((n,p)=>n+(p.l-avg)**2,0)/s.length),g=s.filter(p=>p.valid&&p.green>5).length;let score=Math.min(1,Math.max(0,(155-avg)/100*.53+(sd/35)*.47));if(g>=5&&avg<155&&sd>9&&score>.35)out.push({x:xx,y:yy,score,rank:rand(),h:9+rand()*12,r:2.3+rand()*2.3,seed:Math.floor(rand()*4294967295)});}
+  return out;
+}
+function distanceToCreek(x,y){let min=Infinity;for(const reach of creekPaths)for(let i=1;i<reach.points.length;i++){let a=reach.points[i-1],b=reach.points[i],dx=b[0]-a[0],dy=b[1]-a[1],d=dx*dx+dy*dy,t=d?Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/d)):0;min=Math.min(min,Math.hypot(x-a[0]-t*dx,y-a[1]-t*dy));}return min;}
+function buildTrees(){removeNature(trees);trees=null;if(!group||!canopyCandidates.length){natureStatus('treeStatus','No confident canopy candidates. No trees invented outside imagery.');return;}
+  const selected=visibleCanopy();
+  trees=new THREE.Group();group.add(trees);trees.visible=$('trees').checked;if(!selected.length){natureStatus('treeStatus','No trees at this density.');return;}
+  const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.32,1,7),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1}),selected.length*3);
+  const leafGeo=new THREE.IcosahedronGeometry(1,1);let p=leafGeo.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),y=p.getY(i),z=p.getZ(i),f=1+.13*Math.sin(x*17+y*9+z*23);p.setXYZ(i,x*f,y*f,z*f);}leafGeo.computeVertexNormals();
+  const leaves=new THREE.InstancedMesh(leafGeo,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.93,flatShading:false}),selected.length*8);
+  const obj=new THREE.Object3D(),color=new THREE.Color(),axis=new THREE.Vector3(0,1,0);let ti=0,li=0;const palette=[0x416d2e,0x577d36,0x345a2c,0x638b43,0x456d3b,0x294b2d];
+  function wood(a,b,r){let d=b.clone().sub(a);obj.position.copy(a).add(b).multiplyScalar(.5);obj.quaternion.setFromUnitVectors(axis,d.clone().normalize());obj.scale.set(r,d.length(),r);obj.updateMatrix();trunk.setMatrixAt(ti,obj.matrix);trunk.setColorAt(ti++,color.setHex(0x715943));}
+  for(const t of selected){const rand=rng(t.seed),b=point(t.x,t.y,heightAt(t.x,t.y)),h=t.h,r=t.r;wood(b,b.clone().add(new THREE.Vector3(0,h*.77,0)),h/15);for(let k=0;k<2;k++){let a=rand()*Math.PI*2;wood(b.clone().add(new THREE.Vector3(0,h*.35,0)),b.clone().add(new THREE.Vector3(Math.cos(a)*r*.65,h*.69,Math.sin(a)*r*.65)),h/27);}
+    for(let k=0;k<8;k++){let a=k*2.399+rand()*.5,rad=k===0?0:r*(.38+rand()*.45);obj.position.copy(b).add(new THREE.Vector3(Math.cos(a)*rad,h*(k===0?.87:.64+rand()*.22),Math.sin(a)*rad));obj.rotation.set(rand()*.6,rand()*6.28,rand()*.6);let s=r*(.63+rand()*.38);obj.scale.set(s,h*(.13+rand()*.055),s*(.8+rand()*.35));obj.updateMatrix();leaves.setMatrixAt(li,obj.matrix);leaves.setColorAt(li++,color.setHex(palette[Math.floor(rand()*palette.length)]).multiplyScalar(.87+rand()*.24));}}
+  trunk.instanceMatrix.needsUpdate=leaves.instanceMatrix.needsUpdate=true;trunk.instanceColor.needsUpdate=leaves.instanceColor.needsUpdate=true;trunk.frustumCulled=leaves.frustumCulled=false;trees.add(trunk,leaves);styleTrees();natureStatus('treeStatus',selected.length.toLocaleString()+' estimated trees · illustrative heights and species.');
+}
+// Clip real GIS centerline segments to the elevation mesh extent, preserving their order.
+function clipSegment(a,b,rect){let [xmin,ymin,xmax,ymax]=rect,dx=b[0]-a[0],dy=b[1]-a[1],lo=0,hi=1;for(let [p,q] of [[-dx,a[0]-xmin],[dx,xmax-a[0]],[-dy,a[1]-ymin],[dy,ymax-a[1]]]){if(Math.abs(p)<1e-12){if(q<0)return null;}else{let r=q/p;if(p<0)lo=Math.max(lo,r);else hi=Math.min(hi,r);if(lo>hi)return null;}}return [[a[0]+dx*lo,a[1]+dy*lo],[a[0]+dx*hi,a[1]+dy*hi]];}
+function clippedPaths(path,rect){let parts=[],current=[];for(let i=1;i<path.length;i++){let seg=clipSegment(path[i-1],path[i],rect);if(!seg){if(current.length>1)parts.push(current);current=[];continue;}if(current.length&&Math.hypot(current.at(-1)[0]-seg[0][0],current.at(-1)[1]-seg[0][1])>.01){if(current.length>1)parts.push(current);current=[];}if(!current.length)current.push(seg[0]);if(Math.hypot(current.at(-1)[0]-seg[1][0],current.at(-1)[1]-seg[1][1])>.001)current.push(seg[1]);}if(current.length>1)parts.push(current);return parts;}
+let originalCreek=[];
+async function loadHydro(){const m=model, rect=[m.x0,m.y1-(m.h-1)*m.dy,m.x0+(m.w-1)*m.dx,m.y1];natureStatus('waterStatus','Requesting USGS mapped stream centerlines…');$('trace').disabled=false;try{let d=await json(url(HYDRO,{f:'json',where:'ftype IN (460,558)',geometry:rect.join(','),geometryType:'esriGeometryEnvelope',inSR:SR,outSR:SR,spatialRel:'esriSpatialRelIntersects',outFields:'gnis_name,flowdir,fcode',returnGeometry:true,returnZ:false,returnM:false}));if(model!==m)return;if(d.exceededTransferLimit)throw Error('Incomplete stream response');let reaches=[];for(const f of d.features||[])for(const p of f.geometry?.paths||[])for(let points of clippedPaths(p,rect)){if(Number(f.attributes?.flowdir)!==1&&heightAt(...points[0])<heightAt(...points.at(-1)))points.reverse();reaches.push({points,name:f.attributes?.gnis_name||'Unnamed stream',source:Number(f.attributes?.flowdir)===1?'USGS mapped direction':'Estimated downhill direction',seasonal:[46003,46007].includes(Number(f.attributes?.fcode))});}originalCreek=reaches;if(!creekPaths.some(p=>p.source.startsWith('User trace'))){creekPaths=reaches;buildWater();}$('restoreFlow').disabled=false;if(!reaches.length)natureStatus('waterStatus','No USGS stream found in this view. Use Trace creek on the aerial image.');}catch(e){if(model!==m)return;natureStatus('waterStatus','Stream lookup unavailable: '+e.message+'. Use Trace creek to mark the actual channel.');}}
+function makeWaterMaterial(){return new THREE.ShaderMaterial({side:THREE.DoubleSide,transparent:true,depthWrite:false,uniforms:{time:{value:0},flow:{value:1},tint:{value:new THREE.Color(0xffffff)},neon:{value:0},paper:{value:0}},vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`varying vec2 vUv;uniform float time;uniform float flow;uniform vec3 tint;uniform float neon;uniform float paper;void main(){float x=vUv.x;float d=vUv.y-time*flow;float a=sin(d*5.7+sin(x*17.+d*.45)*1.4);float b=sin(d*13.4+x*21.+sin(d*2.3-x*7.));float c=sin(d*2.1-x*13.);float ripple=.5+.5*(a*.46+b*.29+c*.25);float glint=pow(max(0.,ripple),7.);float edge=1.-smoothstep(.33,.5,abs(x-.5));vec3 col=mix(vec3(.105,.24,.22),vec3(.38,.57,.52),ripple*.75);col=mix(col,vec3(.82,.89,.86),glint*.68);col=mix(col*tint, tint*(.35+glint*.65+ripple*.25),neon);if(paper>.5){float bank=smoothstep(.36,.43,abs(x-.5));float strokes=smoothstep(.68,.91,sin(d*4.0+sin(x*27.)*.7));vec3 wash=mix(tint*.77,tint*1.42,strokes*.56);wash=mix(wash,vec3(.24,.19,.13),bank*.85);gl_FragColor=vec4(wash,1.-smoothstep(.47,.5,abs(x-.5)));}else{gl_FragColor=vec4(col,.87*edge);}}`});}
+function buildWater(){removeNature(water);water=null;waterMaterials=[];if(!model)return;const available=creekPaths.length>0;for(const id of ['water','waterWidth','speed','pause','reverseFlow'])$(id).disabled=!available;if(!available){buildTreesIfReady();return;}water=new THREE.Group();group.add(water);water.visible=$('water').checked;let width=Number($('waterWidth').value)/FT;
+  for(const reach of creekPaths){let pts=[];for(let i=1;i<reach.points.length;i++){let a=reach.points[i-1],b=reach.points[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/1.25));for(let j=0;j<n;j++)pts.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}pts.push(reach.points.at(-1));if(pts.length<2)continue;
+    let pos=[],uv=[],idx=[],distance=0,across=6;for(let i=0;i<pts.length;i++){let p=pts[i],a=pts[Math.max(i-1,0)],b=pts[Math.min(i+1,pts.length-1)],dx=b[0]-a[0],dy=b[1]-a[1],norm=Math.hypot(dx,dy)||1;if(i)distance+=Math.hypot(p[0]-a[0],p[1]-a[1]);for(let j=0;j<=across;j++){let f=j/across,off=(f-.5)*width,x=p[0]-dy/norm*off,y=p[1]+dx/norm*off,q=point(x,y,heightAt(x,y)+.24);pos.push(q.x,q.y,q.z);uv.push(f,distance);if(i&&j){let k=i*(across+1)+j;idx.push(k,k-1,k-across-1,k-1,k-across-2,k-across-1);}}}
+    let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);let mat=makeWaterMaterial();waterMaterials.push(mat);let o=new THREE.Mesh(g,mat);o.renderOrder=2;water.add(o);}
+  styleWater();const names=[...new Set(creekPaths.map(p=>p.name))];natureStatus('waterStatus',names.join(', ')+' · '+creekPaths.length+' reach(es). '+(creekPaths.some(p=>p.source.startsWith('User trace'))?'User-traced route. ':creekPaths.some(p=>p.source.startsWith('Estimated downhill direction'))?'Some directions inferred from terrain. ':'USGS mapped flow direction. ')+(creekPaths.some(p=>p.seasonal)?'Includes intermittent/ephemeral streams. ':'')+(creekPaths.some(p=>p.source.includes('reversed by user'))?'Flow reversed by user. ':'')+'Width and speed are visual estimates.');buildTreesIfReady();}
+function buildTreesIfReady(){if(canopyCandidates.length)buildTrees();markPaper();}
+function drawTrace(){removeNature(traceOverlay);traceOverlay=new THREE.Group();group.add(traceOverlay);let coords=[];for(let i=0;i<tracePoints.length;i++){let p=point(...tracePoints[i],heightAt(...tracePoints[i])+1.0);let dot=new THREE.Mesh(new THREE.SphereGeometry(1.3,8,6),new THREE.MeshBasicMaterial({color:0x93dbef}));dot.position.copy(p);traceOverlay.add(dot);if(i){let a=tracePoints[i-1],q=point(...a,heightAt(...a)+1);coords.push(q.x,q.y,q.z,p.x,p.y,p.z);}}traceOverlay.add(lines(coords,0x93dbef));$('finishTrace').disabled=tracePoints.length<2;}
+function startTrace(){if(!model)return;stopMapMode();cancelHome();tracing=!tracing;tracePoints=[];removeNature(traceOverlay);traceOverlay=null;$('trace').textContent=tracing?'Cancel trace':'Trace creek';$('finishTrace').disabled=true;if(tracing){measureOn=false;$('measure').textContent='Measure';if(texture){$('theme').value='real';$('surface').value='aerial';applyTheme();}view(true);$('pick').textContent='Tap along the visible creek centerline, upstream to downstream, then Finish trace.';}else $('pick').textContent='Creek tracing canceled.';}
+function finishTrace(){if(tracePoints.length<2)return;creekPaths=[{points:tracePoints.slice(),name:'Your creek',source:'User trace'}];tracing=false;tracePoints=[];removeNature(traceOverlay);traceOverlay=null;$('trace').textContent='Trace creek';$('finishTrace').disabled=true;$('restoreFlow').disabled=false;buildWater();$('pick').textContent='User-traced creek active. Use Reverse flow if necessary.';}
+let lastFrame=0,waterTime=0;
+function natureFrame(now){let dt=lastFrame?Math.min(.1,(now-lastFrame)/1000):0;lastFrame=now;if(!$('pause').checked)waterTime+=dt*Number($('speed').value);for(const mat of waterMaterials)mat.uniforms.time.value=waterTime;}
+$('trees').onchange=()=>{if(trees)trees.visible=$('trees').checked&&!isPaper();markPaper();};$('density').onchange=()=>{buildTreesIfReady();markPaper();};$('water').onchange=()=>{if(water)water.visible=$('water').checked;};$('waterWidth').onchange=()=>{$('widthVal').textContent=$('waterWidth').value+' ft';buildWater();markPaper();};$('speed').oninput=()=>{$('speedVal').textContent=Number($('speed').value).toFixed(1)+'×';};$('trace').onclick=startTrace;$('finishTrace').onclick=finishTrace;$('reverseFlow').onclick=()=>{creekPaths=creekPaths.map(p=>({...p,points:p.points.slice().reverse(),source:p.source+' (reversed by user)'}));buildWater();};$('restoreFlow').onclick=()=>{creekPaths=originalCreek;buildWater();if(!creekPaths.length)natureStatus('waterStatus','No mapped stream returned. Trace creek to add one.');};
+
+
+
+// Select one set of estimated tree locations for every renderer.
+function visibleCanopy(){
+  const density=Number($('density').value);
+  const clearance=Number($('waterWidth').value)/FT/2+1.1;
+  return canopyCandidates.filter(t=>t.rank<density*t.score
+    && !(homeRect && inside(t.x,t.y,[homeRect]))
+    && distanceToCreek(t.x,t.y)>clearance)
+    .sort((a,b)=>a.rank-b.rank).slice(0,2300).filter(t=>!treeHidden(t));
+}
+
+</script>
+<script>
+'use strict';
+// Presentation only: the terrain mesh and all GIS coordinates remain unchanged.
+const themes={real:{bg:0x26382e,ground:0xffffff,tree:0xffffff,wood:0xffffff,water:0xffffff,line:0xfff1c9,border:0xffd06d,wall:0x727674,roof:0x484e50,trim:0xc6c6bd,sky:0xffffff,ambient:0x526449},greek:{bg:0xb7cbd5,ground:0xbca36f,tree:0xa6ac68,wood:0xc0a27e,water:0x76d9f1,line:0xffedc5,border:0xe9bc6f,wall:0xf2e6ce,roof:0xb56b49,trim:0xfff0d5,sky:0xffefcf,ambient:0xa29b7b},fantasy:{bg:0x2c4940,ground:0x839052,tree:0x9cbb75,wood:0xb68d54,water:0x95d4ba,line:0xd8d0a2,border:0xe9cb78,wall:0x8a8066,roof:0x385243,trim:0xa99972,sky:0xffdfa3,ambient:0x42644d},future:{bg:0x839aab,ground:0x8ca8b3,tree:0x8eddd4,wood:0x92b9c5,water:0x46dafa,line:0xe5faff,border:0x94efff,wall:0xb6c9d4,roof:0x445e74,trim:0x8af1ff,sky:0xe8f6ff,ambient:0x688398},tron:{bg:0x040d19,ground:0x101c2a,tree:0x23c4ff,wood:0x23bfff,water:0x21eaff,line:0x2ccfff,border:0xffa738,wall:0x142d40,roof:0x0c1928,trim:0x21eaff,sky:0x69dfff,ambient:0x14273e}};
+Object.assign(themes,{
+ asia:{...themes.greek,bg:0xe7d9b8,tree:0x65735d,wood:0x53463a,water:0x7e9997,line:0x71634c,border:0x463b2e,wall:0xc3b395,roof:0x776c58,trim:0x51463a,sky:0xffffff,ambient:0xa69d87},
+ greek:{...themes.greek,bg:0xebd29a,line:0x92734d,border:0x694326,water:0x78959b,wall:0xe1c48e,roof:0x97724d,trim:0x6b4a2b},
+ fantasy:{...themes.fantasy,bg:0xe0c796,line:0x8b714e,border:0x493421,water:0x819b92,wall:0xc4a67c,roof:0x796047,trim:0x493421}
+});
+let worldTextures=new Map(),styleGround=null,gridOverlay=null,homeGroup=null,homeRect=null,homePlacing=false,homeClicks=[],footprints=[],candidateGroup=null;
+const theme=()=>themes[$('theme').value]||themes.real;
+// Separate world materials: no original satellite RGB texture is displayed in any fantasy world.
+const worldDesign={
+ asia:{description:'East Asian • aged illustrated parchment, dense ink-wash trees, engraved terrain and original artwork frame.',light:1,sun:.4,tree:[0x65735d],bark:[0x53463a]},
+ greek:{description:'Ancient Greek • golden parchment, detailed ink woodland, Greek-key framing and quill labels.',grass:0xc8af69,wood:0x78824b,stone:0xe4d1ac,soil:0xb99158,water:0x69bfc8,high:0xe9d7b1,roughness:1,metalness:0,tree:[0x82925c,0x9ba96c,0x647a49,0xadb47c],bark:[0x8a795f,0xa39477],light:1.05,sun:.85},
+ fantasy:{description:'Middle-earth • illuminated manuscript frame, richly inked woodland, shaded hills and storybook lettering.',grass:0x81a649,wood:0x294a2b,stone:0x9b9c83,soil:0x9b8056,water:0x548d80,high:0x9aab70,roughness:1,metalness:0,tree:[0x284e2b,0x426c34,0x688e3d,0x8e9b4e],bark:[0x62432f,0x846044],light:.85,sun:.9},
+ future:{description:'High-tech • pearl-white terrain, graphite forests, cyan water and a precision grid.',grass:0xc3d1d4,wood:0x55727b,stone:0xe5edf1,soil:0x829aa9,water:0x36baca,high:0xf1f6f8,roughness:.61,metalness:.12,tree:[0x478f9d,0x73c1c6,0xa5e2e4,0x3f758b],bark:[0x879baa,0xb7c8d3],light:1.05,sun:.7},
+ tron:{description:'Tron • dark digital terrain, luminous cyan grid and flowing neon water.',light:.9,sun:.55},
+ real:{description:'Real-world surface • original aerial photography or elevation colors.',light:.9,sun:.55}
+};
+
+</script>
+<script>
+'use strict';
+// Screen-space pen work only. All geometry comes from the shared map.
+const atlasInks = {
+  asia: {accent:'#983d2c', roof:'#51605d', light:'#a4aca0', river:'#55898a', bank:'#70684c', rays:4},
+  greek: {accent:'#2f5868', roof:'#a45132', light:'#e3a363', river:'#387b91', bank:'#946435', rays:12},
+  fantasy: {accent:'#832f32', roof:'#773d32', light:'#be7650', river:'#366e78', bank:'#654827', rays:8}
+};
+
+function penLine(g,points,color,width=1,fill=null){
+  g.beginPath();
+  for(const [i,[x,y]] of points.entries()) i?g.lineTo(x,y):g.moveTo(x,y);
+  if(fill){g.closePath();g.fillStyle=fill;g.fill();}
+  g.strokeStyle=color;g.lineWidth=width;g.stroke();
+}
+
+function drawWindRose(g,key,x,y){
+  const {accent,rays}=atlasInks[key], ink=paperStyles[key].ink;
+  g.save();g.translate(x,y);
+  g.lineWidth=1;g.strokeStyle=ink;g.fillStyle='#f3dfaee8';
+  g.beginPath();g.arc(0,0,23,0,2*Math.PI);g.fill();g.stroke();
+  for(let i=0;i<32;i++){
+    g.rotate(Math.PI/16);
+    penLine(g,[[0,-22],[0,i%4?-20:-17]],ink,.75);
+  }
+  for(let i=0;i<rays;i++){
+    const tip=i%(rays/4)?13:20;
+    penLine(g,[[0,-tip],[-3,0],[0,2]],ink,.7,i===0?accent:ink);
+    penLine(g,[[0,-tip],[3,0],[0,2]],ink,.7,'#dbb36c');
+    g.rotate(Math.PI*2/rays);
+  }
+  g.fillStyle=accent;g.beginPath();g.arc(0,0,3,0,Math.PI*2);g.fill();
+  g.fillStyle=ink;g.textAlign='center';g.font='bold 12px Georgia,serif';g.fillText('N',0,-30);
+  g.restore();
+}
+
+function atlasOrnament(g,key,w,top){
+  const {accent}=atlasInks[key],ink=paperStyles[key].ink;
+  g.save();g.translate(w/2,top*.93);
+  const span=w*.31;
+  for(const dir of [-1,1]){
+    g.save();g.scale(dir,1);
+    penLine(g,[[9,0],[span,0]],ink,.85);
+    if(key==='greek'){
+      for(let x=12;x+12<span;x+=12)
+        penLine(g,[[x,0],[x,-6],[x+8,-6],[x+8,-3],[x+4,-3]],accent,1.2);
+    }else if(key==='fantasy'){
+      for(let x=14;x<span-6;x+=10){
+        g.fillStyle=x%20===4?accent:'#826127';
+        g.beginPath();g.ellipse(x,-3,5,1.8,-.62,0,Math.PI*2);g.fill();
+      }
+    }else{
+      penLine(g,[[10,1],[span*.75,2],[span+6,-1]],ink,.4,ink);
+    }
+    g.restore();
+  }
+  penLine(g,[[-5,0],[0,-5],[5,0],[0,5]],ink,.8,accent);
+  g.restore();
+}
+
+// Align the ridge with the longest footprint edge, clipping to the surveyed shape.
+function inkRoof(g,key,corners){
+  const {roof,light}=atlasInks[key],ink=paperStyles[key].ink;
+  let length=0,angle=0;
+  corners.forEach(([x,y],i)=>{
+    const [a,b]=corners[(i+1)%corners.length],d=Math.hypot(a-x,b-y);
+    if(d>length){length=d;angle=Math.atan2(b-y,a-x);}
+  });
+  if(Math.cos(angle)<0)angle+=Math.PI;
+  const [x,y]=corners[0],c=Math.cos(angle),s=Math.sin(angle);
+  g.translate(x,y);g.rotate(angle);
+  const v=corners.map(([a,b])=>(b-y)*c-(a-x)*s);
+  const mid=(Math.min(...v)+Math.max(...v))/2;
+  const d=length+Math.max(...v)-Math.min(...v)+4;
+  const u=corners.map(([a,b])=>(a-x)*c+(b-y)*s);
+  const left=Math.min(...u),right=Math.max(...u);
+  g.fillStyle=light;g.fillRect(left,mid-d,right-left,d);
+  g.fillStyle=roof;g.fillRect(left,mid,right-left,d);
+  const pitch=key==='greek'?4:key==='asia'?2.5:5;
+  for(let a=left;a<right;a+=pitch){
+    const offset=key==='fantasy'?pitch:0;
+    penLine(g,[[a+offset,Math.min(...v)],[a,mid],[a+offset,Math.max(...v)]],'#35251488',.8);
+  }
+  penLine(g,[[left,mid],[right,mid]],ink,2);
+  penLine(g,[[left,mid-1],[right,mid-1]],'#f7dfa8',.8);
+}
+
+// Distinct silhouettes at canopy scale. Seeded stamps stay stable across redraws.
+function inkSpecimen(g,key,variant,r){
+  if(key==='fantasy' || (key==='greek' && variant%3!==0))return false;
+  if(key==='greek'){
+    for(let i=0;i<42;i++){
+      const t=i/42,y=-10-94*t,rad=16*Math.pow(Math.sin(Math.PI*(.18+.82*t)),.8);
+      g.fillStyle=i%2?'#3b452c':'#526039';
+      g.beginPath();g.ellipse(0,y,rad+r()*3,6,0,0,2*Math.PI);g.fill();
+      penLine(g,[[-rad*.7,y],[-rad*.4,y-4]],'#b3a964',2);
+    }
+  }else{
+    const side=variant%2?1:-1;
+    g.scale(side,1);
+    penLine(g,[[0,0],[-9,-26],[6,-55],[-2,-81]],'#403b2d',4);
+    for(let i=0;i<5;i++){
+      const x=i===4?0:(i%2?1:-1)*(28-r()*10),y=-28-i*14;
+      penLine(g,[[0,y+13],[x,y]],'#45392b',2.5);
+      for(let k=0;k<36;k++){
+        const dx=(r()-.5)*(i===4?40:59);
+        g.beginPath();g.ellipse(x+dx,y+Math.abs(dx)*.16-r()*10,4+r()*7,2+r()*4,-.12,0,Math.PI*2);
+        g.fillStyle=k<18?'#293e38ba':k<31?'#526852ac':'#929766aa';g.fill();
+      }
+    }
+  }
+  return true;
+}
+
+</script>
+<script>
+'use strict';
+// Parchment cartography uses the same DEM and coordinates. Artwork is only opened in the reference dialog.
+const paperStyles={
+ asia:{paper:[241,216,163],ink:'#51463a',wash:'#79826a',water:'#657f80',frame:'#796047',title:'Living Atlas',sub:'The ink-wash atlas',ornament:'雲',tree:'pine'},
+ greek:{paper:[242,211,151],ink:'#674326',wash:'#92915a',water:'#658b92',frame:'#82532d',title:'Living Atlas',sub:'The classical atlas',ornament:'❧',tree:'olive'},
+ fantasy:{paper:[235,207,158],ink:'#493421',wash:'#71815b',water:'#748b85',frame:'#705134',title:'Living Atlas',sub:'An atlas of the homestead',ornament:'✧',tree:'oak'}
+};
+const isPaper=()=>Object.hasOwn(paperStyles,$('theme').value);
+const atlasArt={"asia":"art/asia.webp","greek":"art/greek.webp","fantasy":"art/fantasy.webp"};
+$('atlasReference').onclick=()=>{const a=atlasArt[$('theme').value];if(a){$('atlasArt').src=a;$('atlasDialog').showModal();}};$('closeAtlas').onclick=()=>$('atlasDialog').close();
+
+let paperKey=null,paperDirty=true,paperLast=0;
+// Illustrated tree stamps: branching ink strokes, overlapping irregular foliage, and hand stippling.
+const inkStampCache=new Map();
+function atlasTree(key,variant){const id=key+variant;if(inkStampCache.has(id))return inkStampCache.get(id);const c=document.createElement('canvas');c.width=c.height=144;const x=c.getContext('2d'),r=rng(8191+variant*772+key.charCodeAt(0));const p=paperStyles[key];x.translate(72,110);x.lineCap='round';x.lineJoin='round';const pal=key==='asia'?['#283e30','#465742','#68714a','#84916c','#a2a075']:key==='greek'?['#3b4027','#555934','#737342','#96915b','#b0a471']:['#313b22','#4e5a30','#65723c','#8a8e48','#b6a35a'];
+ x.fillStyle='#72552b22';x.beginPath();x.ellipse(7,5,48,8,-.06,0,Math.PI*2);x.fill();x.strokeStyle='#49351f';x.lineWidth=3.2;x.beginPath();x.moveTo(-3,4);x.quadraticCurveTo(2,-23,-3,-58);x.stroke();x.lineWidth=1.2;
+ if(inkSpecimen(x,key,variant,r)){inkStampCache.set(id,c);return c;}
+ for(let k=0;k<13;k++){let a=(r()-.5)*2.5,yy=-22-r()*38,xx=Math.sin(a)*(17+r()*27);x.beginPath();x.moveTo(-2,-12-r()*18);x.quadraticCurveTo(xx*.3,yy*.65,xx,yy);x.stroke();}
+ const pine=key==='fantasy'&&variant%4===0;
+ for(let i=0;i<28;i++){let a=i*2.399,rad=Math.sqrt(r()),cx=Math.cos(a)*rad*43,cy=-51+Math.sin(a)*rad*31;if(pine){cy=-15-r()*73;cx=(r()-.5)*95*(1+(cy/105));}let rx=9+r()*13,ry=6+r()*9;x.beginPath();for(let j=0;j<18;j++){let t=j*Math.PI/9,q=.76+r()*.36,xx=cx+Math.cos(t)*rx*q,yy=cy+Math.sin(t)*ry*q;j?x.lineTo(xx,yy):x.moveTo(xx,yy);}x.closePath();x.fillStyle=pal[Math.floor(r()*pal.length)];x.fill();x.strokeStyle='#3d3625';x.lineWidth=.65;x.stroke();for(let n=0;n<8;n++){let xx=cx+(r()-.5)*rx*1.5,yy=cy+(r()-.5)*ry*1.5;x.strokeStyle=r()<.5?'#c7b77d99':'#292e20aa';x.lineWidth=.65;x.beginPath();x.moveTo(xx,yy);x.quadraticCurveTo(xx+2,yy-3,xx+4,yy-1);x.stroke();}}
+ inkStampCache.set(id,c);return c;}
+function treeInk(ctx,x,y,r,kind,seed,ink,wash){const key=$('theme').value,stamp=atlasTree(key,Math.abs(seed)%10),size=Math.max(13,r*6.6);ctx.drawImage(stamp,x-size/2,y-size*.79,size,size);}
+function paperTexture(key,asCanvas=false){const p=paperStyles[key],m=model,c=document.createElement('canvas'),ratio=m.w/m.h;c.width=Math.max(380,Math.round(2400*Math.min(1,ratio)));c.height=Math.max(380,Math.round(2400*Math.min(1,1/ratio)));const ctx=c.getContext('2d'),w=c.width,h=c.height,rand=rng(4001+key.charCodeAt(0)),im=ctx.createImageData(w,h),data=im.data;let src=null;try{if(texture?.image){const a=document.createElement('canvas');a.width=w;a.height=h;const ac=a.getContext('2d',{willReadFrequently:true});ac.drawImage(texture.image,0,0,w,h);src=ac.getImageData(0,0,w,h).data;}}catch(e){}const spots=Array.from({length:26},()=>[rand(),rand(),.015+rand()*.10,4+rand()*15]);const ageMap=new Float32Array(80*80);for(let j=0;j<80;j++)for(let i=0;i<80;i++){let u=i/79,v=j/79,age=0;for(const [x,y,r,s] of spots){const d=((u-x)**2+(v-y)**2)/(r*r);if(d<4)age+=s*Math.exp(-d*1.8);}ageMap[j*80+i]=age;}
+ const meadow=key==='asia'?[198,186,125]:key==='greek'?[209,183,104]:[196,179,107],woods=key==='asia'?[119,130,87]:key==='greek'?[137,136,78]:[112,124,68],stone=[211,190,143];
+ // Blend land cover before laying down the fine paper grain and pen work.
+ const relief = new Float32Array(m.w*m.h);
+ for(let y=0;y<m.h;y++) for(let x=0;x<m.w;x++){
+   const n=y*m.w+x;
+   const gx=(m.data[n+(x<m.w-1?1:0)]-m.data[n-(x?1:0)])/(2*m.dx);
+   const gy=(m.data[n+(y<m.h-1?m.w:0)]-m.data[n-(y?m.w:0)])/(2*m.dy);
+   relief[n]=Math.max(-16,Math.min(23,(gx+gy)*37));
+ }
+ // Only draw water from mapped reaches or user traces.
+ for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+   const u=i/(w-1),v=j/(h-1),k=(j*w+i)*4;
+   const edge=Math.min(u,v,1-u,1-v);
+   const age=19*Math.exp(-edge*45)+washSample(ageMap,80,80,u,v)*.65
+     +3*Math.sin(u*17+v*11)+2*Math.sin(u*49-v*32)+(rand()-.5)*15;
+   const shade=washSample(relief,m.w,m.h,u,v);
+   let green=0,wood=0;
+   if(src){
+     const r=src[k],g=src[k+1],b=src[k+2];
+     green=washRamp(Math.min(g-r*.94,g-b*1.08));
+     wood=washRamp((119.5-(.299*r+.587*g+.114*b))*.38);
+
+   }
+   for(let q=0;q<3;q++){
+     const paper=p.paper[q];
+     let pigment=paper;
+     if(src){
+       const field=meadow[q]+(woods[q]-meadow[q])*wood;
+       const earth=paper+(stone[q]-paper)*.48;
+       pigment=earth+(paper+(field-paper)*(.79+wood*.17)-earth)*green;
+
+     }
+     data[k+q]=pigment-age*(q===2?1.25:1)-shade;
+   }
+   data[k+3]=255;
+ }
+ ctx.putImageData(im,0,0);const meter=w/(m.dx*m.w);ctx.lineCap='round';// Engraved slope hachures and tiny grass marks follow the actual elevation raster.
+ for(let j=2;j<m.h-2;j+=3)for(let i=2;i<m.w-2;i+=3){let gx=(m.data[j*m.w+i+1]-m.data[j*m.w+i-1])/(2*m.dx),gy=(m.data[(j+1)*m.w+i]-m.data[(j-1)*m.w+i])/(2*m.dy),s=Math.hypot(gx,gy),x=i/m.w*w+(rand()-.5)*3,y=j/m.h*h+(rand()-.5)*3;if(rand()>.67)continue;ctx.strokeStyle=s>.12?'rgba(83,55,28,.28)':'rgba(112,92,45,.21)';ctx.lineWidth=.5+rand()*.35;let ln=Math.min(12,2+s*17);ctx.beginPath();if(s>.08){ctx.moveTo(x,y);ctx.quadraticCurveTo(x-gx/s*ln*.45+1,y-gy/s*ln*.55,x-gx/s*ln,y-gy/s*ln);}else{ctx.moveTo(x-2,y);ctx.quadraticCurveTo(x-1,y-2,x,y);ctx.lineTo(x+2,y-2);}ctx.stroke();}
+ // Inked outlines are calculated from real coordinates, never from the concept map.
+ if($('trees').checked){for(const t of visibleCanopy().sort((a,b)=>b.y-a.y)){let x=(t.x-(m.x0-m.dx/2))/(m.dx*m.w)*w,y=(m.y1+m.dy/2-t.y)/(m.dy*m.h)*h;treeInk(ctx,x,y,Math.max(3.4,t.r*meter*.70),p.tree,t.seed,p.ink,p.wash);}}
+ if(asCanvas)return c;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);return tex;}
+function updatePaper(){atlasDirty=true;}
+function markPaper(){paperDirty=true;if(isPaper()&&model)updatePaper();}
+function oldPaperFrame(now){const el=$('paperLabels');if(!isPaper()||!model||!group||!renderer){el.style.display='none';return;}el.style.display='block';if(now-paperLast<45)return;paperLast=now;const w=$('view').clientWidth,h=$('view').clientHeight,dpr=Math.min(devicePixelRatio||1,2);if(el.width!==Math.round(w*dpr)||el.height!==Math.round(h*dpr)){el.width=Math.round(w*dpr);el.height=Math.round(h*dpr);}const ctx=el.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);const p=paperStyles[$('theme').value];ctx.lineJoin='round';ctx.textAlign='center';ctx.textBaseline='middle';const taken=[];drawAtlasDetails(ctx,w,h,p);
+ function label(x,y,name,dy=0,priority=false){if(!name)return;const q=point(x,y,heightAt(x,y)+3);q.y*=group.scale.y;q.project(camera);if(q.z>1||q.z< -1)return;let sx=(q.x+1)*w/2,sy=(1-q.y)*h/2+dy;if(sx<20||sx>w-20||sy<58||sy>h-38)return;ctx.font=(priority?'italic bold 18px ':'italic 15px ')+'"URW Chancery L", "Apple Chancery", "Segoe Script", cursive, Georgia, serif';const tw=ctx.measureText(name).width+8;if(!priority&&taken.some(a=>Math.abs(a.x-sx)<(a.w+tw)/2&&Math.abs(a.y-sy)<20))return;taken.push({x:sx,y:sy,w:tw});ctx.strokeStyle='rgba(239,219,174,.94)';ctx.lineWidth=3.4;ctx.strokeText(name,sx,sy);ctx.fillStyle=p.ink;ctx.fillText(name,sx,sy);}
+ if(homeRect&&$('showHome').checked){let x=homeRect.reduce((a,b)=>a+b[0],0)/4,y=homeRect.reduce((a,b)=>a+b[1],0)/4;label(x,y,'Our home',-16,true);}
+ if($('showAssets').checked)for(const a of assets){const g=a.geometry,cs=g.type==='Point'?[g.coordinates]:g.type==='Polygon'?g.coordinates[0]:g.coordinates;const c=cs[Math.floor((cs.length-1)/2)];if(!c)continue;try{const [x,y]=toGrid(c);label(x,y,a.properties.name,-11);}catch(e){}}
+ if($('water').checked){const seen=new Set();for(const r of creekPaths){if(!r.points.length||seen.has(r.name))continue;seen.add(r.name);const [x,y]=r.points[Math.floor(r.points.length/2)];label(x,y,r.name==='Unnamed stream'?'Creek':r.name,15);}}
+ const a=controls.getAzimuthalAngle(),cx=w-55,cy=Math.min(110,h*.29);ctx.font='italic 13px Georgia';ctx.fillStyle=p.ink;ctx.fillText('N',cx+Math.sin(a)*33,cy-Math.cos(a)*33);
+}
+function drawAtlasDetails(ctx,w,h,p){
+ const project=(x,y,lift=.7)=>{const v=point(x,y,heightAt(x,y)+lift);v.y*=group.scale.y;v.project(camera);return [(v.x+1)*w/2,(1-v.y)*h/2];};
+ if($('boundary').checked){ctx.save();ctx.strokeStyle='#4c3420';ctx.lineWidth=2;ctx.setLineDash([7,3,1,3]);for(const r of model.rings){ctx.beginPath();for(let i=0;i<r.length;i++){let [x,y]=project(...r[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);}ctx.closePath();ctx.stroke();}ctx.setLineDash([]);ctx.restore();}
+ const sx=w-55,sy=Math.min(110,h*.29),a=controls.getAzimuthalAngle();ctx.save();ctx.translate(sx,sy);ctx.rotate(a);ctx.strokeStyle=p.ink;ctx.fillStyle=p.ink;ctx.lineWidth=.8;for(let i=0;i<8;i++){let ang=i*Math.PI/4,L=i%2?17:27;ctx.save();ctx.rotate(ang);ctx.beginPath();ctx.moveTo(0,-L);ctx.lineTo(-3.5,0);ctx.lineTo(0,4);ctx.lineTo(3.5,0);ctx.closePath();ctx.fillStyle=i%2?'#b99a5c':p.ink;ctx.fill();ctx.stroke();ctx.restore();}for(let rr of [15,20]){ctx.beginPath();ctx.arc(0,0,rr,0,Math.PI*2);ctx.stroke();}ctx.restore();
+ // Scale uses two projected ground points at the camera target. It is local, not a survey scale under perspective.
+ const xx=model.cx+controls.target.x,yy=model.cy-controls.target.z;if(xx>model.x0&&xx<model.x0+(model.w-1)*model.dx&&yy<model.y1&&yy>model.y1-(model.h-1)*model.dy){let ft=100,px=0;for(let f of [50,100,200,500]){let A=project(xx,yy),B=project(xx+f/FT*Math.cos(a),yy+f/FT*Math.sin(a));let d=Math.hypot(B[0]-A[0],B[1]-A[1]);if(d>=30&&d<=Math.min(w*.28,145)){ft=f;px=d;break;}}if(px){let x=w-36-px,y=h-55;ctx.save();ctx.fillStyle='#eed8a9e6';ctx.fillRect(x-10,y-18,px+20,35);ctx.strokeStyle=p.ink;ctx.strokeRect(x-10,y-18,px+20,35);for(let i=0;i<4;i++){ctx.fillStyle=i%2?'#e8cc95':p.ink;ctx.fillRect(x+i*px/4,y,px/4,5);}ctx.strokeRect(x,y,px,5);ctx.fillStyle=p.ink;ctx.font='italic 10px Georgia';ctx.textAlign='center';ctx.fillText(ft+' ft · approx.',x+px/2,y-7);ctx.restore();}}
+}
+function paperUI(){const key=$('theme').value,p=paperStyles[key];$('view').dataset.paper=p?key:'';$('atlasFrame').style.borderImageSource='none';$('paperTitle').hidden=!p||!model;if(p){$('paperTitle').querySelector('strong').textContent=model?.sample?'Sample Valley':(model?.name||p.title);$('paperTitle').querySelector('em').textContent=p.sub;}}
+
+
+function washRamp(delta){
+  const t=Math.max(0,Math.min(1,.5+delta/24));
+  return t*t*(3-2*t);
+}
+function washSample(grid,w,h,u,v){
+  const x=u*(w-1),y=v*(h-1),i=Math.floor(x),j=Math.floor(y);
+  const a=j*w+i,b=a+(i<w-1?1:0),step=j<h-1?w:0;
+  const top=grid[a]+(grid[b]-grid[a])*(x-i);
+  const bottom=grid[a+step]+(grid[b+step]-grid[a+step])*(x-i);
+  return top+(bottom-top)*(y-j);
+}
+
+</script>
+<script>
+'use strict';
+function worldPixel(r,g,b,z,slope,grain,p){
+ const bright=.299*r+.587*g+.114*b,greenness=g-Math.max(r,b),vegetation=g>b*1.10&&g>=r*.97,forest=vegetation&&bright<120;
+ let base=forest?p.wood:vegetation?p.grass:bright>156?p.stone:(b>r*1.13&&b>g*.98?p.water:p.soil);
+ // Keep geographic shading and land-cover patterns, not the source photograph's colors.
+ let c=new THREE.Color(base),high=new THREE.Color(p.high),rock=new THREE.Color(p.stone);c.lerp(high,Math.max(0,Math.min(.25,z*.25)));c.lerp(rock,Math.max(0,Math.min(.48,(slope-.28)*.55)));c.multiplyScalar(.89+.18*grain);return c;
+}
+function createWorldTexture(key){
+ if(worldTextures.has(key))return worldTextures.get(key);
+ const p=worldDesign[key],m=model;if(!p||!m)return null;
+ const c=document.createElement('canvas');const scale= Math.min(2,1024/Math.max(m.w,m.h));c.width=Math.max(2,Math.round(m.w*scale));c.height=Math.max(2,Math.round(m.h*scale));const ctx=c.getContext('2d',{willReadFrequently:true});let source=null;
+ if(texture?.image){try{ctx.drawImage(texture.image,0,0,c.width,c.height);source=ctx.getImageData(0,0,c.width,c.height).data;}catch(e){source=null;}}
+ const result=ctx.createImageData(c.width,c.height),out=result.data;const maxRange=Math.max(1,m.max-m.base);
+ for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){
+  const u=i/(c.width-1)*(m.w-1),v=j/(c.height-1)*(m.h-1),ix=Math.round(u),iy=Math.round(v),idx=iy*m.w+ix,k=4*(j*c.width+i),z=(m.data[idx]-m.base)/maxRange;
+  const x1=Math.max(0,ix-1),x2=Math.min(m.w-1,ix+1),y1=Math.max(0,iy-1),y2=Math.min(m.h-1,iy+1);
+  const slope=Math.hypot((m.data[iy*m.w+x2]-m.data[iy*m.w+x1])/Math.max(m.dx,(x2-x1)*m.dx),(m.data[y2*m.w+ix]-m.data[y1*m.w+ix])/Math.max(m.dy,(y2-y1)*m.dy));
+  let n=(Math.imul(i+17,374761393)^Math.imul(j+29,668265263))>>>0;n=Math.imul(n^(n>>>13),1274126177)>>>0;const grain=(n%1024)/1023;
+  const shade=source?worldPixel(source[k],source[k+1],source[k+2],z,slope,grain,p):worldPixel(105,150,70,z,slope,grain,p);
+  out[k]=Math.round(Math.min(1,shade.r)*255);out[k+1]=Math.round(Math.min(1,shade.g)*255);out[k+2]=Math.round(Math.min(1,shade.b)*255);out[k+3]=255;
+ }
+ ctx.putImageData(result,0,0);if(asCanvas)return c;const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),4);worldTextures.set(key,tex);return tex;
+}
+function clearWorldTextures(){for(const t of worldTextures.values())t.dispose();worldTextures.clear();}
+function styleTrees(){if(!trees)return;trees.visible=$('trees').checked&&!isPaper();if(isPaper())return;let t=theme(),key=$('theme').value,p=worldDesign[key],neon=key==='tron';trees.children.forEach((o,i)=>{
+ const material=o.material;material.color.setHex(neon?(i?t.tree:t.wood):0xffffff);material.emissive.setHex(neon?(i?0x006b9c:0x00446f):key==='future'&&i?0x124650:0);material.emissiveIntensity=neon?.7:key==='future'&&i?.28:0;material.roughness=key==='future'?.4:.95;material.metalness=key==='future'?.15:0;
+ if(o.instanceColor){if(!o.userData.originalColors)o.userData.originalColors=o.instanceColor.array.slice();const original=o.userData.originalColors;if(key==='real')o.instanceColor.array.set(original);else{let palette=neon?[0xffffff]:(i?p.tree:p.bark),c=new THREE.Color();for(let k=0;k<o.count;k++){c.setHex(palette[k%palette.length]);c.multiplyScalar(.83+((k*37)%101)/101*.17);o.setColorAt(k,c);}}o.instanceColor.needsUpdate=true;}material.needsUpdate=true;
+ });}
+function styleWater(){let t=theme(),key=$('theme').value;for(const m of waterMaterials){m.uniforms.tint.value.setHex(t.water);m.uniforms.paper.value=isPaper()?1:0;m.uniforms.neon.value=key==='tron'?1:key==='future'?.62:key==='greek'?.30:key==='fantasy'?.14:0;}}
+function applyTheme(){const key=$('theme').value,t=theme(),p=worldDesign[key]||worldDesign.real;$('worldDescription').textContent=p.description;$('surface').disabled=!model||key!=='real';paperUI();atlasDirty=true;if(!scene)return;scene.background.setHex(t.bg);for(const o of scene.children){if(o.isHemisphereLight){o.color.setHex(t.sky);o.groundColor.setHex(t.ambient);o.intensity=p.light;}if(o.isDirectionalLight){o.color.setHex(t.sky);o.intensity=p.sun;}}
+ if(mesh){if(styleGround){if(styleGround.map?.userData?.paper)styleGround.map.dispose();styleGround.dispose();styleGround=null;}if(isPaper()){mesh.material=relief;paperDirty=true;updatePaper();}else if(key==='real')mesh.material=$('surface').value==='aerial'&&texture?photoMat:relief;else{styleGround=new THREE.MeshStandardMaterial({color:key==='tron'?t.ground:0xffffff,map:key==='tron'?null:createWorldTexture(key),roughness:key==='tron'?1:p.roughness,metalness:key==='tron'?0:p.metalness,side:THREE.DoubleSide});mesh.material=styleGround;}
+ if(gridOverlay){removeNature(gridOverlay);gridOverlay=null;}if(key==='tron'||key==='future'){const m=model,arr=[],step=key==='tron'?12:24;for(let x=m.x0;x<=m.x0+(m.w-1)*m.dx;x+=step){for(let j=1;j<m.h;j++){const a=m.y1-(j-1)*m.dy,b=m.y1-j*m.dy;for(const y of [a,b]){let p=point(x,y,heightAt(x,y)+.15);arr.push(p.x,p.y,p.z);}}}for(let y=m.y1;y>=m.y1-(m.h-1)*m.dy;y-=step){for(let i=1;i<m.w;i++){for(const x of [m.x0+(i-1)*m.dx,m.x0+i*m.dx]){let p=point(x,y,heightAt(x,y)+.15);arr.push(p.x,p.y,p.z);}}}gridOverlay=lines(arr,key==='tron'?0x16baf0:0x358b9d,key==='tron'?.48:.33);group.add(gridOverlay);}}
+ if(edge){edge.material.color.setHex(t.border);edge.visible=$('boundary').checked&&!isPaper();}if(contour){contour.material.color.setHex(t.line);contour.material.opacity=isPaper()?.48:.62;}styleTrees();styleWater();if(homeRect)buildHome();drawField();}
+$('theme').onchange=()=>{applyTheme();};
+
+</script>
+<script>
+'use strict';
+function cancelHome(){homePlacing=false;homeClicks=[];$('placeHome').textContent='Place house';if(candidateGroup)candidateGroup.visible=false;}
+function resetHome(){paperDirty=true;paperKey=null;clearWorldTextures();homeGroup=candidateGroup=gridOverlay=null;homeRect=null;footprints=[];cancelHome();if(styleGround){if(styleGround.map?.userData?.paper)styleGround.map.dispose();styleGround.dispose();styleGround=null;}for(const id of ['showHome','placeHome','removeHome','houseHeight'])$(id).disabled=true;$('houseStatus').textContent='Load the aerial map, then mark three adjacent roof corners.';}
+function restoreHome(){for(const id of ['showHome','placeHome','houseHeight'])$(id).disabled=false;try{let saved=JSON.parse(localStorage.getItem('haven-home-'+model.parcel)||'null');if(saved&&Array.isArray(saved.rect)&&saved.rect.length===4&&saved.rect.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))&&saved.rect.every(p=>inside(...p,model.rings))){homeRect=saved.rect;$('houseHeight').value=saved.height||10;buildHome();}}catch(e){/* storage unavailable in some file browsers */}}
+function saveHome(){try{if(homeRect)localStorage.setItem('haven-home-'+model.parcel,JSON.stringify({rect:homeRect,height:Number($('houseHeight').value)}));else localStorage.removeItem('haven-home-'+model.parcel);}catch(e){$('houseStatus').textContent+=' Browser storage unavailable; placement lasts for this session.';}}
+function rectFrom3(a,b,c){let dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<2||len>100)return null;let nx=-dy/len,ny=dx/len,w=(c[0]-b[0])*nx+(c[1]-b[1])*ny;if(Math.abs(w)<2||Math.abs(w)>100)return null;return [a,b,[b[0]+nx*w,b[1]+ny*w],[a[0]+nx*w,a[1]+ny*w]];}
+function ringRect(r){let best=null,area=Infinity;for(let i=1;i<r.length;i++){let a=r[i-1],b=r[i],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l<.01)continue;let u=[dx/l,dy/l],v=[-u[1],u[0]],xs=r.map(p=>p[0]*u[0]+p[1]*u[1]),ys=r.map(p=>p[0]*v[0]+p[1]*v[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),ar=(x1-x0)*(y1-y0);if(ar<area){area=ar;best=[[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(p=>[p[0]*u[0]+p[1]*v[0],p[0]*u[1]+p[1]*v[1]]);}}return best;}
+async function loadFootprints(){let m=model;if(m.source!=='benton'){$('houseStatus').textContent='No local building provider configured. Mark three roof corners on the aerial map.';return;}try{let d=await json(url('https://gis.bentonvillear.com/arcgis/rest/services/Electric_System/Catalyst_BaseMap/MapServer/4/query',{f:'json',where:'1=1',geometry:[m.x0,m.y1-(m.h-1)*m.dy,m.x0+(m.w-1)*m.dx,m.y1].join(','),geometryType:'esriGeometryEnvelope',inSR:SR,outSR:SR,spatialRel:'esriSpatialRelIntersects',returnGeometry:true,outFields:'OBJECTID'}));if(m!==model)return;atlasDirty=true;footprints=(d.features||[]).flatMap(f=>f.geometry?.rings||[]).filter(r=>r.length>=4&&r.every(p=>p[0]>=m.x0&&p[0]<=m.x0+(m.w-1)*m.dx&&p[1]<=m.y1&&p[1]>=m.y1-(m.h-1)*m.dy));let farmCount=footprints.filter(r=>r.every(p=>inside(...p,m.rings))).length;if(farmCount&&!homeRect)$('houseStatus').textContent=farmCount+' mapped building outline(s) on the parcel available. Place house, then tap your roof or mark three corners.';}catch(e){/* local footprints may not cover the rural parcel */}}
+function startHome(){if(!model)return;stopMapMode();if(homePlacing){cancelHome();$('houseStatus').textContent='Placement canceled.';return;}if(!texture){$('houseStatus').textContent='Aerial photo unavailable; cannot reliably place the house.';return;}if(tracing)startTrace();measureOn=false;$('measure').textContent='Measure';homePlacing=true;homeClicks=[];$('placeHome').textContent='Cancel placement';$('theme').value='real';$('surface').value='aerial';applyTheme();view(true);if(candidateGroup)removeNature(candidateGroup);candidateGroup=new THREE.Group();group.add(candidateGroup);for(const r of footprints){let a=[];for(let i=1;i<r.length;i++){for(const p of [r[i-1],r[i]]){let q=point(...p,heightAt(...p)+.65);a.push(q.x,q.y,q.z);}}candidateGroup.add(lines(a,0x40e7ff));}$('houseStatus').textContent='Tap a cyan mapped building outline area, or tap three adjacent corners of the roof (A → B → C).';$('pick').textContent='House placement · choose roof on aerial map';}
+function homePick(p){let q=[p.x+model.cx,model.cy-p.z];if(!inside(...q,model.rings)){$('houseStatus').textContent='Choose a point inside the parcel.';return;}if(!homeClicks.length){let f=footprints.find(r=>inside(...q,[r]));if(f){let r=ringRect(f);if(r&&r.every(p=>inside(...p,model.rings))){homeRect=r;finishHome();return;}}}homeClicks.push(q);$('houseStatus').textContent='Roof corner '+homeClicks.length+' of 3 selected.';if(homeClicks.length===3){let r=rectFrom3(...homeClicks);if(!r||!r.every(p=>inside(...p,model.rings))){homeClicks=[];$('houseStatus').textContent='Invalid footprint. Choose three adjacent corners again.';return;}homeRect=r;finishHome();}}
+function finishHome(){cancelHome();buildHome();saveHome();buildTreesIfReady();view();$('pick').textContent='House footprint placed; height and architecture are estimated.';}
+function buildHome(){if(!homeRect||!group)return;if(homeGroup)removeNature(homeGroup);homeGroup=new THREE.Group();group.add(homeGroup);const t=theme(),r=homeRect,dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);let a=r[0],b=r[1],L=dist(a,b),W=dist(b,r[2]);if(W>L){a=r[1];b=r[2];[L,W]=[W,L];}let cx=r.reduce((s,p)=>s+p[0],0)/4,cy=r.reduce((s,p)=>s+p[1],0)/4,base=Math.max(...r.map(p=>heightAt(...p))),h=Number($('houseHeight').value)/FT,roofH=W*($('theme').value==='fantasy'&&!isPaper()?.43:$('theme').value==='future'?.025:.22);
+ homeGroup.position.copy(point(cx,cy,base));homeGroup.rotation.y=Math.atan2(b[1]-a[1],b[0]-a[0]);let mat=(color,em=false)=>isPaper()?new THREE.MeshBasicMaterial({color}):new THREE.MeshStandardMaterial({color,roughness:.8,emissive:em?color:0,emissiveIntensity:em?.6:0});const wall=mat(t.wall),roof=mat(t.roof),trim=mat(t.trim,$('theme').value==='tron'),glass=mat(0x294b60,$('theme').value==='tron');function box(x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);homeGroup.add(o);return o;}
+ box(0,h/2,0,L,h,W,wall);box(0,-.4,0,L,.8,W,trim);let pos=[-L/2,h,-W/2,-L/2,h,W/2,-L/2,h+roofH,0,L/2,h,-W/2,L/2,h,W/2,L/2,h+roofH,0];let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setIndex([0,2,1,3,4,5,0,3,5,0,5,2,1,2,5,1,5,4]);g.computeVertexNormals();roof.side=THREE.DoubleSide;let roofMesh=new THREE.Mesh(g,roof);homeGroup.add(roofMesh);for(let x of [-L*.34,-L*.1,L*.17,L*.37])for(let z of [-W/2-.03,W/2+.03])box(x,h*.58,z,Math.min(1.3,L*.12),Math.min(1.05,h*.37),.07,glass);box(0,h*.34,W/2+.05,.9,h*.68,.1,trim);for(let z of [-W/2,W/2])box(0,h,z,L+.2,.13,.13,trim);if($('theme').value==='greek'&&!isPaper()){for(let x of [-L*.4,-L*.15,L*.15,L*.4]){let c=new THREE.Mesh(new THREE.CylinderGeometry(.17,.22,h,12),trim);c.position.set(x,h/2,W/2+.65);homeGroup.add(c);}box(0,h+.12,W/2+.65,L,.25,.5,trim);}if($('theme').value==='fantasy'&&!isPaper()){for(let z of [-W/2-.08,W/2+.08]){for(let x of [-L*.42,-L*.25,0,L*.25,L*.42])box(x,h/2,z,.18,h,.13,trim);box(0,h*.28,z,L,.16,.13,trim);box(0,h*.82,z,L,.16,.13,trim);for(let x of [-L*.34,L*.34]){let beam=box(x,h*.55,z,.17,h*.72,.15,trim);beam.rotation.z=(x<0?1:-1)*.47;}}}if($('theme').value==='future'){const solar=mat(0x244755),glow=mat(t.trim,true);for(let x of [-L*.29,0,L*.29])box(x,h+roofH+.08,0,L*.24,.09,W*.63,solar);for(let z of [-W/2,W/2]){box(0,h+.05,z,L+.15,.13,.13,glow);box(0,h*.65,z*1.003,L*.72,.5,.07,glass);}}if(isPaper()){for(const o of [...homeGroup.children]){if(!o.isMesh)continue;let outline=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry),new THREE.LineBasicMaterial({color:t.border}));outline.position.copy(o.position);outline.quaternion.copy(o.quaternion);outline.scale.copy(o.scale);homeGroup.add(outline);}}if($('theme').value==='tron'){const outline=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:t.trim}));homeGroup.add(outline);}homeGroup.visible=$('showHome').checked;$('removeHome').disabled=false;$('houseStatus').textContent='House: '+Math.round(L*FT)+' × '+Math.round(W*FT)+' ft footprint · confirmed by your selection; architectural details illustrative.';}
+$('placeHome').onclick=startHome;$('showHome').onchange=()=>{if(homeGroup)homeGroup.visible=$('showHome').checked;};$('houseHeight').oninput=()=>{if(homeRect){buildHome();saveHome();}};$('removeHome').onclick=()=>{cancelHome();if(homeGroup)removeNature(homeGroup);homeGroup=null;homeRect=null;$('removeHome').disabled=true;$('houseStatus').textContent='House removed. Place it again on the aerial image.';saveHome();buildTreesIfReady();};
+
+
+
+</script>
+<script>
+'use strict';
+// Field mapping uses WGS84 GeoJSON and projects to the same UTM CRS as the parcel.
+// Preserve WGS84 assets across property-specific metric projections.
+let assets=[],draft=[],draftKind=null,fieldGroup=null,gpsFix=null,gpsWatch=null,walking=false,mapMode=false;
+const fieldIds=['gpsStart','mapAdd','exportAssets','importAssets','gpsQuick'];
+const fieldColors={'Gate':0xffb74d,'Fence':0xffc978,'Water hydrant':0x42d8ff,'Water line':0x42d8ff,'Electrical line':0xffeb55,'Building':0xf2f2dc,'Pasture':0x8be377,'Tree':0x65d47e,'Trail':0xebad84,'Creek feature':0x54caff,'ATV trail':0xc89a66,'Zipline':0xf8cf72,'Treehouse':0xcba275,'Bridge':0xbc946b,'Creek crossing':0x7ab6bb,'Spring':0x4ec9dc,'Planned clearing':0xb1ce8b,'Other':0xecb9f5};
+function toGrid(c){if(!window.proj4)throw Error('Coordinate projection library unavailable. Reopen with internet access.');return proj4('EPSG:4326',projectionFor(model?.sr??SR),c);}
+function toLonLat(c){if(!window.proj4)throw Error('Coordinate projection library unavailable.');return proj4(projectionFor(model?.sr??SR),'EPSG:4326',c);}
+function validCoord(c){return Array.isArray(c)&&c.length===2&&c.every(Number.isFinite)&&Math.abs(c[0])<=180&&Math.abs(c[1])<=90;}
+function withinTerrain(c){let [x,y]=toGrid(c),m=model;return x>=m.x0&&x<=m.x0+(m.w-1)*m.dx&&y<=m.y1&&y>=m.y1-(m.h-1)*m.dy;}
+function fieldKey(){return 'haven-field-v1-'+model.parcel;}
+function assetMsg(s){$('assetStatus').textContent=s;}
+function persistField(){try{localStorage.setItem(fieldKey(),JSON.stringify(assets));return true;}catch(e){assetMsg('Browser storage unavailable. Export GeoJSON now to preserve these assets.');return false;}}
+function normalizeFeature(f){let g=f?.geometry,p=f?.properties||{},k=g?.type,c=g?.coordinates,coords=k==='Point'?[c]:k==='LineString'?c:k==='Polygon'&&Array.isArray(c)&&c.length===1?c[0]:null;if(!Array.isArray(coords)||coords.length>20000||coords.length<({Point:1,LineString:2,Polygon:4}[k]||Infinity)||!coords.every(validCoord)||!coords.every(withinTerrain))throw Error('Unsupported geometry or coordinates outside the loaded terrain.');if(k==='Polygon'&&(coords[0][0]!==coords.at(-1)[0]||coords[0][1]!==coords.at(-1)[1]))throw Error('Polygon must be closed.');let acc=Array.isArray(p.accuraciesM)?p.accuraciesM.slice(0,coords.length).map(a=>typeof a==='number'&&Number.isFinite(a)&&a>=0?a:null):[];return {type:'Feature',id:String(f.id||uid()).slice(0,100),geometry:{type:k,coordinates:c},properties:{name:String(p.name||p.type||'Asset').slice(0,100),type:Object.hasOwn(fieldColors,p.type)?p.type:'Other',notes:String(p.notes||'').slice(0,1000),source:String(p.source||'import').slice(0,100),created:String(p.created||'').slice(0,50),accuraciesM:acc}};}
+function uid(){return globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);}
+function resetField(){treeEditMode=null;treePlan=[];treeRedoStack=[];stopGPS();stopMapMode();fieldGroup=null;assets=[];draft=[];draftKind=null;fieldIds.forEach(i=>$(i).disabled=true);$('assetList').replaceChildren();refreshField();}
+function restoreField(){restoreTreePlan();fieldIds.forEach(i=>$(i).disabled=false);try{const raw=JSON.parse(localStorage.getItem(fieldKey())||'[]');assets=raw.map(normalizeFeature);}catch(e){assetMsg('Could not restore saved assets: '+e.message+'; existing saved data was not overwritten.');}renderAssets();refreshField();}
+function stopMapMode(){mapMode=false;$('mapAdd').textContent='Tap map to add';}
+function stopGPS(){if(gpsWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;gpsFix=null;walking=false;$('gpsStart').textContent='Enable phone GPS';$('gpsStatus').textContent='GPS is off.';refreshField();}
+function currentFix(){return gpsFix&&Date.now()-gpsFix.timestamp<20000&&gpsFix.accuracy<=30&&gpsFix.onTerrain;}
+function updateGPS(p){if(!model)return;let c=[p.coords.longitude,p.coords.latitude],a=p.coords.accuracy;try{let grid=toGrid(c),onTerrain=withinTerrain(c),onParcel=inside(...grid,model.rings);gpsFix={c,accuracy:a,timestamp:p.timestamp,onTerrain};$('gpsStatus').textContent='Accuracy ±'+a.toFixed(1)+' m ('+(a*FT).toFixed(0)+' ft) · '+(onParcel?'inside parcel':onTerrain?'outside parcel / in map buffer':'outside loaded map')+(a>30?' · weak fix, wait for improvement':'')+(walking?' · recording walk':'');if(walking&&currentFix()&&a<=15){let prev=draft.at(-1),d=prev?distanceGrid(prev.c,c):Infinity;if(d>=Math.max(3,a*.5))appendDraft(c,a,'GPS');}refreshField();drawField();}catch(e){$('gpsStatus').textContent=e.message;}}
+function distanceGrid(a,b){let x=toGrid(a),y=toGrid(b);return Math.hypot(x[0]-y[0],x[1]-y[1]);}
+function startGPS(){if(gpsWatch!==null){stopGPS();drawField();return;}if(!window.isSecureContext||!navigator.geolocation){$('gpsStatus').textContent='GPS needs an HTTPS page (or supported local secure context). Open in Chrome on your phone and allow location.';return;}$('gpsStatus').textContent='Waiting for a GPS fix…';$('gpsStart').textContent='Stop GPS';gpsWatch=navigator.geolocation.watchPosition(updateGPS,e=>{$('gpsStatus').textContent='GPS unavailable: '+e.message;if(e.code===1){stopGPS();$('gpsStatus').textContent='Location permission denied. Allow location in your browser settings.';}}, {enableHighAccuracy:true,maximumAge:0,timeout:20000});}
+function appendDraft(c,a,source){if(!model||!withinTerrain(c)){assetMsg('Point is outside the loaded map.');return;}let k=$('assetShape').value;if(draftKind&&draftKind!==k){assetMsg('Save or discard the current draft before changing geometry.');return;}draftKind=k;if(k==='Point')draft=[];if(draft.length>=20000){walking=false;assetMsg('Draft reached its 20,000-point limit. Save before continuing.');refreshField();return;}draft.push({c:[...c],accuracy:a,source});refreshField();drawField();}
+function captureMap(p){try{appendDraft(toLonLat([p.x+model.cx,model.cy-p.z]),null,'Map tap');if($('assetShape').value==='Point')stopMapMode();refreshField();}catch(e){assetMsg(e.message);}}
+function refreshField(){let count=draft.length,k=draftKind||$('assetShape').value,min={Point:1,LineString:2,Polygon:3}[k];$('gpsAdd').disabled=!model||!currentFix();$('gpsWalk').disabled=!model||k==='Point'||(!walking&&gpsWatch===null);$('gpsWalk').textContent=walking?'Stop walk':'Start walk';$('undoPoint').disabled=!count;$('cancelAsset').disabled=!count&&!walking&&!mapMode;$('saveAsset').disabled=count<min||walking;$('assetShape').disabled=count>0||walking;$('draftStatus').textContent=count?count+' draft point(s) · '+k+(walking?' · walking':''):'No draft points.';}
+function clearDraft(){draft=[];draftKind=null;walking=false;stopMapMode();refreshField();drawField();}
+function saveFieldAsset(){if(!model||!draftKind)return;let k=draftKind,c=draft.map(p=>p.c),min={Point:1,LineString:2,Polygon:3}[k];if(c.length<min||walking)return;if(new Set(c.map(p=>p.join(','))).size<min){assetMsg('Add distinct locations before saving.');return;}let type=$('assetType').value;let f={type:'Feature',id:uid(),geometry:{type:k,coordinates:k==='Point'?c[0]:k==='Polygon'?[[...c,c[0]]]:c},properties:{name:$('assetName').value.trim()||type,type,notes:$('assetNote').value,created:new Date().toISOString(),source:[...new Set(draft.map(p=>p.source))].join(' + '),accuraciesM:draft.map(p=>p.accuracy)}};try{assets.push(normalizeFeature(f));let ok=persistField();clearDraft();$('assetName').value='';$('assetNote').value='';renderAssets();if(ok)assetMsg('Saved locally. Export a backup when finished.');}catch(e){assetMsg(e.message);}}
+function drawField(){if(!model||!group)return;if(fieldGroup)removeNature(fieldGroup);fieldGroup=new THREE.Group();group.add(fieldGroup);fieldGroup.visible=$('showAssets').checked;function marker(c,color,r=1.5){let [x,y]=toGrid(c),p=point(x,y,heightAt(x,y)+r+1);let o=new THREE.Mesh(new THREE.SphereGeometry(r,12,8),new THREE.MeshBasicMaterial({color}));o.position.copy(p);fieldGroup.add(o);let base=point(x,y,heightAt(x,y)+.2);fieldGroup.add(lines([base.x,base.y,base.z,p.x,p.y,p.z],color));}function path(c,color){let out=[];for(let i=1;i<c.length;i++){let a=toGrid(c[i-1]),b=toGrid(c[i]),n=Math.min(250,Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3)));for(let j=0;j<n;j++){for(let t of [j/n,(j+1)/n]){let x=a[0]+t*(b[0]-a[0]),y=a[1]+t*(b[1]-a[1]),p=point(x,y,heightAt(x,y)+.8);out.push(p.x,p.y,p.z);}}}if(out.length)fieldGroup.add(lines(out,color));}try{for(let a of assets){let g=a.geometry,color=fieldColors[a.properties.type]||0xffffff;if(g.type==='Point')marker(g.coordinates,color);else{let c=g.type==='Polygon'?g.coordinates[0]:g.coordinates;path(c,color);marker(c[0],color,.9);}}if(draft.length){let c=draft.map(p=>p.c);path(c,0xffffff);for(let p of c.slice(-40))marker(p,0xffffff,.7);}if(currentFix())marker(gpsFix.c,0x2ba4ff,2);}catch(e){assetMsg('Field overlay unavailable: '+e.message);}}
+function renderAssets(){let el=$('assetList');el.replaceChildren();for(let a of assets){let row=document.createElement('div');row.className='assetRow';let txt=document.createElement('div'),name=document.createElement('b'),meta=document.createElement('div');name.textContent=a.properties.name;meta.className='fine';let acc=a.properties.accuraciesM.filter(v=>v!==null);meta.textContent=a.geometry.type+' · '+a.properties.type+(acc.length?' · GPS ±'+Math.max(...acc).toFixed(1)+' m':'')+(a.properties.notes?' · '+a.properties.notes:'');txt.append(name,meta);let box=document.createElement('div'),focus=document.createElement('button'),del=document.createElement('button');focus.textContent='Find';focus.onclick=()=>{let g=a.geometry,c=g.type==='Point'?g.coordinates:g.type==='Polygon'?g.coordinates[0][0]:g.coordinates[0];let [x,y]=toGrid(c),p=point(x,y,heightAt(x,y));p.y*=group.scale.y;let delta=p.clone().sub(controls.target);camera.position.add(delta);controls.target.copy(p);controls.update();};del.textContent='Delete';del.onclick=()=>{if(!confirm('Delete '+a.properties.name+'?'))return;assets=assets.filter(f=>f.id!==a.id);persistField();renderAssets();drawField();};box.append(focus,del);row.append(txt,box);el.append(row);}drawField();}
+$('gpsStart').onclick=startGPS;$('gpsAdd').onclick=()=>{if(currentFix())appendDraft(gpsFix.c,gpsFix.accuracy,'GPS');else assetMsg('Wait for a recent GPS fix within the map (accuracy ≤30 m).');};$('gpsWalk').onclick=()=>{if(walking){walking=false;}else{if(gpsWatch===null)return;walking=true;stopMapMode();if(currentFix()&&gpsFix.accuracy<=15&&(!draft.length||distanceGrid(draft.at(-1).c,gpsFix.c)>=3))appendDraft(gpsFix.c,gpsFix.accuracy,'GPS');}refreshField();};$('mapAdd').onclick=()=>{if(mapMode){stopMapMode();}else{if(tracing)startTrace();cancelHome();measureOn=false;$('measure').textContent='Measure';mapMode=true;$('mapAdd').textContent='Stop map capture';view(true);$('pick').textContent='Tap asset locations on the terrain';}refreshField();};$('undoPoint').onclick=()=>{draft.pop();if(!draft.length)draftKind=null;refreshField();drawField();};$('cancelAsset').onclick=clearDraft;$('saveAsset').onclick=saveFieldAsset;$('assetShape').onchange=refreshField;$('showAssets').onchange=drawField;$('gpsQuick').onclick=()=>{document.body.classList.add('controls-open');$('fieldPanel').scrollIntoView({behavior:'smooth',block:'start'});};
+$('exportAssets').onclick=()=>{let obj={type:'FeatureCollection',features:assets};let blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/geo+json'}),u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download='haven-field-'+model.parcel+'.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};$('importAssets').onclick=()=>$('assetFile').click();$('assetFile').onchange=async()=>{try{let f=$('assetFile').files[0];if(!f)return;if(f.size>20e6)throw Error('File exceeds 20 MB.');let data=JSON.parse(await f.text());if(data.type!=='FeatureCollection'||!Array.isArray(data.features)||data.features.length>5000)throw Error('Expected a GeoJSON FeatureCollection (up to 5,000 features).');let incoming=data.features.map(normalizeFeature),seen=new Set(assets.map(a=>a.id));let add=incoming.filter(a=>{if(seen.has(a.id))return false;seen.add(a.id);return true;});assets.push(...add);let ok=persistField();renderAssets();if(ok)assetMsg('Imported '+add.length+' assets; skipped duplicate IDs.');}catch(e){assetMsg('Import rejected: '+e.message);}finally{$('assetFile').value='';}};
+window.addEventListener('pagehide',()=>{if(gpsWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(gpsWatch);});setInterval(()=>{if(gpsFix&&!currentFix()){refreshField();}},3000);
+
+
+</script>
+<script>
+'use strict';
+// V9 living atlas: a separate, north-up cartographic rendering of the same UTM grid.
+let atlasDirty=true, atlasBase=null, atlasModel=null, atlasTheme='', atlasZoom=1, atlasPan=[0,0], atlasTransform=null, atlasLast=0, paperCache=new Map();
+const atlasCanvas=$('livingAtlas'), actx=atlasCanvas.getContext('2d');
+function atlasReset(){atlasZoom=1;atlasPan=[0,0];atlasLast=0;}
+function atlasLayout(m,w,h,zoom,pan){let win=atlasWindow(w,h),bb=limits(m.rings),bw=bb[2]-bb[0],bh=bb[3]-bb[1],ew=m.dx*m.w,eh=m.dy*m.h,cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2,ex=m.x0-m.dx/2+ew/2,ey=m.y1+m.dy/2-eh/2;
+ let base=Math.min(win.width/(bw+2*FOCUS_M),win.height/(bh+2*FOCUS_M)),minScale=Math.max(win.width/ew,win.height/eh)*1.005,scale=Math.max(minScale,base*zoom),ox=w/2+pan[0],oy=(win.top+win.bot)/2+pan[1];
+ // Bound panning to the downloaded coverage, not the farm boundary. The raster
+ // remains behind the entire viewport even when zoomed out or the screen rotates.
+ let minOx=win.border+5+win.width-(ex+ew/2-cx)*scale,maxOx=win.border+5-(ex-ew/2-cx)*scale;
+ let minOy=win.bot-(cy-ey+eh/2)*scale,maxOy=win.top-(cy-ey-eh/2)*scale;
+ ox=Math.max(minOx,Math.min(maxOx,ox));oy=Math.max(minOy,Math.min(maxOy,oy));return {scale,cx,cy,ox,oy,base,minScale,win};}
+function atlasArea(){if(!model)return;atlasZoom=.001;atlasPan=[0,0];atlasLast=0;}
+
+function atlasPaper(key){if(paperCache.has(key))return paperCache.get(key);let c=document.createElement('canvas');c.width=c.height=640;let g=c.getContext('2d'),p=paperStyles[key],r=rng(4182+key.charCodeAt(0)),im=g.createImageData(640,640),stains=Array.from({length:25},()=>[r()*640,r()*640,30+r()*125,5+r()*18]);for(let y=0;y<640;y++)for(let x=0;x<640;x++){let n=(y*640+x)*4,e=Math.min(x,y,639-x,639-y),v=22*Math.exp(-e/15)+(r()-.5)*13+3*Math.sin(x*.12)*Math.sin(y*.041);for(let [a,b,rad,q] of stains){let d=((x-a)**2+(y-b)**2)/rad**2;if(d<2)v+=q*Math.exp(-d*2);}for(let j=0;j<3;j++)im.data[n+j]=p.paper[j]-v*(j===2?1.3:1);im.data[n+3]=255;}g.putImageData(im,0,0);g.fillStyle='#69452138';for(let i=0;i<950;i++){g.beginPath();g.ellipse(r()*640,r()*640,r()*1.5+.2,r()*.8+.2,r()*6.28,0,6.28);g.fill();}paperCache.set(key,c);return c;}
+function atlasRaster(){let key=$('theme').value;if(!model||!isPaper())return;if(!atlasDirty&&atlasBase&&atlasModel===model&&atlasTheme===key)return;let c=paperTexture(key,true),g=c.getContext('2d'),m=model,p=paperStyles[key];let pos=(x,y)=>[(x-(m.x0-m.dx/2))/(m.dx*m.w)*c.width,(m.y1+m.dy/2-y)/(m.dy*m.h)*c.height];
+// Engrave actual contour segments into the paper, before live assets and water.
+if(contour&&$('contours').checked){let a=contour.geometry.attributes.position.array;g.beginPath();for(let i=0;i<a.length;i+=6){let u=pos(a[i]+m.cx,m.cy-a[i+2]),v=pos(a[i+3]+m.cx,m.cy-a[i+5]);g.moveTo(...u);g.lineTo(...v);}g.strokeStyle=p.ink+'88';g.lineWidth=1.25;g.stroke();}
+// Draw the continuous real raster to the frame; no parcel-shaped masking or fading.
+atlasBase=c;atlasModel=m;atlasTheme=key;atlasDirty=false;}
+function atlasDraw(now){if(!isPaper())return;if(now-atlasLast<45)return;atlasLast=now;let w=$('view').clientWidth,h=$('view').clientHeight;if(!w||!h)return;let d=Math.min(devicePixelRatio||1,2);if(atlasCanvas.width!==Math.round(w*d)||atlasCanvas.height!==Math.round(h*d)){atlasCanvas.width=Math.round(w*d);atlasCanvas.height=Math.round(h*d);}let g=actx,p=paperStyles[$('theme').value],key=$('theme').value;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.drawImage(atlasPaper(key),0,0,w,h);let border=Math.max(13,Math.min(w,h)*.035);g.strokeStyle=p.frame;g.lineWidth=1;g.strokeRect(border,border,w-2*border,h-2*border);g.strokeRect(border+4,border+4,w-2*border-8,h-2*border-8);
+const compact=w<600, titleH=Math.min(h*.19,compact?116:135),footH=Math.min(70,h*.13),top=titleH+12,bot=h-footH-12;g.fillStyle=p.ink;g.textAlign='center';g.textBaseline='middle';g.font=key==='greek'?`bold ${Math.min(44,w*.065)}px Georgia,serif`:`${key==='fantasy'?'bold italic':'italic'} ${Math.min(compact?30:48,w*.068)}px "URW Chancery L","Apple Chancery","Segoe Script",Georgia,serif`;g.fillText(model?.sample?'Sample Valley':(model?.name||'Living Atlas'),w/2,top*.51,w-2*border-32);g.font=`italic ${compact?12:16}px Georgia`;g.fillText(p.sub,w/2,top*.76);atlasOrnament(g,key,w,top);
+if(!model){atlasTransform=null;return;}atlasRaster();let m=model,{scale,cx,cy,ox,oy,base,minScale}=atlasLayout(m,w,h,atlasZoom,atlasPan);atlasZoom=scale/base;atlasPan=[ox-w/2,oy-(top+bot)/2];atlasTransform={scale,cx,cy,ox,oy,base,minScale};let pt=(x,y)=>[ox+(x-cx)*scale,oy-(y-cy)*scale],inv=(x,y)=>[cx+(x-ox)/scale,cy-(y-oy)/scale];
+function path(c){g.beginPath();c.forEach((v,i)=>{let a=pt(...v);i?g.lineTo(...a):g.moveTo(...a);});}function inkLine(c,color,width,dash=[]){path(c);g.strokeStyle=color;g.lineWidth=width;g.lineJoin=g.lineCap='round';g.setLineDash(dash);g.stroke();g.setLineDash([]);}const labelBoxes=[];function label(c,text,offset=-10){if(!text)return;let [x,y]=pt(...c);const size=compact?13:16;g.font=`italic ${size}px "URW Chancery L","Apple Chancery","Segoe Script",Georgia,serif`;const width=Math.min(g.measureText(text).width,w-2*border-24),half=width/2+5;let yy=y+offset;const overlaps=(q)=>labelBoxes.some(b=>Math.abs(b.x-x)<b.half+half&&Math.abs(b.y-q)<size+5);const candidates=[yy, y-offset,yy-size-5,yy+size+5];yy=candidates.find(q=>q>=top+size&&q<=bot-size&&!overlaps(q));if(yy===undefined||x-half<border+6||x+half>w-border-6)return;labelBoxes.push({x,y:yy,half});g.textAlign='center';g.lineWidth=3.4;g.strokeStyle='#f0d9a9e8';g.strokeText(text,x,yy,width);g.fillStyle=p.ink;g.fillText(text,x,yy,width);}
+g.save();g.beginPath();g.rect(border+5,top,w-2*border-10,Math.max(1,bot-top));g.clip();let [ix,iy]=pt(m.x0-m.dx/2,m.y1+m.dy/2);if(atlasBase)g.drawImage(atlasBase,ix,iy,m.dx*m.w*scale,m.dy*m.h*scale);
+if($('water').checked){for(let reach of creekPaths){let c=reach.points;if(c.length<2)continue;let width=Math.max(2,Number($('waterWidth').value)/FT*scale);inkLine(c,'#9b8b6650',width+7);inkLine(c,'#89754e70',width+4);inkLine(c,atlasInks[key].bank,width+2);inkLine(c,atlasInks[key].river,width);inkLine(c,'#b7d5c8',Math.max(.7,width*.18));g.save();g.lineDashOffset=-waterTime*6;inkLine(c,'#f4e5c2ce',Math.max(.7,width*.20),[Math.max(2,width*.7),Math.max(5,width*1.8)]);g.restore();}}
+if($('boundary').checked)for(let r of m.rings){let c=[...r,r[0]];inkLine(c,'#ead5a5',3.8);inkLine(c,p.ink,1.8,[7,3,1,3]);}
+// Render mapped footprints as illustrated roof shapes. No house or shop location is guessed.
+function building(r,name){let center=[r.reduce((n,q)=>n+q[0],0)/r.length,r.reduce((n,q)=>n+q[1],0)/r.length];let corners=r.map(q=>pt(...q));g.save();g.lineJoin='round';g.beginPath();corners.forEach((q,i)=>i?g.lineTo(q[0]+3,q[1]+5):g.moveTo(q[0]+3,q[1]+5));g.closePath();g.fillStyle='#5c3b2c66';g.fill();path(r);g.closePath();g.fillStyle='#b09a72';g.fill();g.strokeStyle=p.ink;g.lineWidth=1.3;g.stroke();g.clip();inkRoof(g,key,corners);g.restore();if(name)label(center,name,-12);}
+for(let r of footprints){if(!homeRect||!r.some(q=>inside(...q,[homeRect])))building(r,'');}if(homeRect&&$('showHome').checked)building(homeRect,'Our home');
+function feature(a){let geom=a.geometry,c=geom.type==='Point'?[geom.coordinates]:geom.type==='Polygon'?geom.coordinates[0]:geom.coordinates;let pts;try{pts=model.sample?c:c.map(toGrid);}catch(e){return;}let type=a.properties.type;if(geom.type==='Point'&&['Tree','Spring','Treehouse','Creek crossing'].includes(type)){let [x,y]=pt(...pts[0]);g.save();g.translate(x,y);g.strokeStyle=p.ink;g.fillStyle='#cfb482';g.lineWidth=1.3;if(type==='Tree'){g.beginPath();g.moveTo(0,-12);g.lineTo(-8,5);g.lineTo(8,5);g.closePath();g.fill();g.stroke();g.beginPath();g.moveTo(0,5);g.lineTo(0,10);g.stroke();}else if(type==='Spring'){g.strokeStyle='#527e85';for(let r of [3,7,11]){g.beginPath();g.arc(0,0,r,0,6.283);g.stroke();}}else if(type==='Treehouse'){g.fillRect(-6,-5,12,9);g.strokeRect(-6,-5,12,9);g.beginPath();g.moveTo(-9,-5);g.lineTo(0,-12);g.lineTo(9,-5);g.closePath();g.stroke();g.beginPath();g.moveTo(-4,4);g.lineTo(-6,12);g.moveTo(4,4);g.lineTo(6,12);g.stroke();}else{g.beginPath();g.moveTo(-8,-4);g.lineTo(8,-4);g.moveTo(-8,4);g.lineTo(8,4);g.stroke();}g.restore();}else if(geom.type==='Point'){let [x,y]=pt(...pts[0]);g.fillStyle='#f7d992';g.strokeStyle=p.ink;g.lineWidth=1.5;g.beginPath();g.arc(x,y,4.4,0,Math.PI*2);g.fill();g.stroke();}else if(geom.type==='LineString' && ['Trail','ATV trail','Bridge','Zipline'].includes(type)){
+  g.save();
+  if(type==='Bridge'){
+    inkLine(pts,p.ink,8);
+    inkLine(pts,'#d9b879',5.5);
+    g.lineCap='butt';
+    path(pts);
+    g.strokeStyle='#74502e';
+    g.lineWidth=5.5;
+    g.setLineDash([1,4]);
+    g.stroke();
+  }else if(type==='Zipline'){
+    inkLine(pts,'#fae5b9',3);
+    inkLine(pts,p.ink,1.4,[9,3,2,3]);
+    for(const end of [pts[0],pts[pts.length-1]]){
+      const [x,y]=pt(...end);
+      g.beginPath();g.arc(x,y,3,0,Math.PI*2);
+      g.fillStyle='#edd49d';g.fill();g.stroke();
+    }
+  }else{
+    const wide=type==='ATV trail';
+    inkLine(pts,'#68432280',wide?6:4);
+    inkLine(pts,'#f4d89f',wide?4.5:3);
+    inkLine(pts,'#80512e',wide?2:1.3,wide?[6,4]:[2,4]);
+  }
+  g.restore();
+}else if(type==='Building'&&geom.type==='Polygon'){building(pts,'');}else{let col=type==='Water line'?'#386e83':type==='Electrical line'?'#9c5524':p.ink;if(geom.type==='Polygon'){path(pts);g.closePath();g.fillStyle='#b4a45b30';g.fill();}inkLine(pts,col,type==='Fence'?1.8:2,[5,3]);if(type==='Fence'){for(let i=1;i<pts.length;i++){let a=pt(...pts[i-1]),b=pt(...pts[i]),dist=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let n=0;n<dist;n+=10){let t=n/dist,x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;g.beginPath();g.moveTo(x,y+2);g.lineTo(x,y-4);g.stroke();}}}}label(pts[Math.floor((pts.length-1)/2)],a.properties.name,geom.type==='Point'?-11:-7);}
+if($('showAssets').checked){for(let a of assets)feature(a);if(draft.length){let pts=draft.map(v=>toGrid(v.c));inkLine(pts,'#d37d24',2,[4,3]);for(let p of pts){let [x,y]=pt(...p);g.fillStyle='#d37d24';g.beginPath();g.arc(x,y,3,0,6.283);g.fill();}}if(currentFix()){let [x,y]=pt(...toGrid(gpsFix.c));g.beginPath();g.arc(x,y,Math.max(4,gpsFix.accuracy*scale),0,6.283);g.fillStyle='#407acc30';g.fill();g.beginPath();g.arc(x,y,4.5,0,6.283);g.fillStyle='#3479bc';g.fill();g.strokeStyle='white';g.stroke();}}
+if($('water').checked&&tracePoints.length)inkLine(tracePoints,'#a44a2e',2,[4,3]);if(points.length){let pts=points.map(q=>[q.x+m.cx,m.cy-q.z]);inkLine(pts,'#ad632e',2);for(let c of pts){let [x,y]=pt(...c);g.fillStyle='#ad632e';g.beginPath();g.arc(x,y,4,0,6.283);g.fill();}}if($('water').checked){let seen=new Set();for(let r of creekPaths){if(seen.has(r.name)||!r.points.length)continue;seen.add(r.name);label(r.points[Math.floor(r.points.length/2)],r.name==='Unnamed stream'?'Creek':r.name,13);}}g.restore();
+// Fixed north-up compass and an accurate scale bar for the atlas projection.
+drawWindRose(g,key,w-border-34,top+36);
+let fts=[25,50,100,200,500,1000],feet=fts.find(f=>f/FT*scale>=45)||1000,len=feet/FT*scale;if(len<w*.55){let x=border+15,y=h-footH*.62;g.fillStyle=p.ink;for(let j=0;j<4;j++){g.fillStyle=j%2?'#f0d8a6':p.ink;g.fillRect(x+len*j/4,y,len/4,5);}g.strokeStyle=p.ink;g.strokeRect(x,y,len,5);g.font='italic 12px Georgia';g.fillStyle=p.ink;g.textAlign='left';g.fillText(feet+' ft',x,y-9);}g.font='italic 11px Georgia';g.textAlign='right';g.fillStyle=p.ink;g.fillText(acresOf(m.rings).toFixed(2)+(m.sample?' sample acres':m.source==='geojson'?' imported acres':' GIS acres'),w-border-12,h-footH*.72);g.fillText(m.sample?'Fictional landscape · illustration':'Illustrated · not a survey',w-border-12,h-footH*.45);
+}
+function paperFrame(now){if(isPaper())atlasDraw(now);}
+function atlasZoomAt(f,x,y){let old=atlasZoom;atlasZoom=Math.max(atlasTransform?atlasTransform.minScale/atlasTransform.base:.05,Math.min(12,atlasZoom*f));let ratio=atlasZoom/old,t=atlasTransform;if(t){atlasPan[0]+=(x-t.ox)*(1-ratio);atlasPan[1]+=(y-t.oy)*(1-ratio);}atlasLast=0;}
+let atlasPointers=new Map(),atlasTap=null,atlasGesture=false;
+function localAtlas(e){let r=atlasCanvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];}
+atlasCanvas.addEventListener('pointerdown',e=>{let q=localAtlas(e);atlasCanvas.setPointerCapture(e.pointerId);atlasPointers.set(e.pointerId,q);if(atlasPointers.size===1){atlasTap=q;atlasGesture=false;}else atlasGesture=true;});
+atlasCanvas.addEventListener('pointermove',e=>{if(!atlasPointers.has(e.pointerId))return;let a=atlasPointers.get(e.pointerId),b=localAtlas(e);if(atlasPointers.size===1){if(atlasTap&&Math.hypot(b[0]-atlasTap[0],b[1]-atlasTap[1])>5)atlasGesture=true;if(atlasGesture){atlasPan[0]+=b[0]-a[0];atlasPan[1]+=b[1]-a[1];}}else{let q=[...atlasPointers].find(([id])=>id!==e.pointerId)?.[1];if(q){let x=Math.hypot(a[0]-q[0],a[1]-q[1]),y=Math.hypot(b[0]-q[0],b[1]-q[1]);if(x>2)atlasZoomAt(y/x,(b[0]+q[0])/2,(b[1]+q[1])/2);}}atlasPointers.set(e.pointerId,b);});
+atlasCanvas.addEventListener('pointerup',e=>{let q=localAtlas(e);atlasPointers.delete(e.pointerId);if(!atlasGesture&&atlasTap&&model&&!model.sample&&atlasTransform){let t=atlasTransform,x=t.cx+(q[0]-t.ox)/t.scale,y=t.cy-(q[1]-t.oy)/t.scale;if(x>=model.x0&&x<=model.x0+(model.w-1)*model.dx&&y<=model.y1&&y>=model.y1-(model.h-1)*model.dy)handleGroundPick(point(x,y,heightAt(x,y)));}if(!atlasPointers.size)atlasTap=null;});
+atlasCanvas.addEventListener('pointercancel',e=>{atlasPointers.delete(e.pointerId);atlasGesture=true;});atlasCanvas.addEventListener('wheel',e=>{e.preventDefault();atlasZoomAt(Math.exp(-e.deltaY*.001),...localAtlas(e));},{passive:false});
+$('atlasFit').onclick=atlasReset;$('atlasArea').onclick=atlasArea;$('atlasPlus').onclick=()=>atlasZoomAt(1.3,atlasCanvas.clientWidth/2,atlasCanvas.clientHeight/2);$('atlasMinus').onclick=()=>atlasZoomAt(1/1.3,atlasCanvas.clientWidth/2,atlasCanvas.clientHeight/2);
+for(let id of ['contours','trees','density','waterWidth','interval'])$(id).addEventListener('change',()=>{atlasDirty=true;});
+$('panelToggle').onclick=()=>{let on=document.body.classList.toggle('controls-open');$('panelToggle').setAttribute('aria-expanded',String(on));$('panelToggle').textContent=on?'Hide controls':'Map controls';};
+document.body.classList.add('controls-open');$('panelToggle').setAttribute('aria-expanded','true');$('panelToggle').textContent='Hide controls';if(matchMedia('(max-width:720px)').matches){document.body.classList.remove('controls-open');$('panelToggle').setAttribute('aria-expanded','false');$('panelToggle').textContent='Map controls';}
+// Preview paper before any data is loaded; never display fabricated geography in the live atlas.
+$('quickLoad').onclick=()=>{document.body.classList.add('controls-open');$('panelToggle').setAttribute('aria-expanded','true');$('panelToggle').textContent='Hide controls';$('propertyName').focus();};
+$('theme').addEventListener('change',()=>{$('atlasReference').hidden=!isPaper();$('pick').textContent=isPaper()?'Drag to pan · pinch to zoom · tap to map':'Drag to orbit · scroll/pinch to zoom · right drag/two fingers to pan';});
+$('pick').textContent='Drag to pan · pinch to zoom · tap to map';
+
+
+</script>
+<script>
+'use strict';
+ // V10: parcel-scoped, non-destructive canopy planning shared by every renderer.
+ let treePlan=[],treeRedoStack=[],treeEditMode=null;
+ function treePlanKey(){return 'haven-canopy-plan-v1-'+model.parcel;}
+ function restoreTreePlan(){treePlan=[];treeRedoStack=[];treeEditMode=null;try{let a=JSON.parse(localStorage.getItem(treePlanKey())||'[]');if(Array.isArray(a))treePlan=a.filter(o=>Array.isArray(o)&&o.length>0&&o.every(q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite)&&q[2]>0&&q[2]<=40));}catch(e){$('treeEditStatus').textContent='Cannot restore plan; saved data untouched.';}}
+ function treeHidden(t){return $('treeScenario').value==='planned'&&treePlan.some(op=>op.some(q=>Math.hypot(t.x-q[0],t.y-q[1])<=q[2]));}
+ function treeProtected(t){return assets.some(a=>{if(!['Treehouse','Zipline'].includes(a.properties.type))return false;let g=a.geometry,c=g.type==='Point'?[g.coordinates]:g.type==='LineString'?[g.coordinates[0],g.coordinates.at(-1)]:g.coordinates[0];return c.some(v=>{let q=toGrid(v);return Math.hypot(t.x-q[0],t.y-q[1])<=15;});});}
+ function refreshTreePlan(){let n=canopyCandidates.filter(treeHidden).length;let msg=n+' estimated canopy candidates hidden in proposed view.';try{localStorage.setItem(treePlanKey(),JSON.stringify(treePlan));}catch(e){msg+=' Storage unavailable; export plan.';}$('treeEditStatus').textContent=msg;$('treeUndo').disabled=!treePlan.length;$('treeRedo').disabled=!treeRedoStack.length;buildTreesIfReady();markPaper();}
+ function editCanopy(x,y){if(!$('trees').checked){treeEditMode=null;return;}if(!model||!inside(x,y,model.rings)){ $('treeEditStatus').textContent='Select within the parcel.';return;}let r=treeEditMode==='single'?12:Number($('treeRadius').value)/FT;let eligible=visibleCanopy().filter(t=>inside(t.x,t.y,model.rings)&&Math.hypot(t.x-x,t.y-y)<=r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));if(treeEditMode==='single')eligible=eligible.slice(0,1);let targets=eligible.filter(t=>!treeProtected(t));if(!targets.length){$('treeEditStatus').textContent='No eligible estimated trees here; mapped anchors are protected.';return;}treePlan.push(targets.map(t=>[t.x,t.y,.75]));treeRedoStack=[];if(treeEditMode==='single')treeEditMode=null;refreshTreePlan();if(targets.length<eligible.length)$('treeEditStatus').textContent+=' Protected trees skipped.';}
+ function startTreeEdit(mode){if(!$('trees').checked){$('treeEditStatus').textContent='Show trees before editing.';return;}if(!model||!canopyCandidates.length){$('treeEditStatus').textContent='Load aerial canopy data first.';return;}stopMapMode();cancelHome();if(tracing)startTrace();measureOn=false;$('measure').textContent='Measure';$('treeScenario').value='planned';treeEditMode=treeEditMode===mode?null:mode;refreshTreePlan();$('pick').textContent=treeEditMode?'Tap inside parcel to remove estimated canopy; select tool again to stop.':'Tree editing stopped.';}
+ $('treeSingle').onclick=()=>startTreeEdit('single');$('treeBrush').onclick=()=>startTreeEdit('brush');$('treeScenario').onchange=()=>{treeEditMode=null;if(model)refreshTreePlan();};$('treeUndo').onclick=()=>{if(model&&treePlan.length){treeRedoStack.push(treePlan.pop());refreshTreePlan();}};$('treeRedo').onclick=()=>{if(model&&treeRedoStack.length){treePlan.push(treeRedoStack.pop());refreshTreePlan();}};
+ $('treeExport').onclick=()=>{if(!model)return;let a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify({version:1,parcel:model.parcel,crs:'EPSG:'+(model.sr??SR),removals:treePlan},null,2)],{type:'application/json'}));a.href=u;a.download='haven-canopy-plan-'+model.parcel+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+ const geometryDefaults={'Trail':'LineString','ATV trail':'LineString','Zipline':'LineString','Bridge':'LineString','Treehouse':'Point','Creek crossing':'Point','Spring':'Point','Tree':'Point','Planned clearing':'Polygon'};
+ $('assetType').addEventListener('change',()=>{if(!draft.length&&!walking&&geometryDefaults[$('assetType').value]){$('assetShape').value=geometryDefaults[$('assetType').value];refreshField();}});
+ for(const id of ['mapAdd','placeHome','trace','measure','gpsWalk'])$(id).addEventListener('click',()=>{treeEditMode=null;});
+
+paperUI();requestAnimationFrame(function idleAtlas(now){if(!renderer)atlasDraw(now);requestAnimationFrame(idleAtlas);});
+
+
+</script>
+<script>
+'use strict';
+// Isolated demonstration. Never read or persist a user's parcel, edits or GPS.
+function sampleLandscape(){
+  const rand=rng(107);
+  const stream=x=>36+Math.sin(x/33)*23+x*.13;
+  model={sample:true,w:400,h:400,dx:2,dy:2,x0:-399,y1:399,
+    rings:[[[-190,105],[190,105],[190,-105],[-190,-105],[-190,105]]],
+    data:Float32Array.from({length:160000},(_,i)=>12*Math.sin(i%400/31)+7*Math.cos(Math.floor(i/400)/12))};
+  creekPaths=[{name:'Willow Creek',points:Array.from({length:151},(_,i)=>[i*4-300,stream(i*4-300)])}];
+  footprints=[[[4,-20],[32,-13],[36,-29],[8,-36]],[[40,-24],[54,-24],[54,-46],[40,-46]]];
+  canopyCandidates=[];
+  for(let i=0;i<4200;i++){
+    const x=rand()*660-330,y=rand()*430-215;
+    const belt=Math.abs(y-stream(x));
+    if((belt<17+rand()*30||x<-168+25*Math.sin(y/42)+rand()*25||
+      Math.hypot(x-142,y+112)<42+rand()*28||rand()<.022)
+      &&Math.hypot(x-26,y+28)>36 && Math.abs(x+55)>6)
+      canopyCandidates.push({x,y,r:2.5+rand()*3,rank:rand(),score:1,seed:i});
+  }
+  const cross=stream(-55);
+  assets=[
+    ['Trail','Orchard trail',[[-120,-100],[-96,-74],[-69,-64],[-55,-27],[-55,cross-6],[-55,cross+7],[-55,69],[-26,94]]],
+    ['Bridge','',[[-55,cross-6],[-55,cross+7]]],
+    ['Spring','Spring',[112,-46]],
+    ['Treehouse','Treehouse',[-128,50]],
+    ['Zipline','',[[-128,50],[-78,-20]]]
+  ].map(([type,name,coordinates])=>({properties:{type,name},geometry:{
+      type:typeof coordinates[0]==='number'?'Point':'LineString',coordinates}}));
+  texture={image:document.createElement('canvas')};
+  texture.image.width=texture.image.height=400;
+  const ctx=texture.image.getContext('2d');
+  ctx.fillStyle='#95a961';ctx.fillRect(0,0,400,400);
+  for(const t of canopyCandidates){
+    ctx.fillStyle='#445b3555';ctx.beginPath();ctx.arc(200+t.x/2,200-t.y/2,t.r,0,Math.PI*2);ctx.fill();
+  }
+  $('waterWidth').value=18;
+  for(const id of ['trees','water','showAssets','boundary'])$(id).checked=true;
+  atlasDirty=true;atlasReset();
+}
+function openSample(){
+  document.body.className='sample';
+  document.title='Living Atlas · Sample landscape';
+  document.querySelector('header').innerHTML=`
+    <strong>Sample landscape</strong>
+    <nav aria-label="Map style"><button data-style="asia">Ink wash</button>
+    <button data-style="greek">Greek</button><button data-style="fantasy">Fantasy</button></nav>
+    <button id="actual">Set up your property ↗</button>`;
+  $('actual').onclick=()=>{location.href='index.html';};
+  const choices=document.querySelectorAll('[data-style]');
+  function choose(key){
+    $('theme').value=key;paperUI();atlasDirty=true;
+    choices.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.style===key)));
+  }
+  choices.forEach(b=>b.onclick=()=>choose(b.dataset.style));
+  $('welcome').style.display='none';
+  sampleLandscape();choose('asia');
+}
+openSample();
+
+</script>
+</body></html>
