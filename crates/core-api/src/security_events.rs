@@ -75,6 +75,7 @@ mod tests {
             database: database.clone(),
             client: reqwest::Client::new(),
             data_directory: String::new(),
+            bootstrap_token: None,
         };
         record(&state, "auth.login.failed", "warning", None, "denied").await;
         let row: (String, String, Option<String>) =

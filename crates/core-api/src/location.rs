@@ -179,6 +179,7 @@ mod tests {
                 database,
                 client: reqwest::Client::new(),
                 data_directory: String::new(),
+                bootstrap_token: None,
             },
             headers,
             farm,

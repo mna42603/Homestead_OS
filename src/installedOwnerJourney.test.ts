@@ -31,7 +31,7 @@ it.skipIf(!base)("persists owner-created work and one completion in the installe
     const creating = env.HOMESTEAD_ACCEPTANCE_PHASE === "create";
     expect((await bootstrapStatus()).needs_owner).toBe(creating);
     const account = creating
-      ? await bootstrapOwner({ username: "acceptance_owner", display_name: "Synthetic Owner", password, role: "owner" })
+      ? await bootstrapOwner({ username: "acceptance_owner", display_name: "Synthetic Owner", password, role: "owner" }, env.HOMESTEAD_BOOTSTRAP_TOKEN ?? "")
       : await login("acceptance_owner", password);
     await productionDataPlatform.start(localStorage);
     synchronizeAccountCache(await listAccounts(), account.id);

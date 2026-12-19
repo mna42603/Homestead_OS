@@ -85,7 +85,7 @@ it.skipIf(!env.HOMESTEAD_ACCEPTANCE_URL)("restores encrypted work, rejects a wro
       activeBase = target;
       localStorage.clear(); sessionStorage.clear();
       expect((await bootstrapStatus()).needs_owner).toBe(true);
-      await bootstrapOwner({ username: "recovery_bootstrap", display_name: "Temporary Recovery Owner", password, role: "owner" });
+      await bootstrapOwner({ username: "recovery_bootstrap", display_name: "Temporary Recovery Owner", password, role: "owner" }, env.HOMESTEAD_BOOTSTRAP_TOKEN ?? "");
       const targetContext = await client.context();
       expect(targetContext.farmContextId).not.toBe(context.farmContextId);
       const safety = await saveBackupDestination({ label: "Synthetic new-installation safety", kind: "folder", path: destinationPath });

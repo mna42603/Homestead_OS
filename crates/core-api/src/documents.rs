@@ -715,6 +715,7 @@ mod tests {
                 database,
                 client: reqwest::Client::new(),
                 data_directory: directory.path().to_string_lossy().to_string(),
+                bootstrap_token: None,
             },
             actor,
             farm,

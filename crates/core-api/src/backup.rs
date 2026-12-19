@@ -1513,6 +1513,7 @@ mod tests {
             database,
             client: reqwest::Client::new(),
             data_directory: directory.path().to_string_lossy().into_owned(),
+            bootstrap_token: None,
         };
         let snapshot = directory.path().join("snapshot.db");
         create_sanitized_snapshot(&state, &snapshot)

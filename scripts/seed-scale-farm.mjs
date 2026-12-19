@@ -19,7 +19,9 @@ async function api(path,input,status=200) {
 }
 assert.equal((await api('/api/auth/bootstrap-status')).needs_owner,true,'Only a new installation may be seeded.');
 const password='Synthetic-'+randomUUID()+'!';
-const session=await api('/api/auth/bootstrap',{username:'scale_owner',display_name:'Synthetic scale owner',password,role:'owner'},201); token=session.token;
+const bootstrapToken=process.env.HOMESTEAD_BOOTSTRAP_TOKEN;
+assert.ok(bootstrapToken,'HOMESTEAD_BOOTSTRAP_TOKEN is required to seed a new installation.');
+const session=await api('/api/auth/bootstrap',{username:'scale_owner',display_name:'Synthetic scale owner',password,role:'owner',bootstrap_token:bootstrapToken},201); token=session.token;
 await writeFile(join(root,'private-login.json'),JSON.stringify({username:'scale_owner',password,url:config.url}));
 const {farmContextId}=await api('/api/data/context');
 assert.equal((await api('/api/data/records?'+new URLSearchParams({farmContextId,limit:'1'}))).items.length,0,'Refusing to seed existing records.');
