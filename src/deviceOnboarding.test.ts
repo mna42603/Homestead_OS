@@ -8,7 +8,7 @@ beforeEach(() => { localStorage.clear(); sessionStorage.clear(); initializeConte
 it('rejects credential-bearing and local-only QR destinations', () => {
   for (const value of ['http://farm.example', 'https://127.0.0.1:57353', 'https://localhost', 'https://[::1]', 'https://0.0.0.0', 'https://user:pass@farm.example', 'https://farm.example/?token=secret', 'https://farm.example/#token', 'https://farm.example/api', 'https://farm.example\\evil']) expect(deviceAddress(value)).toBe('');
   expect(deviceAddress('https://farm.example/')).toBe('https://farm.example');
-  expect(deviceAddress('https://192.168.1.10:8443')).toBe('https://192.168.1.10:8443');
+  expect(deviceAddress('https://192.0.2.10:8443')).toBe('https://192.0.2.10:8443');
 });
 it('does not generate a QR before address review or for host-only mode', () => {
   const setup = { ...emptyDeviceSetup(), mode: 'no-vpn' as const, address: 'https://farm.example' };

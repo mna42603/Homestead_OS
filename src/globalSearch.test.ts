@@ -5,9 +5,9 @@ const { eligibility } = vi.hoisted(() => ({ eligibility: vi.fn(() => [
   { moduleId: "module.tasks", allowed: true }, { moduleId: "module.calendar", allowed: true }, { moduleId: "module.setup", allowed: true }, { moduleId: "module.livestock", allowed: true }, { moduleId: "module.garden", allowed: true }, { moduleId: "module.property", allowed: true },
 ]) }));
 vi.mock("./navigationEligibility", () => ({ navigationEligibility: eligibility }));
-vi.mock("./taskRepository", () => ({ listTasks: () => [{ id: "task-feed", title: "Feed hens", dueDate: "2026-07-26", detail: "North coop", categoryId: "care", source: "manual", assigneeIds: ["participant:mike"], updatedAt: "2026-07-26T12:00:00.000Z" }] }));
+vi.mock("./taskRepository", () => ({ listTasks: () => [{ id: "task-feed", title: "Feed hens", dueDate: "2026-07-26", detail: "North coop", categoryId: "care", source: "manual", assigneeIds: ["participant:owner"], updatedAt: "2026-07-26T12:00:00.000Z" }] }));
 vi.mock("./eventRepository", () => ({ listEvents: () => [{ id: "event-feed", title: "Feed hens", startDate: "2026-07-27", location: "North coop", description: "Morning check", categoryId: "care", source: "manual", participantIds: [], updatedAt: "2026-07-26T12:00:00.000Z" }] }));
-vi.mock("./identityModel", () => ({ listIdentityParticipants: () => [{ id: "participant:mike", displayName: "Mike", status: "active", type: "owner", accountId: "owner", updatedAt: "2026-07-26T12:00:00.000Z" }] }));
+vi.mock("./identityModel", () => ({ listIdentityParticipants: () => [{ id: "participant:owner", displayName: "Owner", status: "active", type: "owner", accountId: "owner", updatedAt: "2026-07-26T12:00:00.000Z" }] }));
 vi.mock("./livestockDomain", () => ({ loadAnimalRecords: () => [{ id: "animal-hen", name: "Hazel", tag: "H-7", location: "North coop", status: "Healthy", speciesId: "chickens", breedId: "orpington", purposeIds: [] }] }));
 vi.mock("./livestockGroups", () => ({ loadLivestockGroups: () => [] }));
 vi.mock("./growingAreaStorage", () => ({ loadGrowingAreas: () => [] }));

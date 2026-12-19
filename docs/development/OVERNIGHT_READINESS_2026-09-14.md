@@ -1,6 +1,6 @@
 # Readiness work and functional test coverage
 
-This work follows the local-installation roadmap and issues #59, #214, #217, and the account/data-platform readiness work. Mike's priority is to reuse known information and reduce the effort required to record real work. No real household records were changed by acceptance tests, and no release was published.
+This work follows the local-installation roadmap and issues #59, #214, #217, and the account/data-platform readiness work. The priority is to reuse known information and reduce the effort required to record real work. No real household records were changed by acceptance tests, and no release was published.
 
 ## Changes across roadmap items 1–4
 
