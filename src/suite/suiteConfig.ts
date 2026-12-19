@@ -17,6 +17,7 @@ export function safePath(value: unknown): string | null {
   const path = value.trim();
   if (!path.startsWith("/") || path.startsWith("//") || path.length > 200) return null;
   if (/[:\\?#\s<>'"]/.test(path) || path.includes("..") || path.includes("//")) return null;
+  if (/%2e|%2f|%5c/i.test(path)) return null;
   if (path !== "/" && !/^\/[A-Za-z0-9._~!$&()*+,;=@%-]+(?:\/[A-Za-z0-9._~!$&()*+,;=@%-]+)*\/?$/.test(path)) return null;
   return path;
 }
@@ -65,14 +66,14 @@ export function readStoredSuiteConfig(storage: Pick<Storage, "getItem"> = localS
 export async function loadSuiteConfig(
   fetcher: typeof fetch = fetch,
   storage: Pick<Storage, "getItem"> = localStorage,
+  options: { allowStorageFallback?: boolean } = {},
 ): Promise<SuiteConfig | null> {
-  const stored = typeof localStorage !== "undefined" ? readStoredSuiteConfig(storage) : null;
-  if (stored) return stored;
   try {
     const response = await fetcher(SUITE_CONFIG_URL, { cache: "no-store" });
-    if (!response.ok) return null;
-    return resolveSuiteConfig(await response.json());
+    if (response.ok) return resolveSuiteConfig(await response.json());
   } catch {
-    return null;
+    // Shipped config is unavailable; a test/dev helper may read local storage.
   }
+  if (options.allowStorageFallback === false) return null;
+  return typeof localStorage !== "undefined" ? readStoredSuiteConfig(storage) : null;
 }

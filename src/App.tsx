@@ -497,6 +497,7 @@ export function App() {
           <a className="avatar" href="#setup/users" aria-label="My account">{avatar}</a>
         </header>
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
+          {!appRuntime.isDemo && productionDataPlatform.compatibilityFallback && <p className="form-error operational-error" role="status">Browser-only compatibility mode: changes stay in this browser and are not saved to the farm database.</p>}
           {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
           {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
           <DeferredPage key={route} owners={pageDataOwners(route)}>

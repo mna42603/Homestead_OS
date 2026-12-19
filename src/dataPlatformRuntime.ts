@@ -16,6 +16,7 @@ import {
   type DataWrite,
   type WorkQuery,
 } from "./dataPlatform";
+import { clearCompatibilityFallback, markCompatibilityFallback, shouldSkipFallbackReimport } from "./startupCompatibility";
 
 export type OwnerLoadState = "pending" | "loading" | "ready" | "error" | "denied";
 export type PlatformRuntimeState = "compatibility" | "starting" | "authoritative" | "blocked";
@@ -64,6 +65,7 @@ const payloadId = (value: unknown) =>
 export class DataPlatformRuntime {
   state: PlatformRuntimeState = "compatibility";
   error: string | null = null;
+  compatibilityFallback = false;
   get usesPagedWork() { return this.state !== "compatibility" && this.deferSecondary && Boolean(this.client.queryWork); }
   async queryWork(input: Omit<WorkQuery, "farmContextId">, signal?: AbortSignal): Promise<DataPage> {
     const context = this.contextValue;
@@ -195,11 +197,13 @@ export class DataPlatformRuntime {
 
   constructor(private readonly client: RuntimeClient = defaultClient(), private readonly deferSecondary = false) {}
 
-  fallbackToCompatibility(reason: string | null = null) {
+  fallbackToCompatibility(reason: string | null = null, storage: Pick<Storage, "setItem"> | null = typeof localStorage === "undefined" ? null : localStorage) {
     this.startPromise = null;
     this.state = "compatibility";
     this.error = reason;
     this.contextValue = null;
+    this.compatibilityFallback = true;
+    if (storage) markCompatibilityFallback(storage);
   }
 
   start(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">): Promise<void> {
@@ -219,7 +223,7 @@ export class DataPlatformRuntime {
 
   private async initialize(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">) {
     this.contextValue = await this.client.context();
-    const migrationStorage = this.isRestricted || storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId
+    const migrationStorage = this.isRestricted || storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId || shouldSkipFallbackReimport(storage)
       ? { length: 0, key: () => null, getItem: () => null }
       : storage;
     let plan = await planBrowserMigration(migrationStorage, this.contextValue.farmContextId);
@@ -262,6 +266,8 @@ export class DataPlatformRuntime {
     }
     this.state = "authoritative";
     this.error = null;
+    this.compatibilityFallback = false;
+    clearCompatibilityFallback(storage);
     if (this.deferSecondary) void this.loadWorkReferences();
     if (this.deferSecondary) void (async () => {
       for (let offset = 0; offset < secondary.length; offset += 4)

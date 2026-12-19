@@ -5,8 +5,10 @@ let pendingMutations = 0;
 export const hasPendingLocalMutations = () => pendingMutations > 0;
 export type LocalApiOptions = { timeoutMs?: number | null };
 
+export type LocalApiErrorKind = "http" | "timeout" | "invalid-response" | "unreachable";
+
 export class LocalApiError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(message: string, readonly status?: number, readonly kind: LocalApiErrorKind = status == null ? "unreachable" : "http") {
     super(message);
     this.name = "LocalApiError";
   }
@@ -54,11 +56,11 @@ export async function localApiRequest<T>(path: string, init: RequestInit = {}, o
     try {
       return (await response.json()) as T;
     } catch {
-      throw new LocalApiError("The local service returned an unexpected response. Confirm that it is running and reachable.");
+      throw new LocalApiError("The local service returned an unexpected response. Confirm that it is running and reachable.", undefined, "invalid-response");
     }
   } catch (error) {
     if (controller.signal.aborted && !init.signal?.aborted) {
-      throw new LocalApiError("The local service did not respond. Confirm that it is running and reachable.");
+      throw new LocalApiError("The local service did not respond. Confirm that it is running and reachable.", undefined, "timeout");
     }
     throw error;
   } finally {

@@ -12,6 +12,7 @@ import { initializeSettingsAuthority, loadSettings, SETTINGS_STORAGE_KEY } from 
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { hasPendingLocalMutations } from "./localApi";
+import { isLocalApiUnreachable } from "./startupCompatibility";
 import { StartupRecovery } from "./StartupRecovery";
 import "./styles.css";
 import "./startup.css";
@@ -63,10 +64,8 @@ export function mountApplication(root: Root) {
         try {
           await productionDataPlatform.start(localStorage);
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          const unavailable = /failed to fetch|network|local service|ECONNREFUSED|timeout|aborted/i.test(message);
-          if (!unavailable) throw error;
-          productionDataPlatform.fallbackToCompatibility(message);
+          if (!isLocalApiUnreachable(error)) throw error;
+          productionDataPlatform.fallbackToCompatibility(error instanceof Error ? error.message : String(error), localStorage);
         }
       }
     } catch (error) {
