@@ -65,15 +65,12 @@ export function readStoredSuiteConfig(storage: Pick<Storage, "getItem"> = localS
 
 export async function loadSuiteConfig(
   fetcher: typeof fetch = fetch,
-  storage: Pick<Storage, "getItem"> = localStorage,
-  options: { allowStorageFallback?: boolean } = {},
 ): Promise<SuiteConfig | null> {
   try {
     const response = await fetcher(SUITE_CONFIG_URL, { cache: "no-store" });
-    if (response.ok) return resolveSuiteConfig(await response.json());
+    if (!response.ok) return null;
+    return resolveSuiteConfig(await response.json());
   } catch {
-    // Shipped config is unavailable; a test/dev helper may read local storage.
+    return null;
   }
-  if (options.allowStorageFallback === false) return null;
-  return typeof localStorage !== "undefined" ? readStoredSuiteConfig(storage) : null;
 }

@@ -28,7 +28,7 @@ describe("suite configuration", () => {
     const shippedOff = await loadSuiteConfig(async () => new Response(JSON.stringify({ enabled: false }), { status: 200 }));
     expect(shippedOff).toBeNull();
     const unavailable = await loadSuiteConfig(async () => { throw new TypeError("Failed to fetch"); });
-    expect(unavailable?.apps.some((app) => app.id === "kitchen")).toBe(true);
+    expect(unavailable).toBeNull();
     localStorage.clear();
   });
 });

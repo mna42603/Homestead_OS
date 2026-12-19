@@ -45,4 +45,24 @@ describe("startup compatibility fallback", () => {
     expect(runtime.state).toBe("authoritative");
     expect(localStorage.getItem(COMPATIBILITY_FALLBACK_KEY)).toBeNull();
   });
+
+  it("skips fallback reimport on a fresh install with no retired-source ledger", async () => {
+    localStorage.setItem(COMPATIBILITY_FALLBACK_KEY, "1");
+    localStorage.setItem("homestead.livestock.animals.full", JSON.stringify([{ id: "fallback-edit", name: "Browser only" }]));
+    expect(localStorage.getItem(RETIRED_BROWSER_SOURCES_KEY)).toBeNull();
+    expect(shouldSkipFallbackReimport(localStorage)).toBe(true);
+
+    const migrate = vi.fn();
+    const runtime = new DataPlatformRuntime({
+      context: async () => ({ installationId: "install:1", farmContextId: "farm:home" }),
+      list: async () => ({ items: [], nextCursor: null, limit: 500 }),
+      transact: async () => ({ operationId: "op", records: [], replayed: false }),
+      migrate,
+    });
+    await runtime.start(localStorage);
+    expect(migrate).not.toHaveBeenCalled();
+    expect(runtime.state).toBe("authoritative");
+    expect(localStorage.getItem("homestead.livestock.animals.full")).toContain("fallback-edit");
+    expect(localStorage.getItem(COMPATIBILITY_FALLBACK_KEY)).toBeNull();
+  });
 });
