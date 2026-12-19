@@ -171,7 +171,11 @@ export function App() {
   useLayoutEffect(() => {
     const navigation = mobileNavigationRef.current;
     if (!navigation) return;
-    const measure = () => document.documentElement.style.setProperty("--mobile-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    const measure = () => {
+      const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      navigation.toggleAttribute("data-large-text", rootFont >= 24);
+      document.documentElement.style.setProperty("--mobile-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(navigation);

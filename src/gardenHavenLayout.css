@@ -25,9 +25,46 @@
   gap: 0.75rem;
 }
 
+.garden-page .plan-cards article,
+.garden-workspace .plan-cards article,
 .plan-cards article {
-  min-width: min(100%, 22rem);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
   width: 100%;
+  gap: 0.65rem;
+}
+
+.garden-page .plan-cards article > div:first-child,
+.garden-workspace .plan-cards article > div:first-child,
+.plan-cards article > div:first-child,
+.garden-page .plan-cards article > div:nth-child(2),
+.garden-workspace .plan-cards article > div:nth-child(2),
+.plan-cards article > div:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.garden-page .plan-card-actions,
+.garden-workspace .plan-card-actions,
+.plan-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.garden-page .plan-card-actions button,
+.garden-workspace .plan-card-actions button,
+.plan-card-actions button {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
 }
 
 .timeline-scroll,

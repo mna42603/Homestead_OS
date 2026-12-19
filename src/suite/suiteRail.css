@@ -134,6 +134,12 @@
   box-sizing: border-box;
 }
 
+.suite-rail[data-compact] .suite-apps ul {
+  left: 0;
+  right: auto;
+  max-width: calc(100vw - 1.5rem);
+}
+
 .suite-apps a {
   width: 100%;
   gap: 0.4rem;

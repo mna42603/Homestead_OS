@@ -23,6 +23,7 @@ import "./gardenFollowOn.css";
 import "./gardenOccupancy.css";
 import "./gardenPlannerFixes.css";
 import "./gardenPlannerPlaceholders.css";
+import "./gardenHavenLayout.css";
 
 type Props = { area: GrowingArea; climate: ClimateProfile; season: PlanningSeason; onRecordsChange?: () => void };
 type View = "planner" | "occupancy" | "specimens" | "risks";

@@ -87,6 +87,19 @@
   background: transparent;
 }
 
+.shell[data-haven] .whats-new-button {
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.shell[data-haven] .whats-new-button svg {
+  flex: 0 0 auto;
+}
+
+.shell[data-haven] :is(.welcome p, .section-head p, .module-card p, .chore.done h3, .history-stats small, .planning-head p, .animal-facts small) {
+  color: var(--hc-muted);
+}
+
 .shell[data-haven] .search {
   color: var(--hc-text);
   background: var(--hc-paper);
@@ -169,11 +182,24 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  .shell[data-haven] .mobile-navigation {
+    max-height: none;
+    overflow-x: hidden;
+    grid-auto-rows: minmax(2.75rem, auto);
+  }
+  .shell[data-haven] .mobile-navigation a,
+  .shell[data-haven] .mobile-navigation button {
+    min-height: 2.75rem;
+    min-width: 0;
+  }
   .shell[data-haven] .mobile-navigation span {
     font-size: 0.9375rem;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
     text-align: center;
+    max-width: 100%;
   }
   .shell[data-haven] :is(.primary, .menu-button, .close-menu, .sidebar a) {
     min-height: 2.75rem;
@@ -192,6 +218,16 @@
     padding: 0.65rem 0.9rem;
     font-size: max(0.9375rem, 15px);
   }
+}
+
+@media (max-width: 20rem) {
+  .shell[data-haven] .mobile-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shell[data-haven] .mobile-navigation[data-large-text] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @media (any-pointer: coarse) and (min-width: 38.8125rem) {

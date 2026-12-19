@@ -14,6 +14,24 @@ export function SuiteRail({
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 63.99rem)").matches);
 
+  const alignAppsMenu = () => {
+    const details = detailsRef.current;
+    const menu = details?.querySelector("ul");
+    if (!(menu instanceof HTMLElement) || !details?.open) return;
+    const pad = 12;
+    menu.style.left = compact ? "0" : "";
+    menu.style.right = compact ? "auto" : "";
+    const rect = menu.getBoundingClientRect();
+    if (rect.right > window.innerWidth - pad) {
+      menu.style.left = "auto";
+      menu.style.right = "0";
+    }
+    if (menu.getBoundingClientRect().left < pad) {
+      menu.style.left = "0";
+      menu.style.right = "auto";
+    }
+  };
+
   useEffect(() => {
     const media = window.matchMedia("(max-width: 63.99rem)");
     const update = () => {
@@ -30,15 +48,27 @@ export function SuiteRail({
   }, []);
 
   useEffect(() => {
-    const close = (event: KeyboardEvent) => {
+    const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || !detailsRef.current?.open) return;
       event.preventDefault();
       detailsRef.current.open = false;
       detailsRef.current.querySelector("summary")?.focus();
     };
-    document.addEventListener("keydown", close);
-    return () => document.removeEventListener("keydown", close);
-  }, []);
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const details = detailsRef.current;
+      if (!details?.open) return;
+      if (event.target instanceof Node && details.contains(event.target)) return;
+      details.open = false;
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    window.addEventListener("resize", alignAppsMenu);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      window.removeEventListener("resize", alignAppsMenu);
+    };
+  }, [compact]);
 
   const current = config.apps.find((app) => app.id === currentAppId) ?? config.apps[0];
 
@@ -59,7 +89,7 @@ export function SuiteRail({
               <a key={app.id} href={app.href} aria-current={app.id === currentAppId ? "page" : undefined}>{app.label}</a>
             ))}
           </div>
-          <details className="suite-apps" ref={detailsRef}>
+          <details className="suite-apps" ref={detailsRef} onToggle={() => requestAnimationFrame(alignAppsMenu)}>
             <summary>Apps <span aria-hidden="true">⌄</span></summary>
             <ul>
               {config.apps.map((app) => (
