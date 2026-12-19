@@ -15,3 +15,28 @@ test-results/
 __pycache__/
 *.pyc
 
+# >>> Secret protection rules (Casey, 2026-12-04) >>>
+.env
+.env.*
+!.env.example
+!.env.demo
+!.env.demo-hosted
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.kdbx
+.npmrc
+.pypirc
+.netrc
+secrets*/
+credentials*.json
+service-account*.json
+*.tfstate
+*.tfstate.*
+# <<< Secret protection rules <<<

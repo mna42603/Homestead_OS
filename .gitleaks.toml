@@ -1,0 +1,34 @@
+title = "mna42603 secret-protection config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "tailscale-auth-key"
+description = "Tailscale auth/API key"
+regex = '''\btskey-(?:auth|api|client|scim|webhook)?-?[A-Za-z0-9]{6,}-[A-Za-z0-9]{10,}\b'''
+keywords = ["tskey-"]
+
+[[rules]]
+id = "cloudflare-api-token-assignment"
+description = "Cloudflare API token / global key assigned to a CF_/CLOUDFLARE_ variable"
+regex = '''(?i)\b(?:CLOUDFLARE|CF)_(?:API_)?(?:TOKEN|KEY|API_KEY|GLOBAL_KEY)\b["']?\s*[:=]\s*["']?([A-Za-z0-9_\-]{37,40})\b'''
+secretGroup = 1
+keywords = ["cloudflare", "cf_"]
+
+[[rules]]
+id = "nas-admin-password-assignment"
+description = "NAS/admin/root password assignment (e.g. NAS_ADMIN_PASSWORD=...)"
+regex = '''(?i)\b[A-Z0-9_]*(?:NAS|ADMIN|ROOT|SUDO|DSM|SYNOLOGY|SSH|DB)[A-Z0-9_]*_?(?:PASSWORD|PASSWD|PASS|PWD)\b["']?\s*[:=]\s*["']?([^\s"'$<{][^\s"']{5,})'''
+secretGroup = 1
+keywords = ["password", "passwd", "pass", "pwd"]
+
+[allowlist]
+description = "Template placeholders, example env files, and local storage key names"
+paths = ['''(^|/)\.env\.example$''', '''(^|/)\.gitleaks\.toml$''']
+# generic-api-key matches assignments named "key". These values are dotted
+# browser localStorage ids (hearthland.<area>.vN), not credentials.
+regexes = [
+  '''(?i)^(changeme|example|placeholder|your[-_].*|xxx+|<.*>|\*+)$''',
+  '''^hearthland(?:\.[a-z0-9-]+){1,4}\.v\d+$''',
+]
