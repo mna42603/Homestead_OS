@@ -44,7 +44,7 @@ jobs:
         run: node scripts/write-safe-test-artifact.mjs artifacts/critical-journeys.junit.xml artifacts/critical-journeys.failure-summary.txt
       - name: Upload privacy-safe failure summary
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: critical-journeys-failure-summary
           if-no-files-found: error
