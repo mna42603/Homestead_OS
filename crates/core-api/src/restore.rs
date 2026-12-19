@@ -1429,6 +1429,7 @@ mod tests {
                 database: target,
                 client: reqwest::Client::new(),
                 data_directory: directory.path().to_string_lossy().into_owned(),
+                bootstrap_token: None,
             };
             let error = apply_database(
                 &state,
@@ -1479,6 +1480,7 @@ mod tests {
             database: target,
             client: reqwest::Client::new(),
             data_directory: directory.path().to_string_lossy().into_owned(),
+            bootstrap_token: None,
         };
 
         let source_check = open_source(&source_path)
@@ -1619,6 +1621,7 @@ mod tests {
             database: target,
             client: reqwest::Client::new(),
             data_directory: directory.path().to_string_lossy().into_owned(),
+            bootstrap_token: None,
         };
         let migrations_before: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
             .fetch_one(&state.database)

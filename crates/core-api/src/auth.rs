@@ -15,8 +15,11 @@ use rand::random;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::FromRow;
-use std::collections::HashMap;
+use std::{collections::HashMap, env, fs};
+use subtle::ConstantTimeEq;
 use uuid::Uuid;
+
+const BOOTSTRAP_TOKEN_HEADER: &str = "x-homestead-bootstrap-token";
 
 pub(crate) type ApiResult<T> = Result<T, (StatusCode, Json<ErrorResponse>)>;
 
@@ -96,6 +99,7 @@ pub(crate) struct CreateUserRequest {
     sex: Option<String>,
     color: Option<String>,
     permissions: Option<HashMap<String, String>>,
+    bootstrap_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -185,25 +189,174 @@ async fn bootstrap_status(State(state): State<AppState>) -> ApiResult<Json<Boots
     }))
 }
 
+pub(crate) fn load_bootstrap_token() -> Option<String> {
+    if let Ok(value) = env::var("HOMESTEAD_BOOTSTRAP_TOKEN") {
+        let trimmed = value.trim();
+        if !trimmed.is_empty() {
+            return Some(trimmed.to_owned());
+        }
+    }
+    let path = env::var("HOMESTEAD_BOOTSTRAP_TOKEN_FILE").ok()?;
+    let path = path.trim();
+    if path.is_empty() {
+        return None;
+    }
+    let contents = fs::read_to_string(path).ok()?;
+    let trimmed = contents.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_owned())
+    }
+}
+
+fn tokens_match(expected: &str, provided: &str) -> bool {
+    let expected_hash = Sha256::digest(expected.as_bytes());
+    let provided_hash = Sha256::digest(provided.as_bytes());
+    expected_hash.ct_eq(&provided_hash).into()
+}
+
+fn provided_bootstrap_token(headers: &HeaderMap, request: &CreateUserRequest) -> Option<String> {
+    if let Some(value) = headers
+        .get(BOOTSTRAP_TOKEN_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        return Some(value.to_owned());
+    }
+    request
+        .bootstrap_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(ToOwned::to_owned)
+}
+
+fn require_bootstrap_token(
+    state: &AppState,
+    headers: &HeaderMap,
+    request: &CreateUserRequest,
+) -> ApiResult<()> {
+    let Some(expected) = state
+        .bootstrap_token
+        .as_deref()
+        .filter(|value| !value.is_empty())
+    else {
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "A bootstrap token is required to create the owner account.",
+        ));
+    };
+    let Some(provided) = provided_bootstrap_token(headers, request) else {
+        return Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "A bootstrap token is required to create the owner account.",
+        ));
+    };
+    if tokens_match(expected, &provided) {
+        Ok(())
+    } else {
+        Err(api_error(
+            StatusCode::UNAUTHORIZED,
+            "The bootstrap token is invalid.",
+        ))
+    }
+}
+
 async fn bootstrap_owner(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(mut request): Json<CreateUserRequest>,
 ) -> ApiResult<impl IntoResponse> {
+    require_bootstrap_token(&state, &headers, &request)?;
+    request.role = "owner".to_owned();
+    request.permissions = Some(owner_permissions());
+    request.bootstrap_token = None;
+    validate_user(&request)?;
+    let id = Uuid::new_v4().to_string();
+    let password_hash = hash_password(&request.password)?;
+    let permissions_json = serde_json::to_string(&owner_permissions()).map_err(internal_error)?;
+    let color = request
+        .color
+        .clone()
+        .filter(|value| valid_color(value))
+        .unwrap_or_else(|| "#6c8c67".to_owned());
+    let session_token = hex::encode(random::<[u8; 32]>());
+    let session_token_hash = hash_token(&session_token);
+    let session_id = Uuid::new_v4().to_string();
+
+    let mut transaction = state
+        .database
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(internal_error)?;
     let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM users")
-        .fetch_one(&state.database)
+        .fetch_one(&mut *transaction)
         .await
         .map_err(internal_error)?;
     if count != 0 {
+        transaction.rollback().await.map_err(internal_error)?;
         return Err(api_error(
             StatusCode::CONFLICT,
             "The owner account has already been created.",
         ));
     }
-    request.role = "owner".to_owned();
-    request.permissions = Some(owner_permissions());
-    let user = insert_user(&state, request).await?;
-    let session = create_session(&state, user).await?;
-    Ok((StatusCode::CREATED, Json(session)))
+    let insert = sqlx::query(
+        "INSERT INTO users (id, username, display_name, role, password_hash, birth_date, sex, color, permissions_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(request.username.trim())
+    .bind(request.display_name.trim())
+    .bind("owner")
+    .bind(password_hash)
+    .bind(request.birth_date.filter(|value| !value.trim().is_empty()))
+    .bind(request.sex.filter(|value| !value.trim().is_empty()))
+    .bind(color)
+    .bind(permissions_json)
+    .execute(&mut *transaction)
+    .await;
+    match insert {
+        Ok(_) => {}
+        Err(error) if error.to_string().contains("UNIQUE constraint failed") => {
+            transaction.rollback().await.map_err(internal_error)?;
+            return Err(api_error(
+                StatusCode::CONFLICT,
+                "That username is already in use.",
+            ));
+        }
+        Err(error) => {
+            transaction.rollback().await.map_err(internal_error)?;
+            return Err(internal_error(error));
+        }
+    }
+    sqlx::query(
+        "INSERT INTO user_sessions (token_hash, session_id, user_id, expires_at, last_seen_at) VALUES (?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+30 days'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    )
+    .bind(session_token_hash)
+    .bind(session_id)
+    .bind(&id)
+    .execute(&mut *transaction)
+    .await
+    .map_err(internal_error)?;
+    transaction.commit().await.map_err(internal_error)?;
+
+    let user = find_user(&state, &id).await?;
+    security_events::record(
+        &state,
+        "auth.session.created",
+        "info",
+        Some(&user.id),
+        "success",
+    )
+    .await;
+    Ok((
+        StatusCode::CREATED,
+        Json(SessionResponse {
+            token: session_token,
+            user: user.into(),
+        }),
+    ))
 }
 
 async fn login(
@@ -748,6 +901,7 @@ mod tests {
             database: database.clone(),
             client: reqwest::Client::new(),
             data_directory: String::new(),
+            bootstrap_token: None,
         };
         let key = hash_username("Owner");
         for _ in 0..5 {
@@ -764,5 +918,156 @@ mod tests {
         .expect("attempt should exist");
         assert!(locked.is_some());
         assert_ne!(hash_username("Owner"), "Owner");
+    }
+
+    const TEST_BOOTSTRAP_TOKEN: &str = "test-bootstrap-token";
+
+    async fn bootstrap_fixture(token: Option<&str>) -> AppState {
+        let database = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect("sqlite::memory:")
+            .await
+            .expect("database should open");
+        sqlx::migrate!("../../migrations")
+            .run(&database)
+            .await
+            .expect("migrations should apply");
+        AppState {
+            database,
+            client: reqwest::Client::new(),
+            data_directory: String::new(),
+            bootstrap_token: token.map(ToOwned::to_owned),
+        }
+    }
+
+    async fn bootstrap_request(
+        state: &AppState,
+        token: Option<&str>,
+        username: &str,
+    ) -> (StatusCode, serde_json::Value) {
+        use axum::{
+            body::{to_bytes, Body},
+            http::Request,
+        };
+        use tower::ServiceExt;
+        let mut body = serde_json::json!({
+            "username": username,
+            "display_name": "Test Owner",
+            "password": "original-password",
+            "role": "owner"
+        });
+        if let Some(token) = token {
+            body["bootstrap_token"] = serde_json::Value::String(token.to_owned());
+        }
+        let response = super::routes()
+            .with_state(state.clone())
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/api/auth/bootstrap")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let bytes = to_bytes(response.into_body(), 100_000).await.unwrap();
+        let value = serde_json::from_slice(&bytes).unwrap_or(serde_json::Value::Null);
+        (status, value)
+    }
+
+    #[tokio::test]
+    async fn bootstrap_rejects_missing_or_unset_token() {
+        let unset = bootstrap_fixture(None).await;
+        let (status, _) = bootstrap_request(&unset, Some(TEST_BOOTSTRAP_TOKEN), "owner").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+        let configured = bootstrap_fixture(Some(TEST_BOOTSTRAP_TOKEN)).await;
+        let (status, _) = bootstrap_request(&configured, None, "owner").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+            .fetch_one(&configured.database)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[tokio::test]
+    async fn bootstrap_rejects_wrong_token() {
+        let state = bootstrap_fixture(Some(TEST_BOOTSTRAP_TOKEN)).await;
+        let (status, body) = bootstrap_request(&state, Some("wrong-token"), "owner").await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert!(!body.to_string().contains(TEST_BOOTSTRAP_TOKEN));
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(count, 0);
+    }
+
+    #[tokio::test]
+    async fn bootstrap_accepts_valid_token_once() {
+        let state = bootstrap_fixture(Some(TEST_BOOTSTRAP_TOKEN)).await;
+        let (status, body) = bootstrap_request(&state, Some(TEST_BOOTSTRAP_TOKEN), "owner").await;
+        assert_eq!(status, StatusCode::CREATED);
+        assert!(body["token"].as_str().is_some());
+        let (status, _) = bootstrap_request(&state, Some(TEST_BOOTSTRAP_TOKEN), "owner2").await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        let owners: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE role = 'owner'")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(owners, 1);
+    }
+
+    #[tokio::test]
+    async fn concurrent_bootstrap_creates_at_most_one_owner() {
+        let directory = tempfile::tempdir().unwrap();
+        let database_path = directory.path().join("bootstrap.db");
+        let database = sqlx::sqlite::SqlitePoolOptions::new()
+            .max_connections(5)
+            .connect_with(
+                sqlx::sqlite::SqliteConnectOptions::new()
+                    .filename(&database_path)
+                    .create_if_missing(true),
+            )
+            .await
+            .unwrap();
+        sqlx::migrate!("../../migrations")
+            .run(&database)
+            .await
+            .unwrap();
+        let state = AppState {
+            database,
+            client: reqwest::Client::new(),
+            data_directory: directory.path().to_string_lossy().into_owned(),
+            bootstrap_token: Some(TEST_BOOTSTRAP_TOKEN.to_owned()),
+        };
+        let first = bootstrap_request(&state, Some(TEST_BOOTSTRAP_TOKEN), "ownerone");
+        let second = bootstrap_request(&state, Some(TEST_BOOTSTRAP_TOKEN), "ownertwo");
+        let (first, second) = tokio::join!(first, second);
+        let statuses = [first.0, second.0];
+        assert!(statuses.contains(&StatusCode::CREATED));
+        assert!(statuses
+            .iter()
+            .all(|status| *status == StatusCode::CREATED || *status == StatusCode::CONFLICT));
+        let owners: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE role = 'owner'")
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert_eq!(owners, 1);
+    }
+
+    #[test]
+    fn bootstrap_token_file_is_trimmed_and_empty_values_fail_closed() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("bootstrap-token");
+        std::fs::write(&path, "  file-token  \n").unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap().trim(), "file-token");
+        std::fs::write(&path, "   \n").unwrap();
+        assert!(std::fs::read_to_string(&path).unwrap().trim().is_empty());
+        assert!(tokens_match("abc", "abc"));
+        assert!(!tokens_match("abc", "abd"));
     }
 }

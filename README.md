@@ -33,7 +33,7 @@ to compile the API, reports when a healthy API is already running, and keeps
 the API in the foreground. `cargo run -p core-api` remains available from a
 Visual Studio developer shell.
 
-The API binds only to `127.0.0.1:4173` by default. Verify it at `http://127.0.0.1:4173/api/health`.
+The API binds to `127.0.0.1:4173` by default. Set `HOMESTEAD_BIND` to another IP address, such as `0.0.0.0` inside a container, when an explicit non-loopback listener is required. Invalid bind values fail startup. Verify health at `http://127.0.0.1:4173/api/health`. First-owner creation requires `HOMESTEAD_BOOTSTRAP_TOKEN` or `HOMESTEAD_BOOTSTRAP_TOKEN_FILE`.
 
 ## Verify
 

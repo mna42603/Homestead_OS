@@ -9,7 +9,7 @@ use serde::Serialize;
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 use std::{
     env,
-    net::{IpAddr, Ipv4Addr, SocketAddr},
+    net::{IpAddr, SocketAddr},
 };
 use tower_http::{cors::CorsLayer, set_header::SetResponseHeaderLayer, trace::TraceLayer};
 mod auth;
@@ -34,11 +34,16 @@ mod storage;
 mod ui_assets;
 mod weather;
 
+const DEFAULT_PORT: u16 = 4173;
+const DEFAULT_BIND: &str = "127.0.0.1";
+const UI_CONTENT_SECURITY_POLICY: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://127.0.0.1:* http://localhost:*; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'; worker-src 'self' blob:; media-src 'self' blob:";
+
 #[derive(Clone)]
 pub(crate) struct AppState {
     database: SqlitePool,
     client: reqwest::Client,
     data_directory: String,
+    pub(crate) bootstrap_token: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -141,7 +146,27 @@ fn app(state: AppState) -> Router {
             header::REFERRER_POLICY,
             HeaderValue::from_static("no-referrer"),
         ))
+        .layer(SetResponseHeaderLayer::overriding(
+            header::X_FRAME_OPTIONS,
+            HeaderValue::from_static("DENY"),
+        ))
+        .layer(axum::middleware::from_fn(ui_security_headers))
         .layer(TraceLayer::new_for_http())
+}
+
+async fn ui_security_headers(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let presentation = request.uri().path().starts_with("/presentation/");
+    let mut response = next.run(request).await;
+    if !presentation {
+        response.headers_mut().insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(UI_CONTENT_SECURITY_POLICY),
+        );
+    }
+    response
 }
 
 async fn runtime_status(State(state): State<AppState>) -> Json<RuntimeResponse> {
@@ -153,7 +178,7 @@ async fn runtime_status(State(state): State<AppState>) -> Json<RuntimeResponse> 
     Json(RuntimeResponse {
         operating_system: std::env::consts::OS,
         architecture: std::env::consts::ARCH,
-        listener: "127.0.0.1 only",
+        listener: listener_label(),
         data_directory_source: if env::var_os("HOMESTEAD_DATA_DIR").is_some() {
             "HOMESTEAD_DATA_DIR"
         } else {
@@ -176,8 +201,63 @@ async fn storage_location() -> Json<StorageResponse> {
     })
 }
 
+fn configured_port() -> u16 {
+    env::var("HOMESTEAD_PORT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(DEFAULT_PORT)
+}
+
+fn configured_bind_ip() -> Result<IpAddr, String> {
+    let raw = env::var("HOMESTEAD_BIND").unwrap_or_else(|_| DEFAULT_BIND.to_owned());
+    parse_bind_ip(&raw)
+}
+
+fn parse_bind_ip(raw: &str) -> Result<IpAddr, String> {
+    let value = raw.trim();
+    if value.is_empty() {
+        return DEFAULT_BIND
+            .parse()
+            .map_err(|_| "HOMESTEAD_BIND default is invalid.".to_owned());
+    }
+    value
+        .parse::<IpAddr>()
+        .map_err(|_| format!("HOMESTEAD_BIND must be a valid IP address, got '{value}'."))
+}
+
+fn listener_label() -> &'static str {
+    match configured_bind_ip() {
+        Ok(ip) if ip.is_loopback() => "loopback only",
+        Ok(_) => "configured bind address",
+        Err(_) => "invalid bind address",
+    }
+}
+
+async fn healthcheck_against(url: &str) -> i32 {
+    let client = match reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(4))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+    {
+        Ok(client) => client,
+        Err(_) => return 1,
+    };
+    match client.get(url).send().await {
+        Ok(response) if response.status() == reqwest::StatusCode::OK => 0,
+        _ => 1,
+    }
+}
+
+async fn run_healthcheck() -> i32 {
+    let port = configured_port();
+    healthcheck_against(&format!("http://127.0.0.1:{port}/api/health")).await
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if env::args().any(|argument| argument == "--healthcheck") {
+        std::process::exit(run_healthcheck().await);
+    }
     tracing_subscriber::fmt()
         .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
         .init();
@@ -199,20 +279,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "recovered interrupted restore history"
         );
     }
-    let port = env::var("HOMESTEAD_PORT")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or(4173);
-    let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), port);
+    let port = configured_port();
+    let bind_ip = configured_bind_ip().map_err(|error| {
+        tracing::error!("{error}");
+        error
+    })?;
+    let address = SocketAddr::new(bind_ip, port);
     tracing::info!(%address, "local API listening");
     let listener = tokio::net::TcpListener::bind(address).await?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(12))
         .build()?;
+    let bootstrap_token = auth::load_bootstrap_token();
     documents::migrate_legacy_attachments(&AppState {
         database: database.clone(),
         client: client.clone(),
         data_directory: data_directory.clone(),
+        bootstrap_token: bootstrap_token.clone(),
     })
     .await?;
     axum::serve(
@@ -221,6 +304,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             database,
             client,
             data_directory,
+            bootstrap_token,
         }),
     )
     .await?;
@@ -230,6 +314,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::net::Ipv4Addr;
     fn test_state() -> AppState {
         AppState {
             database: SqlitePoolOptions::new()
@@ -238,6 +323,7 @@ mod tests {
                 .expect("test database URL should parse"),
             client: reqwest::Client::new(),
             data_directory: "C:\\private-host-data".to_owned(),
+            bootstrap_token: None,
         }
     }
 
@@ -294,14 +380,135 @@ mod tests {
             .await
             .unwrap();
         let body = String::from_utf8_lossy(&bytes);
-        assert!(body.contains("127.0.0.1 only"));
+        assert!(body.contains("loopback only") || body.contains("configured bind address"));
         assert!(!body.contains("private-host-data"));
     }
 
     #[test]
-    fn production_listener_is_loopback_only() {
-        let address = SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 4173);
-        assert!(address.ip().is_loopback());
+    fn production_listener_defaults_to_loopback() {
+        assert_eq!(parse_bind_ip("").unwrap(), IpAddr::V4(Ipv4Addr::LOCALHOST));
+        assert_eq!(
+            parse_bind_ip("127.0.0.1").unwrap(),
+            IpAddr::V4(Ipv4Addr::LOCALHOST)
+        );
+        assert!(parse_bind_ip("127.0.0.1").unwrap().is_loopback());
+    }
+
+    #[test]
+    fn bind_address_accepts_container_all_interfaces_and_rejects_invalid_values() {
+        assert_eq!(
+            parse_bind_ip("0.0.0.0").unwrap(),
+            IpAddr::V4(Ipv4Addr::UNSPECIFIED)
+        );
+        assert!(parse_bind_ip("localhost").is_err());
+        assert!(parse_bind_ip("not-an-ip").is_err());
+        let error = parse_bind_ip("localhost").unwrap_err();
+        assert!(error.contains("HOMESTEAD_BIND"));
+        assert!(!error.to_lowercase().contains("token"));
+    }
+
+    #[tokio::test]
+    async fn ui_responses_include_strict_browser_security_headers() {
+        use axum::{
+            body::Body,
+            http::{header, Request},
+        };
+        use tower::ServiceExt;
+        let response = app(test_state())
+            .oneshot(
+                Request::builder()
+                    .uri("/")
+                    .body(Body::empty())
+                    .expect("request should build"),
+            )
+            .await
+            .expect("UI route should respond");
+        let csp = response
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .and_then(|value| value.to_str().ok())
+            .expect("CSP header should be present");
+        assert!(csp.contains("frame-ancestors 'none'"));
+        assert!(csp.contains("object-src 'none'"));
+        assert!(csp.contains("base-uri 'self'"));
+        assert!(csp.contains("script-src 'self'"));
+        assert!(!csp.contains("script-src 'self' 'unsafe-inline'"));
+        assert!(!csp.contains("'unsafe-inline' 'unsafe-eval'"));
+        assert_eq!(
+            response
+                .headers()
+                .get(header::X_FRAME_OPTIONS)
+                .and_then(|value| value.to_str().ok()),
+            Some("DENY")
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::X_CONTENT_TYPE_OPTIONS)
+                .and_then(|value| value.to_str().ok()),
+            Some("nosniff")
+        );
+        assert_eq!(
+            response
+                .headers()
+                .get(header::REFERRER_POLICY)
+                .and_then(|value| value.to_str().ok()),
+            Some("no-referrer")
+        );
+        let presentation = app(test_state())
+            .oneshot(
+                Request::builder()
+                    .uri("/presentation/index.html")
+                    .body(Body::empty())
+                    .expect("request should build"),
+            )
+            .await
+            .expect("presentation route should respond");
+        assert!(presentation
+            .headers()
+            .get(header::CONTENT_SECURITY_POLICY)
+            .is_none());
+        assert_eq!(
+            presentation
+                .headers()
+                .get(header::X_FRAME_OPTIONS)
+                .and_then(|value| value.to_str().ok()),
+            Some("DENY")
+        );
+    }
+
+    #[tokio::test]
+    async fn healthcheck_succeeds_only_for_http_200() {
+        use axum::{http::StatusCode, routing::get, Router};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("ephemeral port");
+        let port = listener.local_addr().expect("local addr").port();
+        tokio::spawn(async move {
+            axum::serve(
+                listener,
+                Router::new()
+                    .route("/api/health", get(|| async { "ok" }))
+                    .route(
+                        "/api/degraded",
+                        get(|| async { StatusCode::SERVICE_UNAVAILABLE }),
+                    ),
+            )
+            .await
+            .ok();
+        });
+        assert_eq!(
+            healthcheck_against(&format!("http://127.0.0.1:{port}/api/health")).await,
+            0
+        );
+        assert_eq!(
+            healthcheck_against(&format!("http://127.0.0.1:{port}/api/degraded")).await,
+            1
+        );
+        assert_eq!(
+            healthcheck_against("http://127.0.0.1:1/api/health").await,
+            1
+        );
     }
     #[tokio::test]
     async fn in_memory_database_is_healthy() {

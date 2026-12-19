@@ -1404,6 +1404,7 @@ mod tests {
                 database,
                 client: reqwest::Client::new(),
                 data_directory: "memory".to_owned(),
+                bootstrap_token: None,
             },
             actor,
             farm,

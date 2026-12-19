@@ -179,8 +179,9 @@ mod tests {
             database,
             client: reqwest::Client::new(),
             data_directory: String::new(),
+            bootstrap_token: Some("test-bootstrap-token".to_owned()),
         };
-        let (_, body) = request(&state,"POST","/api/auth/bootstrap",None,json!({"username":"owner","display_name":"Test Owner","password":"original-password","role":"owner"})).await;
+        let (_, body) = request(&state,"POST","/api/auth/bootstrap",None,json!({"username":"owner","display_name":"Test Owner","password":"original-password","role":"owner","bootstrap_token":"test-bootstrap-token"})).await;
         let token = body["token"].as_str().unwrap().to_owned();
         (state, token)
     }
