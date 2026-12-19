@@ -1,0 +1,64 @@
+.livestock-page .page-title .module-page-actions > button,
+.livestock-page .page-title .primary,
+.livestock-page .page-title .control-primary,
+.livestock-page .page-title .control-secondary {
+  font-size: 0.9375rem !important;
+  width: auto !important;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.9rem !important;
+  justify-content: center;
+}
+
+.livestock-species-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.livestock-species-chips button {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.45rem 0.85rem;
+  border: 0.0625rem solid #8a7a5c;
+  border-radius: 62.5rem;
+  background: #fffaf0;
+  color: #342c24;
+}
+
+.livestock-species-chips button[aria-pressed="true"] {
+  background: #203b2d;
+  color: #faf5eb;
+  border-color: #203b2d;
+}
+
+.livestock-onboarding {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  margin: 0 0 1rem;
+  background: #fffaf0;
+  border: 0.0625rem solid #d8c8ab;
+  border-radius: 0.85rem;
+}
+
+.livestock-onboarding .primary {
+  width: fit-content;
+}
+
+.livestock-records-first {
+  margin-bottom: 1.25rem;
+}
+
+@media (max-width: 38.75rem) {
+  .livestock-actions > button:not(.primary),
+  .group-row > button,
+  .page-title .primary {
+    font-size: 0.9375rem !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 2.75rem;
+    padding: 0.65rem 0.9rem !important;
+  }
+}

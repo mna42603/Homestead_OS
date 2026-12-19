@@ -195,6 +195,13 @@ export class DataPlatformRuntime {
 
   constructor(private readonly client: RuntimeClient = defaultClient(), private readonly deferSecondary = false) {}
 
+  fallbackToCompatibility(reason: string | null = null) {
+    this.startPromise = null;
+    this.state = "compatibility";
+    this.error = reason;
+    this.contextValue = null;
+  }
+
   start(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">): Promise<void> {
     if (this.hasPendingWrites) return this.retryWrites();
     if (this.state === "authoritative") return Promise.resolve();

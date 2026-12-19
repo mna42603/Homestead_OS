@@ -50,13 +50,17 @@ import { WeatherCard } from "./WeatherCard";
 const WeatherHistoryPage = lazy(() => import("./WeatherHistoryPage").then(module => ({ default: module.WeatherHistoryPage })));
 const HomeschoolPage = lazy(() => import("./HomeschoolPage").then(module => ({ default: module.HomeschoolPage })));
 const PropertyPage = lazy(() => import("./PropertyPage").then(module => ({ default: module.PropertyPage })));
-const AssetWorkspace = lazy(() => import("./AssetWorkspace").then(module => ({ default: module.AssetWorkspace })));
 const GardenPage = lazy(() => import("./GardenPage").then(module => ({ default: module.GardenPage })));
 const InventoryPage = lazy(() => import("./InventoryPage").then(module => ({ default: module.InventoryPage })));
 import type { SetupTab } from "./SetupPage";
 const SetupPage = lazy(() => import("./SetupPage").then(module => ({ default: module.SetupPage })));
 import { SettingsWorkflows, type SettingsWorkflowScope } from "./SettingsWorkflows";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
+import { hasHavenPalette } from "./havenCreek";
+import "./havenCreek.css";
+import { SuiteRail } from "./suite/SuiteRail";
+import { SuiteCard } from "./suite/SuiteCard";
+import { loadSuiteConfig, type SuiteConfig } from "./suite/suiteConfig";
 import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
@@ -74,8 +78,8 @@ import { latestWalkthroughRelease, nextWalkthroughRelease, type WalkthroughRelea
 
 export type { Task as Chore } from "./taskDomain";
 
-export function shouldRenderStandaloneAssetWorkspace(account: Pick<UserAccount, "role"> | null) {
-  return !account || account.role === "owner" || account.role === "parent";
+export function isPropertyWorkspaceRoute(route: string) {
+  return route === "property" || route === "property/land" || route === "property/assets" || route === "property/expenses";
 }
 
 const initialChores: Chore[] = [];
@@ -159,6 +163,8 @@ export function App() {
   const overviewEvents = useWorkPage<CalendarEvent>({ owner: "calendar", workView: "calendar", fromDate: dateOnlyFromLocalDate(), throughDate: addDateOnly(dateOnlyFromLocalDate(), 30), limit: 100 }, () => listEvents(), record => migrateEvent(record.payload as CalendarEvent));
   const chores = overviewTasks.items, calendarEvents = overviewEvents.items;
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
+  const haven = hasHavenPalette(homestead);
+  const [suiteConfig, setSuiteConfig] = useState<SuiteConfig | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavigationRef = useRef<HTMLElement>(null);
@@ -229,6 +235,7 @@ export function App() {
     window.addEventListener("hearthland-homestead-change", refreshHomestead);
     return () => window.removeEventListener("hearthland-homestead-change", refreshHomestead);
   }, []);
+  useEffect(() => { void loadSuiteConfig().then(setSuiteConfig); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
     const previewTheme = (event:Event) => setHomestead((current)=>({...current,...(event as CustomEvent<Partial<HomesteadProfile>>).detail}));
@@ -417,7 +424,8 @@ export function App() {
   return (
     <>
       {showStartup && <StartupExperience firstStart={firstStart} homestead={homestead} onContinue={() => { window.location.hash = "setup/profile"; setShowStartup(false); }} />}
-    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} style={siteTheme} data-feedback-id="app.shell">
+    {suiteConfig && <SuiteRail config={suiteConfig} />}
+    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} data-haven={haven || undefined} data-suite={suiteConfig ? "homestead" : undefined} style={siteTheme} data-feedback-id="app.shell">
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand">
           {homestead.logoDataUrl ? <img className="brand-logo" src={homestead.logoDataUrl} alt={(homestead.name || "Homestead") + " logo"} /> : <span className="brand-mark">{(homestead.name.trim() || "H").slice(0, 1).toUpperCase()}</span>}
@@ -510,8 +518,8 @@ export function App() {
             <AnimalProfile />
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
-          ) : route === "property" ? (
-            <>{shouldRenderStandaloneAssetWorkspace(account) && <AssetWorkspace />}<PropertyPage /></>
+          ) : isPropertyWorkspaceRoute(route) ? (
+            <PropertyPage />
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "inventory" ? (
             <InventoryPage />          ) : route === "homeschool" ? (
@@ -540,6 +548,7 @@ export function App() {
                 </button>}
               </section>
               {appRuntime.isDemo ? <DemoStoryPanel remaining={remaining} /> : <WeatherCard />}
+              <SuiteCard config={suiteConfig} />
 
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               {!taskCreation.ok && taskCreation.code === "actor-unavailable" && <OperationalState kind="restricted" title="Sign in to manage your work" detail={taskCreation.message} action={{label:"Open sign in",href:"#setup/users"}} />}

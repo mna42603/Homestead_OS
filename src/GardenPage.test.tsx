@@ -154,4 +154,15 @@ describe("Garden growing-area lifecycle UI", () => {
     expect(season.value).toBe("fall");
     await act(async () => root.unmount());
   });
+
+  it("closes the Add a growing area dialog with Escape", async () => {
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const add = document.querySelector<HTMLButtonElement>('[data-feedback-id="page.garden.primary-action"]')!;
+    await act(async () => add.click());
+    expect(document.querySelector('[data-feedback-id="garden.form"]')?.textContent).toContain("Add a growing area");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector('[data-feedback-id="garden.form"]')).toBeNull();
+    await act(async () => root.unmount());
+  });
 });

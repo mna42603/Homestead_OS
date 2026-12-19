@@ -54,4 +54,17 @@ describe("Property asset editor", () => {
     expect(dialog.querySelector('input[placeholder="e.g. Ford 8N"]')?.hasAttribute("required")).toBe(true);
     expect(dialog.querySelector("select[required]")).not.toBeNull();
   });
+
+  it("renders one header, KPI strip, and tab list for the unified workspace", async () => {
+    window.location.hash = "#property/assets";
+    await act(async () => root.render(<PropertyPage />));
+    expect(document.querySelectorAll(".property-page .page-title")).toHaveLength(1);
+    expect(document.querySelectorAll(".property-stats")).toHaveLength(1);
+    expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+    expect(document.querySelectorAll(".asset-workspace")).toHaveLength(1);
+    expect([...document.querySelectorAll("button")].filter((button) => button.textContent?.includes("Add asset"))).toHaveLength(1);
+    expect(document.body.textContent).toContain("Land & parcels");
+    expect(document.body.textContent).toContain("Assets & equipment");
+    expect(document.body.textContent).toContain("Expenses & maintenance");
+  });
 });

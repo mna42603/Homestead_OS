@@ -16,6 +16,7 @@
 .search-freshness { border-top: 1px solid var(--line); }
 
 @media (max-width: 620px) {
+  .app-shell-header .menu-button { display: none; }
   html { scroll-padding-bottom: calc(var(--mobile-navigation-height, 64px) + 24px); }
   .app-main .content { padding-bottom: calc(var(--mobile-navigation-height, 64px) + 24px); }
   .search { min-width: 0; flex: 1; }

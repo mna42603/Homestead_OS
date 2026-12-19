@@ -65,9 +65,12 @@ DataDirectory parameter. Change it later by rerunning configure-storage.ps1,
 then restart the local API. DATABASE_URL remains an advanced SQLite override.
 
 Production startup migrates supported browser records to the authenticated
-SQLite data platform after sign-in. Browser snapshots remain compatibility or
-migration inputs, not a second production database. Inventory uses the local API
-directly. The demo remains browser-local and is not a production backup.
+SQLite data platform after sign-in. Garden, Livestock, and Property records use
+`/api/data/*` when that backend is available, and fall back to browser-local
+compatibility storage when the API is not running. Browser snapshots remain
+compatibility or migration inputs, not a second production database. Inventory
+uses the local API directly. The demo remains browser-local and is not a
+production backup.
 
 The accepted V1 host/client roles and trust boundaries are documented in
 [ADR-0001](docs/architecture/ADR-0001-runtime-topology.md).
