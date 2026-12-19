@@ -49,9 +49,10 @@ jobs:
             sleep 2
           done
           curl -fsS -D /tmp/homestead-ui.headers -o /tmp/homestead-ui.html http://127.0.0.1:4173/
-          grep -F "Content-Security-Policy:" /tmp/homestead-ui.headers
+          # Axum emits lowercase header names; match them without depending on case.
+          grep -Fi "content-security-policy:" /tmp/homestead-ui.headers
           grep -F "frame-ancestors 'none'" /tmp/homestead-ui.headers
-          grep -F "X-Frame-Options: DENY" /tmp/homestead-ui.headers
-          grep -F "X-Content-Type-Options: nosniff" /tmp/homestead-ui.headers
-          grep -F "Referrer-Policy: no-referrer" /tmp/homestead-ui.headers
+          grep -Fi "x-frame-options: DENY" /tmp/homestead-ui.headers
+          grep -Fi "x-content-type-options: nosniff" /tmp/homestead-ui.headers
+          grep -Fi "referrer-policy: no-referrer" /tmp/homestead-ui.headers
           docker stop homestead-os-ci
