@@ -1,11 +1,13 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, Download, Info, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, Download, Info, RotateCcw, X } from "lucide-react";
 import { DEMO_BUILD_VERSION, DEMO_DISCLOSURE_VERSION } from "./demoRegistry";
 import type { DemoStorageRuntime } from "./demoStorage";
 import "./demo.css";
 import { appRuntime } from "./appMode";
 import { fetchDemoAccessSession, type DemoAccessSession } from "./demoAccess";
 import { FeedbackExperience } from "./FeedbackExperience";
+import { useModalSurface } from "../components/AccessibleDialog";
 
 const disclosure = [
   "This is an unstable preview, not the production Homestead OS.",
@@ -30,8 +32,30 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirmed, setResetConfirmed] = useState(false);
+  const [bannerVisible, setBannerVisible] = useState(true);
   const [access, setAccess] = useState<DemoAccessSession | null>(null);
   const storageState = storage.state;
+  const disclosureDialogRef = useRef<HTMLElement | null>(null);
+  const resetDialogRef = useRef<HTMLElement | null>(null);
+  useModalSurface(!acknowledged || detailsOpen, () => { if (acknowledged) setDetailsOpen(false); }, disclosureDialogRef, undefined, { closeOnEscape: acknowledged });
+  useModalSurface(resetOpen, () => { setResetOpen(false); setResetConfirmed(false); }, resetDialogRef);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("demo-banner-dismissed", !bannerVisible);
+    return () => document.documentElement.classList.remove("demo-banner-dismissed");
+  }, [bannerVisible]);
+
+  useEffect(() => {
+    if (!resetOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setResetOpen(false);
+        setResetConfirmed(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [resetOpen]);
 
   useEffect(() => {
     let active = true;
@@ -79,22 +103,23 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
   </>;
 
   return <>
-    <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
+    {bannerVisible && <aside className="demo-banner" role="status" data-feedback-id="demo.disclosure-banner">
       <AlertTriangle aria-hidden="true" />
       <div className="demo-banner-copy">
-        <strong>Demo / Preview — unstable browser-local data</strong>
-        <span>Not production. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · {access?.alias ?? "Local tester"}</span>
+        <strong>Demo / Not Production</strong>
+        <span>Browser-local preview data only. Not backed up or synchronized. Build {DEMO_BUILD_VERSION} · {access?.alias ?? "Local tester"}</span>
       </div>
       <div className="demo-banner-actions">
         <button type="button" onClick={() => setDetailsOpen(true)}>Details</button>
         <button type="button" onClick={() => storage.downloadExport()}><Download /> Export</button>
         <button type="button" onClick={() => setResetOpen(true)}><RotateCcw /> Reset</button>
+        <button type="button" className="demo-banner-dismiss" aria-label="Dismiss demo notice" title="Dismiss demo notice" onClick={() => setBannerVisible(false)}><X aria-hidden="true" /></button>
       </div>
-    </aside>
+    </aside>}
     {children}
     <FeedbackExperience storage={storage} />
-    {(!acknowledged || detailsOpen) && <div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
-      <section className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" data-feedback-id="demo.disclosure-dialog">
+    {(!acknowledged || detailsOpen) && createPortal(<div className="modal-backdrop demo-disclosure-backdrop" role="presentation">
+      <section ref={disclosureDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-disclosure-title" tabIndex={-1} data-feedback-id="demo.disclosure-dialog">
         <p className="eyebrow">DEMO / PREVIEW</p>
         <h1 id="demo-disclosure-title">Know what this preview is before you begin</h1>
         <ul>{disclosure.map((item) => <li key={item}>{item}</li>)}</ul>
@@ -104,9 +129,9 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
           {!acknowledged && <button type="button" className="primary-button" onClick={() => { storage.acknowledge(); setAcknowledged(true); setDetailsOpen(false); }}>I understand — enter the demo</button>}
         </div>
       </section>
-    </div>}
-    {resetOpen && <div className="modal-backdrop" role="presentation">
-      <section className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title" data-feedback-id="demo.reset-dialog">
+    </div>, document.body)}
+    {resetOpen && createPortal(<div className="modal-backdrop" role="presentation">
+      <section ref={resetDialogRef} className="demo-disclosure" role="dialog" aria-modal="true" aria-labelledby="demo-reset-title" tabIndex={-1} data-feedback-id="demo.reset-dialog">
         <p className="eyebrow">DESTRUCTIVE ACTION</p><h2 id="demo-reset-title">Reset this browser-local demo?</h2>
         <p>Reset restores the original synthetic starter records and permanently removes changes made in this browser.</p>
         <button type="button" className="secondary-button" onClick={() => storage.downloadExport()}><Download /> Export before reset</button>
@@ -116,6 +141,6 @@ export function DemoExperience({ storage, children }: { storage: DemoStorageRunt
           <button type="button" className="danger-button" disabled={!resetConfirmed} onClick={performReset}>Reset demo data</button>
         </div>
       </section>
-    </div>}
+    </div>, document.body)}
   </>;
 }

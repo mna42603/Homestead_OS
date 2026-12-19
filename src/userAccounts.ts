@@ -1,6 +1,7 @@
 
-import { localApiRequest } from "./localApi";
-export { localApiRequest } from "./localApi";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+import { LocalApiError, localApiRequest } from "./localApi";
+export { LocalApiError, localApiRequest } from "./localApi";
 
 export type AccountRole = "owner" | "parent" | "child" | "employee" | "volunteer";
 export type PermissionLevel = "none" | "view" | "participate" | "manage";
@@ -60,6 +61,8 @@ export async function bootstrapStatus() {
   return localApiRequest<{ needs_owner: boolean }>("/api/auth/bootstrap-status");
 }
 
+export const confirmAccountPassword = (password: string) => localApiRequest<{ elevated_until: string }>("/api/auth/elevate", { method: "POST", body: JSON.stringify({ password }) });
+
 export async function bootstrapOwner(account: CreateAccount) {
   return saveSession(await localApiRequest<SessionResponse>("/api/auth/bootstrap", { method: "POST", body: JSON.stringify(account) }));
 }
@@ -69,6 +72,7 @@ export async function login(username: string, password: string) {
 }
 
 export async function logout() {
+  if (productionDataPlatform.hasPendingWrites) await productionDataPlatform.flush();
   try {
     await localApiRequest<void>("/api/auth/logout", { method: "POST" });
   } finally {

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { chromium, expect } from '@playwright/test';
+import { scaleClient } from './scale-client.mjs';
+
+const { root, profile, owner } = await scaleClient(process.argv[2]);
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const errors = [], requests = [];
+  let workers = 0, closedWorkers = 0;
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('worker', worker => { workers++; worker.on('close', () => { closedWorkers++; }); });
+  page.on('request', request => requests.push(request.url()));
+  await page.addInitScript(session => {
+    sessionStorage.setItem('hearthland.auth.token.v1', session.token);
+    sessionStorage.setItem('hearthland.auth.account.v1', JSON.stringify(session.user));
+  }, owner);
+  await page.addLocatorHandler(page.getByRole('dialog', { name: 'Create the right record' }), dialog => dialog.getByRole('button', { name: 'Skip', exact: true }).click());
+  const fixture = JSON.parse(await (await import('node:fs/promises')).readFile(join(root, 'fixture.json'), 'utf8').then(text => text.replace(/^\uFEFF/, '')));
+  await page.goto(fixture.url + '/#garden');
+  await expect(page.getByRole('heading', { name: 'Growing areas', exact: true })).toBeVisible({ timeout: 120000 });
+  assert.equal(requests.some(url => /public-plant-catalog|usda-plant-taxonomy/.test(url)), false);
+  await page.getByRole('button', { name: 'Plant library', exact: true }).click();
+  await page.getByRole('button', { name: 'All plants & cover crops', exact: true }).click();
+  const started = performance.now();
+  const catalog = page.getByRole('region', { name: 'Public plant reference catalog' });
+  await expect(catalog.getByRole('heading', { name: /matching records$/ })).toBeVisible({ timeout: 60000 });
+  const collectionMs = Math.round(performance.now() - started);
+  assert.equal(requests.some(url => /usda-plant-taxonomy/.test(url)), false);
+  await expect(catalog.locator('.plant-planting-list > button')).toHaveCount(24);
+  const search = catalog.getByRole('searchbox', { name: 'Search plants' });
+  await search.fill('unmatched synthetic name');
+  await search.fill('lettuce');
+  await expect(catalog.locator('.plant-planting-list > button').first()).toBeVisible();
+  await expect(search).toHaveValue('lettuce');
+  const first = catalog.locator('.plant-planting-list > button').first();
+  await first.focus(); await page.keyboard.press('Enter');
+  await expect(catalog.getByRole('region', { name: 'Selected public plant' })).toBeVisible();
+  await catalog.getByRole('combobox', { name: /^Collection/ }).selectOption('taxonomy');
+  await search.fill('quercus');
+  await expect(catalog.locator('.plant-planting-list > button').first()).toBeVisible({ timeout: 60000 });
+  assert.ok(workers >= 2);
+  await page.evaluate(() => { window.location.hash = '#tasks'; });
+  await expect(page.getByRole('heading', { name: 'Tasks', exact: true })).toBeVisible();
+  await expect.poll(() => closedWorkers).toBe(workers);
+  assert.deepEqual(errors, []);
+  const report = { profile, viewport: '390x844 emulation', collectionMs, boundedRows: 24, keyboardSelection: true, changedQuery: true, collectionSwitch: true, workers, closedWorkers, pageErrors: errors, scope: 'Local catalog interaction; physical screen-reader and memory profiling remain separate.' };
+  await writeFile(join(root, 'catalog-result.json'), JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report));
+} finally { await browser.close(); }

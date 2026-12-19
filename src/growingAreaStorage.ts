@@ -165,8 +165,9 @@ export function validateGrowingArea(draft: GrowingAreaDraft, areas: GrowingArea[
   if (!draft.name.trim()) errors.push({ field: "name", code: "required", message: "Name is required." });
   if (!type || type.deprecated) errors.push({ field: "typeId", code: "unknown", message: "Choose an available growing-area type." });
   if (type && !type.supportedShapes.includes(draft.shape)) errors.push({ field: "shape", code: "unsupported", message: `${type.name} does not support the selected shape.` });
-  if (type) for (const id of type.requiredDimensions) if (!(draft.dimensions[id]?.value > 0)) errors.push({ field: id, code: "positive", message: `${id} must be greater than zero.` });
-  if (type) for (const id of type.requiredFields) { const value = draft.attributes[id]; if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) errors.push({ field: id, code: "required", message: `${agricultureRegistry.fieldById.get(id)?.name ?? id} is required.` }); }
+  const detailsLater = draft.userOverrides.detailsLater === true;
+  if (type) for (const id of type.requiredDimensions) if (!(draft.dimensions[id]?.value > 0) && (!detailsLater || draft.dimensions[id] !== undefined)) errors.push({ field: id, code: "positive", message: `${id} must be greater than zero.` });
+  if (type && !detailsLater) for (const id of type.requiredFields) { const value = draft.attributes[id]; if (value === undefined || value === null || value === "" || (Array.isArray(value) && value.length === 0)) errors.push({ field: id, code: "required", message: `${agricultureRegistry.fieldById.get(id)?.name ?? id} is required.` }); }
   if (draft.quantity < 1 || !Number.isInteger(draft.quantity)) errors.push({ field: "quantity", code: "range", message: "Quantity must be a whole number of at least one." });
   if (draft.location && (draft.location.latitude < -90 || draft.location.latitude > 90 || draft.location.longitude < -180 || draft.location.longitude > 180)) errors.push({ field: "location", code: "coordinates", message: "Choose a valid latitude and longitude." });
   if (draft.parentAreaId) {

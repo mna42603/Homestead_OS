@@ -1,4 +1,43 @@
-.settings-workflows{display:grid;gap:1rem}
+.settings-workflows{display:grid;gap:1rem}.settings-workflows>*{min-width:0}
+.module-settings-page{width:100%;min-width:0}
+.module-settings-page .page-title{margin-bottom:24px}
+.module-settings-page .page-title p{font-size:14px;line-height:1.5;max-width:70ch}
+.module-settings-page .settings-workflows{gap:24px}
+.module-settings-page .module-settings-header,.module-settings-page .settings-readiness{padding:20px}
+.module-settings-page .module-settings-header>div{min-width:0}
+.module-settings-page .module-settings-header>.control{flex:none}
+.module-settings-page .settings-readiness-open{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,180px);gap:20px;align-items:start;padding:16px;text-align:left;white-space:normal}
+.module-settings-page .settings-readiness-open strong{white-space:normal;line-height:1.45;font-size:13px;text-align:right}
+.module-settings-page .settings-readiness-open b{font-size:15px;line-height:1.4}
+.module-settings-page :is(.module-settings-header p,.settings-readiness p,.settings-readiness-open small,.module-settings-configuration p,.settings-linked-workflow p,.settings-later-note){font-size:14px;line-height:1.5}
+.module-settings-page .settings-readiness-actions{gap:10px}
+.module-settings-page .settings-readiness-actions button{min-height:44px;padding:10px 14px}
+.module-settings-page .module-settings-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;overflow:visible;padding:4px 0 12px}
+.module-settings-page .module-settings-tabs button{white-space:normal;min-height:52px;line-height:1.4;padding:10px}
+.module-settings-page .settings-workflow-card>:is(label,.settings-linked-workflow,.settings-later-note){display:grid;gap:8px;margin:20px;min-width:0}
+.module-settings-page .settings-workflow-card>label{font-size:14px;font-weight:600}
+.module-settings-page .settings-workflow-card>label small{font-size:13px;font-weight:400;line-height:1.45;color:var(--muted)}
+.module-settings-page .settings-workflow-card>label select{width:100%;min-height:48px;font:inherit;padding:10px;border:1px solid var(--line);border-radius:9px;background:white}
+.module-settings-page .setup-save{margin:0;padding:16px 0;border-top:1px solid var(--line);gap:12px;flex-wrap:wrap}
+.module-settings-page .setup-save button{min-height:48px}
+@media(max-width:760px){.module-settings-page .settings-readiness-open{grid-template-columns:minmax(0,1fr);gap:10px}.module-settings-page .settings-readiness-open strong{text-align:left}.module-settings-page .module-settings-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.module-settings-page .module-settings-header{align-items:stretch;flex-direction:column}.module-settings-page .module-settings-header,.module-settings-page .settings-readiness{padding:16px}.module-settings-page .settings-readiness-actions button{flex:1}.module-settings-page .settings-workflow-card>:is(label,.settings-linked-workflow,.settings-later-note){margin:16px}.module-settings-page .settings-workflow-card>label select{font-size:16px}}
+.settings-workflows .settings-workflow-card{padding:0}
+.settings-workflow-card>:is(.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid){margin:20px}
+.settings-workflows .settings-workflow-card>h3{margin:24px 20px 12px}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice){display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:start;gap:12px;min-width:0;min-height:60px;padding:16px;text-align:left;line-height:1.45}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>input[type=checkbox]{width:20px;height:20px;min-height:20px;margin:1px 0 0;align-self:start}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>span{font-size:14px;overflow-wrap:anywhere}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice) small{font-size:13px;line-height:1.45}
+.settings-workflows .settings-choice{align-items:center}
+.settings-workflows .settings-choice>input[type=checkbox]{align-self:center;margin:0}
+.settings-workflows .settings-choice>svg{display:none}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice):has(input:checked){border-color:var(--primary,#2f5d50);background:color-mix(in srgb,var(--primary,#2f5d50) 7%,white)}
+.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice):focus-within{outline:2px solid var(--primary,#2f5d50);outline-offset:2px}
+.settings-workflows .settings-module em{grid-column:2;font-size:11px;justify-self:start}
+.settings-workflows .settings-date-grid{gap:20px}
+.settings-workflows .settings-date-grid label{font-size:14px;line-height:1.45}
+.settings-workflows .settings-date-grid small{font-size:13px;line-height:1.45}
+@media(max-width:680px){.settings-workflow-card>:is(.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid){margin:16px}.settings-workflows .settings-workflow-card>h3{margin:24px 16px 12px}.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice){padding:14px}.settings-workflows :is(.settings-module,.settings-toggle,.settings-choice)>span{font-size:15px}}
 .settings-workflow-card h3{margin:1.25rem 0 .65rem;font-size:1rem}
 .settings-module-grid,.settings-toggle-grid,.settings-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
 .settings-module,.settings-toggle,.settings-choice{display:flex;align-items:flex-start;gap:.7rem;padding:.8rem;border:1px solid var(--line,#d9ded7);border-radius:.8rem;background:var(--surface,#fff);cursor:pointer}
@@ -17,3 +56,20 @@
 .settings-validation p.error{color:#9b302b}
 .settings-validation p.warning{color:#594718}
 @media(max-width:680px){.settings-module-grid,.settings-toggle-grid,.settings-choice-grid,.settings-date-grid{grid-template-columns:1fr}.settings-module,.settings-toggle,.settings-choice{padding:.7rem}.settings-workflow-card{padding:1rem}}
+
+.settings-readiness{display:grid;gap:.8rem;padding:1rem;border:1px solid var(--line,#d9ded7);border-radius:.8rem;background:var(--surface,#fff)}
+.settings-readiness h2{margin:.15rem 0;font-size:1.15rem}.settings-readiness p{margin:0;color:var(--muted,#607067);line-height:1.45}
+.settings-readiness-row{display:grid;gap:.65rem;border-top:1px solid var(--line,#d9ded7);padding-top:.8rem}.settings-readiness-open{display:flex;width:100%;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem;border:1px solid var(--line,#d9ded7);border-radius:.7rem;background:var(--surface,#fff);text-align:left}.settings-readiness-open span{display:grid;gap:.2rem;min-width:0}.settings-readiness-open small{color:var(--muted,#607067);line-height:1.4}.settings-readiness-open strong{flex:none;font-size:.8rem}.settings-readiness-actions{display:flex;flex-wrap:wrap;gap:.5rem}.settings-readiness-actions button{min-height:44px}
+@media(max-width:680px){.settings-readiness-open{align-items:flex-start;flex-direction:column}.settings-readiness-actions button{flex:1}}
+
+.module-settings-header{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem;border:1px solid var(--line,#d9ded7);border-radius:.9rem;background:linear-gradient(135deg,color-mix(in srgb,var(--primary,#2f5d50) 8%,white),var(--surface,#fff))}
+.module-settings-header h2,.module-settings-configuration h2{margin:.15rem 0;font-size:1.35rem}.module-settings-header p,.module-settings-configuration p,.settings-later-note{margin:0;color:var(--muted,#607067);line-height:1.45}.module-settings-configuration{display:grid;gap:.8rem}.module-settings-configuration-head{padding:.1rem .1rem 0}.module-settings-tabs{display:flex;gap:.45rem;overflow-x:auto;padding:.2rem;scrollbar-width:thin;border-bottom:1px solid var(--line,#d9ded7)}
+.module-settings-tabs button{flex:0 0 auto;min-height:44px;padding:.55rem .8rem;border:1px solid transparent;border-radius:.65rem;background:transparent;color:var(--muted,#607067);font:inherit;font-weight:700;white-space:nowrap}.module-settings-tabs button:hover{background:color-mix(in srgb,var(--primary,#2f5d50) 7%,white)}.module-settings-tabs button.active{border-color:var(--primary,#2f5d50);background:var(--surface,#fff);color:var(--primary,#2f5d50)}.module-settings-tabs button:focus-visible{outline:3px solid color-mix(in srgb,var(--primary,#2f5d50) 42%,transparent);outline-offset:2px}.settings-linked-workflow{display:grid;gap:.75rem}.settings-linked-workflow h3{margin:0}.settings-linked-workflow p{margin:0;color:var(--muted,#607067);line-height:1.45}.settings-linked-workflow a{justify-self:start;text-decoration:none}
+@media(max-width:680px){.module-settings-header{align-items:flex-start;flex-direction:column}.module-settings-header .control{width:100%}.module-settings-tabs{margin-inline:0}.module-settings-tabs button{padding-inline:.7rem}.settings-workflows .setup-save{align-items:stretch;flex-direction:column;gap:.65rem}.settings-workflows .setup-save>button{width:100%}}
+/* Shared settings readability alignment. */
+.settings-module small,.settings-toggle small,.settings-choice small{font-size:12px}.settings-module em{font-size:11px}.settings-date-grid label{font-size:12px}.settings-date-grid small{font-size:11px;line-height:1.35}.settings-validation p{font-size:12px;line-height:1.4}
+.settings-readiness-open small{font-size:12px}.settings-readiness-open strong{font-size:12px}.module-settings-header p,.module-settings-configuration p,.settings-later-note,.settings-linked-workflow p{font-size:12px}
+.settings-readiness-group{display:grid;gap:.6rem}
+.settings-readiness-group h3{margin:.35rem 0 0;font-size:.9rem;color:var(--muted,#607067);text-transform:uppercase;letter-spacing:.05em}
+.settings-readiness-group+.settings-readiness-group{border-top:1px solid var(--line,#d9ded7);padding-top:.8rem}
+@media(max-width:680px){.settings-module small,.settings-toggle small,.settings-choice small,.settings-date-grid label,.settings-date-grid small,.settings-validation p,.settings-readiness-open small,.module-settings-header p,.module-settings-configuration p,.settings-later-note,.settings-linked-workflow p{font-size:15px;line-height:1.45}.settings-readiness-group h3{font-size:15px;line-height:1.35}.settings-readiness-open strong{font-size:15px;line-height:1.35}}

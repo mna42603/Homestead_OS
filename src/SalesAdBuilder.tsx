@@ -1,5 +1,3 @@
-// @ts-nocheck
-
 import { useMemo, useState } from "react";
 import { ArrowLeft, Check, ClipboardCopy, Image, Mail, Palette, Printer, ShieldCheck } from "lucide-react";
 import {
@@ -37,7 +35,7 @@ export function SalesAdBuilder() {
   const emailSubject = `${headline} — ${animal.name}`;
   return <div className="sales-builder" data-feedback-id="page.sales-ad.root">
     <a className="sales-back" href="#livestock"><ArrowLeft />Back to livestock</a>
-    <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button className="primary" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
+    <section className="page-title"><div><span className="eyebrow">Livestock · Sales</span><h1>Create a sales ad</h1><p>Build a Craigslist or Facebook post, prepare an email, or print a branded handout.</p></div><button data-process-action className="primary" aria-label="Print or save sales ad as PDF" onClick={() => window.print()}><Printer />Print or save PDF</button></section>
     <div className="sales-layout"><section className="ad-controls"><h2>Ad details</h2>
       <div className="inherited-brand">{brand.logoDataUrl ? <img src={brand.logoDataUrl} alt={`${farmName} logo`} /> : <span>{farmName.slice(0, 1).toUpperCase()}</span>}<div><b>{farmName}</b><small>Inherited from Homestead Setup</small></div><a href="#setup">Edit branding</a></div>
       <label>Animal<select value={id} onChange={(event) => { setId(event.target.value); setImage(0); }}>{animals.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.tag || "No tag"}</option>)}</select></label>
@@ -46,7 +44,7 @@ export function SalesAdBuilder() {
       <div className="privacy-lock"><ShieldCheck /><span><b>Private by default</b><small>No health notes, FAMACHA scores, parasites, or treatment history.</small></span></div>
       <div className="post-channel"><b>Create for</b><div>{(["craigslist", "facebook", "email"] as SalesChannel[]).map((value) => <button type="button" aria-pressed={channel === value} className={channel === value ? "selected" : ""} onClick={() => { setChannel(value); setShareMessage(""); }} key={value}>{value === "email" ? "Email" : value[0].toUpperCase() + value.slice(1)}</button>)}</div></div>
       <label>Generated {channel === "email" ? "email" : "post"}<textarea className="generated-post" readOnly value={postText} /></label>
-      <div className="share-actions">{channel === "email" ? <a className="primary" href={`mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(postText)}`}><Mail />Open email draft</a> : <button type="button" className="primary" onClick={() => void copyPost()}><ClipboardCopy />Copy {channel} post</button>}</div>{shareMessage && <p className="share-message">{shareMessage}</p>}
+      <div className="share-actions">{channel === "email" ? <a className="primary" href={`mailto:?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(postText)}`}><Mail />Open email draft</a> : <button type="button" data-process-action className="primary" onClick={() => void copyPost()}><ClipboardCopy />Copy {channel} post</button>}</div>{shareMessage && <p className="share-message">{shareMessage}</p>}
     </section><section><div className="preview-label"><span>Ad preview</span><span><Palette />Farm branding inherited</span></div><article className="sales-ad"><div className="ad-photo">{images[image] ? <img src={images[image]} alt={animal.name} /> : <div><Image /><span>Add photos from the animal timeline</span></div>}<span className="ad-species">{animalSpeciesLabel(animal)}</span></div><div className="ad-copy"><div className="ad-brand">{brand.logoDataUrl && <img src={brand.logoDataUrl} alt="" />}<span className="ad-farm">{farmName}</span></div><h2>{animal.name}</h2><h3>{headline}</h3><div className="ad-facts">{facts.map((fact) => <span key={fact}><Check />{fact}</span>)}</div><p>{description}</p>{price && <strong className="ad-price">{price}</strong>}<footer>Contact {farmName} for availability and details.</footer></div></article>{images.length > 1 && <div className="image-picker">{images.map((source, index) => <button className={index === image ? "selected" : ""} key={source} onClick={() => setImage(index)}><img src={source} alt={`Option ${index + 1}`} /></button>)}</div>}</section></div>
   </div>;
 }

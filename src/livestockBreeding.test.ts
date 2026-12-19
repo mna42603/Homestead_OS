@@ -49,6 +49,19 @@ beforeEach(() => {
 });
 
 describe("shared breeding, incubation, and offspring lifecycle", () => {
+  it("rejects a parent of another species without creating records or calendar work", () => {
+    const result = createBreedingRecord({
+      operationId: "wrong-parent", lifecycle: "poultry-hatch", speciesId: "chickens",
+      breedingGroupId: null, parentAnimalIds: [doe.id], parentGroupIds: [],
+      exposureDate: "2026-09-15", serviceDate: "2026-09-15", durationDays: 21, toleranceDays: 1,
+      actionableFollowUp: { enabled: true, title: "Prepare brooder", assigneeIds: [] }, status: "expecting",
+    }, localStorage);
+    expect(result).toEqual({ ok: false, error: "Parents must match the selected species." });
+    expect(loadBreedingRecords(localStorage)).toHaveLength(0);
+    expect(allEvents()).toHaveLength(0);
+    expect(listTasks({})).toHaveLength(0);
+  });
+
   it("uses one deterministic foundation for mammal birth and poultry hatch windows", () => {
     const mammal = createBreedingRecord({
       operationId: "breed-goat-1", lifecycle: "mammal-birth", speciesId: "goats",

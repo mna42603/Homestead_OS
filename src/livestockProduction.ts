@@ -1,4 +1,7 @@
+import { assertDateOnly } from "./canonicalValues";
+import { synchronizeSourceRoutine } from "./sourceSynchronization";
 import { policyPermissionFor } from "./authorizationPolicy";
+import { livestockAuthorityStorage } from "./livestockStorage";
 import { activeFarmContextId } from "./contextModel";
 import { listIdentityParticipants } from "./identityModel";
 import { getCapabilityState } from "./settingsRegistry";
@@ -91,7 +94,7 @@ export const loadProductionCorrections = (storage: Pick<Storage, "getItem"> = li
 
 export function livestockProductionPermission(account: UserAccount | null, action: "view" | "manage", storage: Store = localStorage) {
   if (!account?.active) return false;
-  const level = policyPermissionFor(account, "livestock", storage);
+  const level = policyPermissionFor(account, "livestock", livestockAuthorityStorage(storage));
   return ["owner", "parent"].includes(account.role)
     ? action === "view" ? level !== "none" : level === "participate" || level === "manage"
     : action === "view" ? level === "view" || level === "participate" || level === "manage" : level === "participate" || level === "manage";
@@ -100,7 +103,7 @@ const requirePermission = (account: UserAccount | null, action: "view" | "manage
   if (!livestockProductionPermission(account, action, storage)) throw new Error("Livestock production permission is required.");
 };
 export function productionPurposeEnabled(purpose: "eggs" | "meat", storage: Store = localStorage) {
-  const state = getCapabilityState("capability.production-purposes", storage);
+  const state = getCapabilityState("capability.production-purposes", livestockAuthorityStorage(storage));
   return state.enabled && Array.isArray(state.value) && state.value.includes(purpose);
 }
 const whole = (value: number) => Number.isInteger(value) && value >= 0;
@@ -114,7 +117,7 @@ function validateEgg(input: Omit<EggProductionEntry, GeneratedBaseKeys | "flockC
   const sharedStore = storage === livestockStorage ? globalThis.localStorage : storage;
   if (!input.housingId || !loadAssets(sharedStore).some((item) => item.id === input.housingId && !item.archivedAt && item.lifecycleStatus !== "retired")) return "Choose an available shared housing asset.";
   if (input.collectorParticipantId) {
-    const participant = listIdentityParticipants(storage).find((item) => item.id === input.collectorParticipantId);
+    const participant = listIdentityParticipants(livestockAuthorityStorage(storage)).find((item) => item.id === input.collectorParticipantId);
     if (!participant || participant.status !== "active") return "Collector participant is unavailable.";
   }
   if (input.incubationBatchId && !loadIncubationBatches(storage).some((batch) => batch.id === input.incubationBatchId)) return "Incubation batch not found.";
@@ -158,6 +161,9 @@ export function recordMeatProduction(
   if (existing) return existing.type === "meat" ? { ok: true, value: existing, replayed: true } : { ok: false, error: "Operation ID already belongs to another production type." };
   const group = loadLivestockGroups(storage).find((item) => item.id === input.cohortGroupId);
   if (!group) return { ok: false, error: "Meat cohort not found." };
+  try { if (input.targetProcessingDate || input.event === "processing") assertDateOnly(input.targetProcessingDate); }
+  catch { return { ok: false, error: "Choose a valid target processing date." }; }
+
   if (input.weight && (!Number.isInteger(input.weight.sampleCount) || input.weight.sampleCount <= 0 || input.weight.totalWeight <= 0)) return { ok: false, error: "Weight sample and total must be positive." };
   if (input.feed && (input.feed.quantity <= 0 || !Number.isFinite(input.feed.quantity))) return { ok: false, error: "Feed quantity must be positive." };
   if (input.event === "mortality") {
@@ -208,6 +214,10 @@ export function correctProductionEntry(
   if (current.type === "egg" && input.replacement.type === "egg") {
     const invalid = validateEgg(input.replacement, storage);
     if (invalid) return { ok: false, error: invalid };
+  }
+  if (input.replacement.type === "meat") {
+    try { if (input.replacement.targetProcessingDate || input.replacement.event === "processing") assertDateOnly(input.replacement.targetProcessingDate); }
+    catch { return { ok: false, error: "Choose a valid target processing date." }; }
   }
   if (current.type === "meat" && input.replacement.type === "meat" && current.event === "mortality" && input.replacement.event === "mortality") {
     const before = current.mortality?.quantity ?? 0;
@@ -285,6 +295,24 @@ export function deriveMeatCohortSummary(groupId: string, entries: LivestockProdu
     targetProcessingDate: meat.map((item) => item.targetProcessingDate).filter(Boolean).at(-1) ?? "",
     outcomes: meat.map((item) => item.outcome).filter(Boolean),
     inventoryReferenceIds: [...new Set(meat.flatMap((item) => item.inventoryReferenceIds))],
-    farmContextId: activeFarmContextId(storage as Store),
+    farmContextId: activeFarmContextId(livestockAuthorityStorage(storage as Store)),
   };
+}
+
+
+/** One informational processing target per cohort, reconciled from immutable entries. */
+export function synchronizeMeatProcessingTargets(storage: Store = livestockStorage) {
+  const entries = effectiveProductionEntries(storage);
+  return loadLivestockGroups(storage).flatMap(group => {
+    const targets = entries.filter((entry): entry is MeatProductionEntry => entry.type === "meat" && entry.cohortGroupId === group.id && Boolean(entry.targetProcessingDate));
+    const latest = targets.at(-1);
+    if (!latest) return [];
+    return [synchronizeSourceRoutine({
+      source: "livestock", sourceRecordId: group.id, sourceRoutineId: "meat-processing-target",
+      outputType: "informational", title: `Target processing: ${group.name}`,
+      description: "Planned processing date from the cohort production record.",
+      dueDate: latest.targetProcessingDate, category: "livestock",
+      enabled: !["merged", "closed"].includes(group.status),
+    })];
+  });
 }

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
 import { createAsset, type AssetInput } from "./assetStorage";
+import * as localApi from "./localApi";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { AssetWorkspace } from "./AssetWorkspace";
 
 const owner = { id: "owner:1", username: "owner", display_name: "Owner", role: "owner", birth_date: null, sex: null, color: "#345678", permissions: { property: "manage" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" } as const;
@@ -18,6 +20,7 @@ describe("asset workspace", () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner)); createAsset(input("Blue tractor"));
     await act(async () => root.render(<AssetWorkspace />));
     expect(host.textContent).toContain("Blue tractor"); const asset = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Blue tractor"))!; await act(async () => asset.click()); expect(host.textContent).toContain("Restricted ownership & acquisition"); expect(host.textContent).toContain("$50000.00");
+    const tasks = host.querySelector<HTMLAnchorElement>('a[href="#tasks"]'); expect(tasks?.textContent).toContain("Open Tasks"); expect(host.textContent).not.toContain("Available in #7");
     expect([...host.querySelectorAll("input,select,textarea")].every((control) => Boolean(control.closest("label")))).toBe(true);
     expect([...host.querySelectorAll("button")].every((button) => Boolean(button.textContent?.trim() || button.getAttribute("aria-label")))).toBe(true);
     const add = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Add asset"))!; await act(async () => add.click());
@@ -27,6 +30,31 @@ describe("asset workspace", () => {
   it("does not expose inventory or manager/financial controls to an unassigned workforce user", async () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner)); createAsset(input("Restricted tractor")); sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(employee));
     await act(async () => root.render(<AssetWorkspace />));
-    expect(host.textContent).not.toContain("Restricted tractor"); expect(host.textContent).not.toContain("Dealer"); expect(host.textContent).not.toContain("Add asset"); expect(host.textContent).toContain("No assets match these filters");
+    expect(host.textContent).not.toContain("Restricted tractor"); expect(host.textContent).not.toContain("Dealer"); expect(host.textContent).not.toContain("Add asset"); expect(host.textContent).toContain("No assets are assigned to you yet.");
   });
+});
+
+
+it("loads and protects asset documents using the canonical accounting owner", async () => {
+  sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner));
+  const asset = createAsset(input("Document tractor"));
+  if (!asset.ok) throw new Error("Fixture asset failed");
+  const request = vi.spyOn(localApi, "localApiRequest").mockResolvedValue([{ id: "doc:manual", fileName: "manual.txt", byteLength: 12 }]);
+  const oldState = productionDataPlatform.state;
+  try {
+    await act(async () => root.render(<AssetWorkspace />));
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent?.includes("Document tractor"))!.click());
+    const url = `/api/documents?owner=accounting&record_id=${encodeURIComponent(asset.value.id)}`;
+    expect(request).toHaveBeenCalledWith(url);
+    expect(host.textContent).toContain("manual.txt");
+    expect(host.textContent).not.toContain("Documents 0");
+    request.mockClear();
+    productionDataPlatform.state = "authoritative";
+    await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Delete unused")!.click());
+    expect(request).toHaveBeenCalledWith(url);
+    expect(host.textContent).toContain("Asset is protected by shared documents");
+  } finally {
+    productionDataPlatform.state = oldState;
+    request.mockRestore();
+  }
 });

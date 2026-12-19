@@ -32,6 +32,41 @@ describe("SQLite data platform migration", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("keeps notification read and snooze preferences local without blocking later startup", async () => {
+    const key = "hearthland.notifications.v1";
+    const initial = JSON.stringify({ "task-overdue:qa": { read: false, dismissedUntil: "2026-09-20T00:00:00Z" } });
+    localStorage.setItem(key, initial);
+    localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1", title: "Feed" }]));
+    const first = await planBrowserMigration(localStorage, "farm:home");
+    expect(first.state).toBe("ready");
+    expect(first.items.map(item => item.authoritativeOwner)).toEqual(["tasks"]);
+    expect(localStorage.getItem(key)).toBe(initial);
+    localStorage.setItem(key, JSON.stringify({ "task-overdue:qa": { read: true, dismissedUntil: null } }));
+    const second = await planBrowserMigration(localStorage, "farm:home");
+    expect(second).toEqual(first);
+  });
+
+  it("retains browser provider consent and diagnostics without importing or retiring them", async () => {
+    const records = {
+      "hearthland.external-consent.v1": JSON.stringify({ open_meteo: { disclosureVersion: "weather.v1", consentedAt: "2026-09-19" } }),
+      "hearthland.external-consent-history.v1": JSON.stringify([{ providerId: "open_meteo", action: "granted" }]),
+      "hearthland.external-health.v1": JSON.stringify({ open_meteo: { status: "healthy" } }),
+      "hearthland.external-rate-limit.v1": JSON.stringify({ open_meteo: [123] }),
+    };
+    for (const [key, value] of Object.entries(records)) localStorage.setItem(key, value);
+    localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "browser-task", title: "Retain this work" }]));
+    const plan = await planBrowserMigration(localStorage, "farm:home");
+    expect(plan.state).toBe("ready");
+    expect(plan.errors).toEqual([]);
+    expect(plan.items.map(item => item.storageKey)).toEqual(["homestead.chores.v1"]);
+    for (const [key, value] of Object.entries(records)) expect(localStorage.getItem(key)).toBe(value);
+    expect(localStorage.getItem(RETIRED_BROWSER_SOURCES_KEY)).toBeNull();
+    localStorage.setItem("hearthland.external-consent.v1", "{}");
+    expect(await planBrowserMigration(localStorage, "farm:home")).toEqual(plan);
+    localStorage.setItem("hearthland.external-unknown.v1", "{}");
+    expect((await planBrowserMigration(localStorage, "farm:home")).state).toBe("blocked");
+  });
+
   it("blocks unknown product keys rather than silently assigning authority", async () => {
     localStorage.setItem("hearthland.mystery.v1", JSON.stringify({ id: "unknown" }));
     const plan = await planBrowserMigration(localStorage, "farm:home");
@@ -63,6 +98,21 @@ describe("SQLite data platform migration", () => {
     });
   });
 
+  it("migrates onboarding settings while excluding caches and migration markers", async () => {
+    localStorage.setItem("homestead.onboarding.location.v1", JSON.stringify({ city: "Madison", state: "WI" }));
+    localStorage.setItem("homestead.onboarding.progress.v1", JSON.stringify({ version: 1, completed: [true, false, false], currentStep: 1 }));
+    localStorage.setItem("hearthland.weather.forecast.v1", JSON.stringify({ provider: "open_meteo", fetchedAt: "2026-01-01T00:00:00Z" }));
+    localStorage.setItem("homestead.onboarding.migration.v1", "complete");
+    localStorage.setItem("homestead.walkthrough.v1", JSON.stringify({ version: 1, completedReleaseIds: ["2026-08-create-and-feedback"] }));
+
+    const plan = await planBrowserMigration(localStorage, "farm:home");
+
+    expect(plan.state).toBe("ready");
+    expect(Object.fromEntries(plan.items.map(item => [item.storageKey, item.authoritativeOwner]))).toEqual({
+      "homestead.onboarding.location.v1": "settings",
+      "homestead.onboarding.progress.v1": "settings",
+    });
+  });
   it("blocks primitive array entries before any import request", async () => {
     localStorage.setItem("homestead.chores.v1", JSON.stringify([{ id: "task-1" }, "broken"]));
     const plan = await planBrowserMigration(localStorage, "farm:home");

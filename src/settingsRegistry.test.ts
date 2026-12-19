@@ -45,7 +45,7 @@ describe("versioned settings authority", () => {
     expect(getCapabilityState("capability.homeschool-planning", storage)).toMatchObject({ enabled: false, value: false });
     expect(listModuleStates(storage)).toHaveLength(moduleRegistry.length);
     expect(listCapabilityStates(storage)).toHaveLength(capabilityRegistry.length);
-    expect([...storage.values.keys()].sort()).toEqual([CONTEXT_REGISTRY_STORAGE_KEY, SETTINGS_STORAGE_KEY].sort());
+    expect([...storage.values.keys()].sort()).toEqual([CONTEXT_REGISTRY_STORAGE_KEY, SETTINGS_STORAGE_KEY, "hearthland.bootstrap-defaults.cache.v1"].sort());
   });
 
   it("migrates legacy profile, weather, and basemap settings once", () => {

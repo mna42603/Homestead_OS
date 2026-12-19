@@ -137,6 +137,20 @@ describe("browser-local demo storage", () => {
   });
 });
 
+it("seeds one coherent browser-local walkthrough with fixture Weather context", () => {
+  const seed = createDemoSeed(new Date("2026-07-28T12:00:00.000Z"));
+  const tasks = JSON.parse(seed.records["homestead.chores.v1"]);
+  const events = JSON.parse(seed.records["hearthland.calendar.events.v1"]);
+  const garden = JSON.parse(seed.records["hearthland.garden.records.v1"]);
+  const forecast = JSON.parse(seed.records["hearthland.weather.forecast.v1"]);
+  const history = JSON.parse(seed.records["hearthland.weather.history.v1"]);
+  expect(tasks.map((task: { title: string }) => task.title)).toContain("Begin hardening tomato starts");
+  expect(events.some((event: { title: string; location: string }) => event.title === "Garden planning walk" && event.location === "Kitchen Garden Beds")).toBe(true);
+  expect(garden.plans.some((plan: { cropId: string }) => plan.cropId === "tomato")).toBe(true);
+  expect(forecast).toMatchObject({ location: "Pine Hollow Demo Farm", stale: false });
+  expect(forecast.daily).toHaveLength(3);
+  expect(history).toHaveLength(2);
+});
 describe("demo disclosure experience", () => {
   it("requires acknowledgement while keeping the warning visible afterward", async () => {
     active = installDemoStorage(window);
@@ -144,12 +158,53 @@ describe("demo disclosure experience", () => {
     document.body.append(host);
     const root = createRoot(host);
     await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
-    expect(host.textContent).toContain("Know what this preview is before you begin");
-    const enter = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("enter the demo"))!;
+    expect(document.body.textContent).toContain("Know what this preview is before you begin");
+    const enter = [...document.querySelectorAll("button")].find((button) => button.textContent?.includes("enter the demo"))!;
     await act(async () => enter.click());
     expect(active!.acknowledgementCurrent()).toBe(true);
-    expect(host.textContent).not.toContain("Know what this preview is before you begin");
-    expect(host.textContent).toContain("Demo / Preview — unstable browser-local data");
+    expect(document.body.textContent).not.toContain("Know what this preview is before you begin");
+    expect(document.body.textContent).toContain("Demo / Not Production");
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
+  it("lets a participant dismiss the large notice while keeping the compact demo status", async () => {
+    active = installDemoStorage(window);
+    active.acknowledge();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
+    const dismiss = document.querySelector<HTMLButtonElement>("[aria-label='Dismiss demo notice']")!;
+    await act(async () => dismiss.click());
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-banner']")).toBeNull();
+    expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(true);
+    await act(async () => root.unmount());
+    expect(document.documentElement.classList.contains("demo-banner-dismissed")).toBe(false);
+    host.remove();
+  });
+
+  it("dismisses acknowledged disclosure details and reset confirmation with Escape", async () => {
+    active = installDemoStorage(window);
+    active.acknowledge();
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(<DemoExperience storage={active!}><main>Application</main></DemoExperience>));
+    const details = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Details")!;
+    details.focus();
+
+    await act(async () => details.click());
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-dialog']")).not.toBeNull();
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[data-feedback-id='demo.disclosure-dialog']")).toBeNull();
+
+    const reset = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.trim() === "Reset")!;
+    await act(async () => reset.click());
+    expect(document.querySelector("[data-feedback-id='demo.reset-dialog']")).not.toBeNull();
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[data-feedback-id='demo.reset-dialog']")).toBeNull();
+    expect(details).toBe(document.activeElement);
     await act(async () => root.unmount());
     host.remove();
   });

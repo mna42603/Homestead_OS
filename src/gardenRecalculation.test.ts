@@ -60,3 +60,21 @@ describe("future-only Garden recalculation", () => {
     expect(listGardenPlans()[0].stages[0]).toMatchObject({ selectedDate: "2027-03-05", recommendedWindow: { start: "2027-03-08", end: "2027-03-18" } });
   });
 });
+
+it("requires another preview if work completes while a change is being reviewed", () => {
+  saveGardenPlan(basePlan()); commitGardenPlan("succession-plan");
+  const accepted = listGardenPlans()[0];
+  const proposals = accepted.stages.map(stage => ({ ...stage, selectedDate: "2027-06-01" }));
+  const preview = previewGardenPlanRecalculation(accepted, proposals, "Weather delay");
+  updateTask(accepted.stages[0].taskId!, { done: true });
+  expect(() => applyGardenPlanRecalculation(preview, proposals)).toThrow("Preview again");
+  expect(listGardenPlans()[0].stages[0].selectedDate).toBe("2027-03-05");
+});
+
+it("allows explicit rescheduling of manually chosen dates while retaining actual history", () => {
+ const plan={...basePlan(),manualOverrideStageIds:["direct-sow" as const],stages:basePlan().stages.map(stage=>stage.stageId==="harvest"?{...stage,actualDate:"2027-05-06"}:stage)};
+ const proposals=plan.stages.map(stage=>({...stage,selectedDate:"2027-06-01"}));
+ const preview=previewGardenPlanRecalculation(plan,proposals,"Explicit owner change","2026-09-17",true);
+ expect(preview.changes.find(change=>change.stageId==="direct-sow")?.locked).toBe(false);
+ expect(preview.changes.find(change=>change.stageId==="harvest")?.locked).toBe(true);
+});

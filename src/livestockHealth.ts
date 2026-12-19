@@ -1,7 +1,8 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { listMembershipParticipants } from "./membershipModel";
 import { policyPermissionFor } from "./authorizationPolicy";
 import type { UserAccount } from "./userAccounts";
-import { LIVESTOCK_HEALTH_KEY, LIVESTOCK_HISTORY_KEY, livestockStorage } from "./livestockStorage";
+import { LIVESTOCK_HEALTH_KEY, LIVESTOCK_HISTORY_KEY, livestockStorage, livestockAuthorityStorage } from "./livestockStorage";
 import { loadAnimalRecords } from "./livestockDomain";
 import { loadLivestockGroups, adjustLivestockCount } from "./livestockGroups";
 import { synchronizeSourceRoutine, type SourceSyncResult } from "./sourceSynchronization";
@@ -79,7 +80,7 @@ const addDays = (date: string, days: number) => {
   value.setUTCDate(value.getUTCDate() + days);
   return value.toISOString().slice(0, 10);
 };
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 const stamp = () => new Date().toISOString();
 
 export function livestockHealthPermission(
@@ -88,8 +89,9 @@ export function livestockHealthPermission(
   storage: Store = localStorage,
 ) {
   if (!account?.active) return { allowed: false, role: null };
-  const level = policyPermissionFor(account, "livestock", storage);
-  const participant = listMembershipParticipants(storage).find((item) => item.participant?.accountId === account.id);
+  const authority = livestockAuthorityStorage(storage);
+  const level = policyPermissionFor(account, "livestock", authority);
+  const participant = listMembershipParticipants(authority).find((item) => item.participant?.accountId === account.id);
   const roles = participant?.membership.status === "active" ? participant.membership.roles : [];
   const manager = account.role === "owner" || account.role === "parent" || roles.includes("manager") || roles.includes("owner");
   const veterinarian = roles.includes("veterinarian");

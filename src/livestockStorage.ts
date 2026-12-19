@@ -1,5 +1,9 @@
 import { productionDataPlatform } from "./dataPlatformRuntime";
 
+// Domain adapters must not turn shared identity/settings access into raw browser
+// storage. Preserve injected stores in tests, but use the shared authority live.
+export const livestockAuthorityStorage = (storage: Pick<Storage, "getItem" | "setItem">) => storage === livestockStorage ? globalThis.localStorage : storage;
+
 export const LIVESTOCK_ANIMALS_KEY = "homestead.livestock.animals.full";
 export const LIVESTOCK_HISTORY_KEY = "homestead.livestock.history.v1";
 export const LIVESTOCK_GROUPS_KEY = "homestead.livestock.groups.v1";
@@ -49,16 +53,20 @@ export const livestockStorage: Pick<Storage, "getItem" | "setItem"> = {
   },
   setItem(key, value) {
     if (supported.has(key)) {
+      let records: unknown;
       try {
-        const records = JSON.parse(value) as object[];
-        if (Array.isArray(records) && productionDataPlatform.writeSourceCollection("livestock", key, recordType(key), records)) {
-          window.dispatchEvent(new Event("hearthland-livestock-change"));
-          return;
-        }
+        records = JSON.parse(value);
       } catch {
         // Domain validation retains responsibility for malformed compatibility data.
       }
+      // An authority failure must reach the caller; writing a browser copy would
+      // falsely report success and create a competing record set on next startup.
+      if (Array.isArray(records) && productionDataPlatform.writeSourceCollection("livestock", key, recordType(key), records)) {
+        window.dispatchEvent(new Event("hearthland-livestock-change"));
+        return;
+      }
     }
     globalThis.localStorage.setItem(key, value);
+    if (supported.has(key)) window.dispatchEvent(new Event("hearthland-livestock-change"));
   },
 };

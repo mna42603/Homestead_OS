@@ -3,8 +3,9 @@ import { initializeContextAuthority } from "./contextModel";
 import { createLocation, type LocationInput } from "./landModel";
 import { assetStorageKeys, createAsset, findAssetBySource, initializeAssetRepository, listAssets, protectedDeleteAsset, restoreAsset, retireAsset, updateAsset, type AssetInput } from "./assetStorage";
 import type { Participant, ParticipantType } from "./participants";
+import { assetRegistry } from "./assetConfig";
 
-class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> { values = new Map<string, string>(); getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.values.set(key, value); } }
+class MemoryStorage implements Pick<Storage, "getItem" | "setItem"> { values = new Map<string, string>(); writes = 0; getItem(key: string) { return this.values.get(key) ?? null; } setItem(key: string, value: string) { this.writes++; this.values.set(key, value); } }
 let storage: MemoryStorage;
 beforeEach(() => { storage = new MemoryStorage(); initializeContextAuthority(storage); });
 const locationInput = (name: string): LocationInput => ({ householdId: null, type: "barn", subtype: "", name, description: "", active: true, geometryKind: "logical", geometry: null, accuracyMeters: null, parentId: null, aliases: [], access: { visibility: "household", allowedParticipantIds: [], safetySensitive: false }, safetyNotes: "", source: { owner: "property", recordId: null }, temporary: false, seasonal: false, notes: "" });
@@ -12,6 +13,42 @@ const input = (name: string, extra: Partial<AssetInput> = {}): AssetInput => ({ 
 const participant = (id: string, type: ParticipantType): Participant => ({ id, accountId: id, displayName: id, color: "#000", type, active: true, updatedAt: "2026-01-01", inactiveLabel: id });
 
 describe("asset repository", () => {
+  it.each([
+    ["hearthland.property.maintenance.v1", { plans: [{ assetId: "protected-asset" }], history: [], readings: [] }],
+    ["hearthland.property.maintenance.v1", { plans: [], history: [{ assetId: "protected-asset" }], readings: [] }],
+    ["homestead.chores.v1", [{ primaryAssetId: "protected-asset", done: true }]],
+    ["homestead.livestock.groups.v1", [{ housingAssetIds: ["protected-asset"] }]],
+  ])("protects operational references in %s", (key, records) => {
+    const created = createAsset(input("Used asset", { id: "protected-asset" }), storage);
+    expect(created.ok).toBe(true);
+    storage.setItem(key as string, JSON.stringify(records));
+    expect(protectedDeleteAsset("protected-asset", storage)).toMatchObject({ ok: false, error: { code: "protected" } });
+    expect(listAssets({}, storage).some(asset => asset.id === "protected-asset")).toBe(true);
+  });
+
+  it.each(assetRegistry.types)("creates, edits, retires, restores, and removes $id", type => {
+    const result = createAsset(input(`Synthetic ${type.name}`, { categoryId: type.categoryId, subtypeId: type.id, assetTypeId: type.id }), storage);
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("Asset creation failed");
+    const id = result.value.id;
+    expect(updateAsset(id, { name: `Edited ${type.name}` }, "Synthetic edit", storage).ok).toBe(true);
+    expect(retireAsset(id, "Synthetic retirement", storage).ok).toBe(true);
+    expect(restoreAsset(id, "Synthetic restore", storage).ok).toBe(true);
+    expect(protectedDeleteAsset(id, storage)).toMatchObject({ ok: false, error: { code: "protected" } });
+    expect(listAssets({}, storage).some(asset => asset.id === id)).toBe(true);
+    const removable = createAsset(input(`Unused ${type.name}`, { categoryId: type.categoryId, subtypeId: type.id, assetTypeId: type.id }), storage);
+    if (!removable.ok) throw new Error("Unused asset creation failed");
+    expect(protectedDeleteAsset(removable.value.id, storage).ok).toBe(true);
+    expect(listAssets({}, storage).some(asset => asset.id === removable.value.id)).toBe(false);
+  });
+  it.each(assetRegistry.ownership)("persists ownership option $id", option => {
+    const result = createAsset(input(`Synthetic ${option.id}`, { ownershipStatus: option.id }), storage);
+    expect(result).toMatchObject({ ok: true, value: { ownershipStatus: option.id } });
+  });
+  it.each(assetRegistry.lifecycle)("persists lifecycle option $id", option => {
+    const result = createAsset(input(`Synthetic ${option.id}`, { lifecycleStatus: option.id }), storage);
+    expect(result).toMatchObject({ ok: true, value: { lifecycleStatus: option.id } });
+  });
   it("idempotently migrates current and legacy Property records without shadow duplicates", () => {
     storage.setItem(assetStorageKeys.assets, JSON.stringify([{ id: "asset-existing", homesteadId: "local", assetTypeId: "utility-tractor", name: "Existing tractor", attributes: { model: "4020" } }]));
     storage.setItem(assetStorageKeys.legacyEquipment, JSON.stringify([{ id: 12, name: "Old tractor", kind: "tractor", makeModel: "Ford 8N", serialNumber: "SN-12" }, { id: "asset-existing", name: "Duplicate", kind: "tractor", makeModel: "", serialNumber: "" }]));
@@ -19,6 +56,15 @@ describe("asset repository", () => {
     expect(first.migrated).toBe(true); expect(first.assets.map((asset) => asset.id)).toEqual(["asset-existing", "12"]);
     expect(first.assets[1]).toMatchObject({ source: { owner: "legacy-property-equipment", recordId: "12" }, model: "Ford 8N", serialNumber: "SN-12" });
     expect(second.migrated).toBe(false); expect(storage.getItem(assetStorageKeys.assets)).toBe(saved);
+  });
+
+  it("keeps normal asset queries side-effect-free until explicit initialization", () => {
+    storage.setItem(assetStorageKeys.legacyEquipment, JSON.stringify([{ id: "legacy", name: "Legacy tractor", kind: "tractor" }]));
+    const writes = storage.writes;
+    expect(listAssets({}, storage)).toHaveLength(1);
+    expect(storage.writes).toBe(writes);
+    expect(initializeAssetRepository(storage).migrated).toBe(true);
+    expect(storage.writes).toBe(writes + 1);
   });
 
   it("keeps stable identity while changing names, serials, VINs, condition, and location", () => {

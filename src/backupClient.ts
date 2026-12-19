@@ -1,4 +1,7 @@
 import { localApiRequest } from "./localApi";
+// These synchronous service operations finish only after verification. Aborting
+// the browser request does not cancel the underlying backup or restore.
+const verifiedOperation = { timeoutMs: null };
 
 export type BackupDestinationKind = "folder" | "removable-drive" | "mounted-nas" | "cloud-sync-folder";
 export type BackupDestination = {
@@ -39,7 +42,7 @@ export const listBackups = () => localApiRequest<BackupRun[]>("/api/backups");
 export const createFullBackup = (runId: string, destinationId: string, passphrase: string) =>
   localApiRequest<{ backupId: string; archivePath: string; manifest: BackupManifest }>("/api/backups", {
     method: "POST", body: JSON.stringify({ runId, destinationId, passphrase }),
-  });
+  }, verifiedOperation);
 export const cancelBackup = (runId: string) =>
   localApiRequest<void>("/api/backups/" + encodeURIComponent(runId) + "/cancel", { method: "POST" });
 
@@ -55,27 +58,27 @@ export type RestorePreview = {
   recordCount: number; attachmentCount: number; confirmation: string;
 };
 export type RecoveryReport = {
-  restoreId: string; status: "complete" | "rolled-back"; mode: string; sourceBackupId: string;
-  safetyBackupPath: string; restoredRecords: number; restoredAttachments: number;
-  keptCurrentConflicts: number; foreignKeyViolations: number; missingAttachments: number;
-  ownerMemberships: number; migrationFrom: number; migrationTo: number; rollbackAvailable: boolean;
+  restoreId: string; status: "complete" | "rolled-back" | "failed"; mode: string; sourceBackupId: string;
+  safetyBackupPath: string | null; restoredRecords: number | null; restoredAttachments: number | null;
+  keptCurrentConflicts: number | null; foreignKeyViolations: number | null; missingAttachments: number | null;
+  ownerMemberships: number | null; migrationFrom: number; migrationTo: number; rollbackAvailable: boolean; errorMessage?: string;
 };
 
 export const previewRestore = (input: {
   archivePath: string; passphrase: string; mode: RestorePreview["mode"]; selectedOwners: string[];
 }) => localApiRequest<RestorePreview>("/api/restores/preview", {
   method: "POST", body: JSON.stringify(input),
-});
+}, verifiedOperation);
 export const applyRestore = (
   id: string,
   input: { passphrase: string; safetyDestinationId: string; confirmation: string; resolutions: Record<string, "use-backup" | "keep-current"> },
 ) => localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/apply", {
   method: "POST", body: JSON.stringify(input),
-});
+}, verifiedOperation);
 export const rollbackRestore = (id: string, passphrase: string) =>
   localApiRequest<RecoveryReport>("/api/restores/" + encodeURIComponent(id) + "/rollback", {
     method: "POST", body: JSON.stringify({ passphrase, confirmation: "ROLLBACK " + id }),
-  });
+  }, verifiedOperation);
 export const listRestoreReports = () => localApiRequest<RecoveryReport[]>("/api/restores");
 
 export type BackupPolicy = {
@@ -105,7 +108,8 @@ export type RepairPlan = {
 export type SupportBundle = {
   format: string; generatedAt: string; applicationVersion: string; platform: string;
   installationFingerprint: string; health: BackupHealth;
-  openDiagnosticCodes: Array<[string, number]>; recentBackupStates: Array<[string, number]>; privacy: string;
+  openDiagnosticCodes: Array<[string, number]>; recentBackupStates: Array<[string, number]>;
+  includedCategories: string[]; supportCaseId: string | null; reproductionSteps: string | null; privacy: string;
 };
 
 export const listBackupPolicies = () => localApiRequest<BackupPolicy[]>("/api/backup-policies");
@@ -126,8 +130,9 @@ export const applyBackupRepair = (plan: RepairPlan) =>
   localApiRequest("/api/backup-repair/" + encodeURIComponent(plan.operationId) + "/apply", {
     method: "POST", body: JSON.stringify({ confirmation: "REPAIR " + plan.operationId }),
   });
-export const createSupportBundle = () =>
-  localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST" });
+export type SupportBundleRequest = { categories: string[]; supportCaseId?: string; reproductionSteps?: string };
+export const createSupportBundle = (request: SupportBundleRequest = { categories: [] }) =>
+  localApiRequest<SupportBundle>("/api/backup-support-bundle", { method: "POST", body: JSON.stringify(request) });
 
 export type RemoteBackupDestination = {
   id: string; farmContextId: string; label: string; adapter: "s3-compatible";

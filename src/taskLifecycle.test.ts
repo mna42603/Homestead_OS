@@ -29,8 +29,21 @@ describe("recurrence authority",()=>{
 });
 
 describe("source synchronization",()=>{
- const routine={source:"livestock" as const,sourceRecordId:"animal-1",sourceRoutineId:"vaccination",outputType:"actionable" as const,enabled:true,title:"Vaccination due",dueDate:"2026-08-01",recurrence:"yearly" as never};
+ const routine={source:"livestock" as const,sourceRecordId:"animal-1",sourceRoutineId:"vaccination",outputType:"actionable" as const,enabled:true,title:"Vaccination due",dueDate:"2099-08-01",recurrence:"yearly" as never};
  it("creates one actionable output, updates it, and disables future work idempotently",()=>{const first=synchronizeSourceRoutine({...routine,recurrence:"none"});const second=synchronizeSourceRoutine({...routine,title:"Annual vaccination",recurrence:"none"});expect(first.ok&&second.ok&&first.taskId).toBe(second.ok&&second.taskId);expect(listTasks({})).toHaveLength(1);expect(getTask(first.ok?first.taskId!:"")?.title).toBe("Annual vaccination");synchronizeSourceRoutine({...routine,enabled:false,recurrence:"none"});expect(listTasks({})[0].archived).toBe(true)});
  it("creates informational output without an actionable duplicate",()=>{const result=synchronizeSourceRoutine({...routine,sourceRoutineId:"birth",outputType:"informational",title:"Expected birth window",recurrence:"none"});expect(result.ok&&result.eventId).toBeTruthy();expect(allEvents()).toHaveLength(1);expect(listTasks({})).toHaveLength(0)});
  it("supports livestock, Garden, and Property adapter contracts",()=>{synchronizeLivestockRecord({id:"animal",status:"Healthy",careRoutines:[{id:"hoof",title:"Hoof trim",dueDate:"2026-08-02",outputType:"actionable"}]});synchronizeGardenRecord({id:"area",status:"active",userOverrides:{routines:[{id:"check",title:"Garden check",dueDate:"2026-08-03",outputType:"informational"}]}} as never);synchronizePropertyRecord({id:"asset",lifecycleStatus:"active",archivedAt:null,attributes:{maintenanceRoutines:[{id:"service",title:"Service tractor",dueDate:"2026-08-04",outputType:"actionable"}]}} as never);expect(listTasks({})).toHaveLength(2);expect(allEvents()).toHaveLength(1);expect(loadSchedule().filter(item=>item.taskId)).toHaveLength(2)});
+});
+
+it("restores the same generated next occurrence after completing reopened work",()=>{
+ const created=task("restore-next",{recurrence:"daily"});
+ const first=completeTaskOccurrence(created.id,ctx("worker"));
+ if(!first.ok||!first.nextOccurrence)throw new Error("Expected next work");
+ reopenTaskOccurrence(created.id,ctx("owner"));
+ expect(getScheduleByTask(first.nextOccurrence.id)?.archived).toBe(true);
+ const second=completeTaskOccurrence(created.id,ctx("worker"));
+ expect(second.ok&&second.nextOccurrence?.id).toBe(first.nextOccurrence.id);
+ expect(getTask(first.nextOccurrence.id)?.archived).toBe(false);
+ expect(getScheduleByTask(first.nextOccurrence.id)?.archived).toBe(false);
+ expect(listTasks({}).filter(item=>item.seriesId===created.id)).toHaveLength(2);
 });

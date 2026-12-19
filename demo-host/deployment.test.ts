@@ -21,6 +21,7 @@ describe("NAS demo deployment contract",()=>{
     expect(compose.services.gateway.environment.DEMO_FEEDBACK_PATH).toBe("/data/feedback");
     expect(compose.services.gateway.environment.DEMO_OWNER_ALLOWLIST_PATH).toBe("/run/secrets/owner_identity_digests");
     expect(compose.services.gateway.environment.DEMO_GITHUB_TOKEN_PATH).toBe("/run/secrets/github_issue_token");
+    expect(compose.services.gateway.environment.DEMO_SESSION_MINUTES).toContain("480");
     expect(compose.services.gateway.volumes).toContain("./data:/data");
   });
   it("contains no committed tunnel secret and uses the dedicated origin",async()=>{

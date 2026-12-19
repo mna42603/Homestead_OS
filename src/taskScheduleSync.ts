@@ -1,21 +1,12 @@
-import { getSchedule, getScheduleByTask, loadSchedule, archiveSchedule, createSchedule, updateSchedule } from "./scheduling";
+import { hasPatchChanges } from "./recordPatch";
+import { getSchedule, getScheduleByTask, loadSchedule, archiveSchedule, createSchedule, updateSchedule, type CreateSchedule } from "./scheduling";
 import { getTask, getTaskBySchedule, listTasks, updateTask } from "./taskRepository";
 import type { Task } from "./taskDomain";
 
 export type SyncResult<T> = { ok: true; value: T } | { ok: false; code: "orphan-link" | "incomplete-write" | "missing-task" | "missing-schedule"; message: string };
 
-export function ensureTaskSchedule(taskOrId: Task | string): SyncResult<{ task: Task; scheduleId: string | null }> {
-  const task = typeof taskOrId === "string" ? getTask(taskOrId) : taskOrId;
-  if (!task) return { ok: false, code: "missing-task", message: "The task occurrence could not be found." };
-  if (!task.dueDate || task.archived) {
-    const linked = task.scheduleId ? getSchedule(task.scheduleId) : getScheduleByTask(task.id);
-    if (linked && !linked.archived) archiveSchedule(linked.id);
-    if (task.scheduleId) updateTask(task.id, { scheduleId: null });
-    return { ok: true, value: { task: getTask(task.id) ?? task, scheduleId: null } };
-  }
-  let schedule = task.scheduleId ? getSchedule(task.scheduleId) : getScheduleByTask(task.id);
-  if (!schedule) {
-    schedule = createSchedule({
+export function taskScheduleInput(task: Task): CreateSchedule {
+  return {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
       occurrenceNumber: task.occurrenceNumber,
@@ -46,9 +37,23 @@ export function ensureTaskSchedule(taskOrId: Task | string): SyncResult<{ task: 
       points: 0,
       householdVisible: task.visibility === "household",
       userOverriddenFields: task.userOverriddenFields,
-    });
+    };
+}
+
+export function ensureTaskSchedule(taskOrId: Task | string): SyncResult<{ task: Task; scheduleId: string | null }> {
+  const task = typeof taskOrId === "string" ? getTask(taskOrId) : taskOrId;
+  if (!task) return { ok: false, code: "missing-task", message: "The task occurrence could not be found." };
+  if (!task.dueDate || task.archived) {
+    const linked = task.scheduleId ? getSchedule(task.scheduleId) : getScheduleByTask(task.id);
+    if (linked && !linked.archived) archiveSchedule(linked.id);
+    if (task.scheduleId) updateTask(task.id, { scheduleId: null });
+    return { ok: true, value: { task: getTask(task.id) ?? task, scheduleId: null } };
+  }
+  let schedule = task.scheduleId ? getSchedule(task.scheduleId) : getScheduleByTask(task.id);
+  if (!schedule) {
+    schedule = createSchedule(taskScheduleInput(task));
   } else {
-    schedule = updateSchedule(schedule.id, {
+    const patch: Parameters<typeof updateSchedule>[1] = {
       taskId: task.id,
       occurrenceId: task.occurrenceId,
       title: task.title,
@@ -69,7 +74,8 @@ export function ensureTaskSchedule(taskOrId: Task | string): SyncResult<{ task: 
       state: task.status === "completed" ? "completed" : task.status === "awaiting_verification" ? "awaiting_verification" : task.status === "needs_rework" ? "needs_rework" : task.archived ? "archived" : "open",
       completedAt: task.completedAt,
       completedById: task.completedById,
-    });
+    };
+    if (hasPatchChanges(schedule, patch)) schedule = updateSchedule(schedule.id, patch);
   }
   if (!task.scheduleId || task.scheduleId !== schedule?.id) updateTask(task.id, { scheduleId: schedule?.id ?? null });
   const saved = getTask(task.id);

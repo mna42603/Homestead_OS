@@ -2,6 +2,7 @@ import { activeFarmContextId, assertContextAccess } from "./contextModel";
 import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import { rememberBootstrapDefault } from "./bootstrapDefaults";
 import { purposeIds, speciesIds } from "./livestockCatalog";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
@@ -15,6 +16,8 @@ export type SettingValueKind = "boolean" | "string" | "number" | "string-list";
 export type ModuleDefinition = { id: string; name: string; defaultEnabled: boolean; required: boolean };
 export type CapabilityDefinition = { id: string; moduleId: string; name: string; kind: SettingValueKind; defaultEnabled: boolean; defaultValue: SettingValue; allowedValues?: readonly string[] };
 export type ModuleSetting = { enabled: boolean; [key: string]: unknown };
+export type SetupReadinessStatus = "complete" | "not-needed" | "deferred" | "needs-attention";
+export type SetupReadinessEntry = { status: SetupReadinessStatus; updatedAt: string };
 export type CapabilitySetting = { enabled: boolean; value: SettingValue; [key: string]: unknown };
 export type SettingsDocument = {
   schemaVersion: 1;
@@ -22,6 +25,7 @@ export type SettingsDocument = {
   revision: number;
   modules: Record<string, ModuleSetting>;
   capabilities: Record<string, CapabilitySetting>;
+  readiness: Record<string, SetupReadinessEntry>;
   migratedLegacyKeys: string[];
   updatedAt: string;
   [key: string]: unknown;
@@ -51,10 +55,12 @@ export const moduleRegistry = freeze<ModuleDefinition>([
   { id: "module.garden", name: "Garden", defaultEnabled: true, required: false },
   { id: "module.property", name: "Property and assets", defaultEnabled: true, required: false },
   { id: "module.weather", name: "Weather", defaultEnabled: true, required: false },
+  { id: "module.inventory", name: "Inventory", defaultEnabled: true, required: false },
   { id: "module.business", name: "Farm business", defaultEnabled: false, required: false },
   { id: "module.homeschool", name: "Homeschool", defaultEnabled: false, required: false },
 ]);
 export const capabilityRegistry = freeze<CapabilityDefinition>([
+  { id: "capability.device-onboarding", moduleId: "module.setup", name: "Device connection setup", kind: "string", defaultEnabled: true, defaultValue: "" },
   { id: "capability.overview", moduleId: "module.shell", name: "Overview", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.homestead-profile", moduleId: "module.setup", name: "Homestead profile", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.module-selection", moduleId: "module.setup", name: "Selected operating areas", kind: "string-list", defaultEnabled: true, defaultValue: [] },
@@ -64,6 +70,7 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.task-lifecycle", moduleId: "module.tasks", name: "Task lifecycle", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.workforce-management", moduleId: "module.tasks", name: "Workforce assignment", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.calendar-events", moduleId: "module.calendar", name: "Calendar events", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.calendar-week-start", moduleId: "module.calendar", name: "First day of Calendar week", kind: "string", defaultEnabled: true, defaultValue: "monday", allowedValues: ["saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday"] },
   { id: "capability.livestock-records", moduleId: "module.livestock", name: "Livestock records", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.poultry-records", moduleId: "module.livestock", name: "Poultry identity fields", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.enabled-species", moduleId: "module.livestock", name: "Enabled species", kind: "string-list", defaultEnabled: true, defaultValue: [], allowedValues: speciesIds },
@@ -80,6 +87,7 @@ export const capabilityRegistry = freeze<CapabilityDefinition>([
   { id: "capability.property-assets", moduleId: "module.property", name: "Property assets", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.land-map", moduleId: "module.property", name: "Land map", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.weather-history", moduleId: "module.weather", name: "Weather history", kind: "boolean", defaultEnabled: true, defaultValue: true },
+  { id: "capability.inventory-ledger", moduleId: "module.inventory", name: "Inventory ledger", kind: "boolean", defaultEnabled: true, defaultValue: true },
   { id: "capability.weather-integration", moduleId: "module.weather", name: "Weather integration", kind: "boolean", defaultEnabled: false, defaultValue: false },
   { id: "capability.weather-provider", moduleId: "module.weather", name: "Weather provider", kind: "string", defaultEnabled: true, defaultValue: "nws", allowedValues: ["open_meteo", "open_meteo_noaa", "open_meteo_ecmwf", "nws", "visual_crossing", "home_assistant", "mqtt", "personal_station"] },
   { id: "capability.basemap-provider", moduleId: "module.property", name: "Basemap provider", kind: "string", defaultEnabled: true, defaultValue: "openstreetmap", allowedValues: ["openstreetmap", "custom"] },
@@ -108,6 +116,7 @@ function createDefaults(farmContextId: string): SettingsDocument {
     revision: 1,
     modules: Object.fromEntries(moduleRegistry.map((item) => [item.id, { enabled: item.defaultEnabled }])),
     capabilities: Object.fromEntries(capabilityRegistry.map((item) => [item.id, { enabled: item.defaultEnabled, value: item.defaultValue }])),
+    readiness: {},
     migratedLegacyKeys: [],
     updatedAt: stamp(),
   };
@@ -132,7 +141,11 @@ function normalize(value: unknown, farmContextId: string): SettingsDocument {
     capabilities[id] = { ...entry, enabled: entry.enabled, value: (entry.value ?? null) as SettingValue };
   }
   for (const definition of capabilityRegistry) capabilities[definition.id] ??= { enabled: definition.defaultEnabled, value: definition.defaultValue };
-  return { ...value, schemaVersion: 1, farmContextId, revision: typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision > 0 ? value.revision : 1, modules, capabilities, migratedLegacyKeys: [...new Set(value.migratedLegacyKeys.filter((key): key is string => typeof key === "string"))], updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" } as SettingsDocument;
+  const readiness: Record<string, SetupReadinessEntry> = {};
+  if (isRecord(value.readiness)) for (const [key, entry] of Object.entries(value.readiness)) {
+    if (isRecord(entry) && ["complete", "not-needed", "deferred", "needs-attention"].includes(String(entry.status)) && typeof entry.updatedAt === "string") readiness[key] = { status: entry.status as SetupReadinessStatus, updatedAt: entry.updatedAt };
+  }
+  return { ...value, schemaVersion: 1, farmContextId, revision: typeof value.revision === "number" && Number.isInteger(value.revision) && value.revision > 0 ? value.revision : 1, modules, capabilities, readiness, migratedLegacyKeys: [...new Set(value.migratedLegacyKeys.filter((key): key is string => typeof key === "string"))], updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : "" } as SettingsDocument;
 }
 function parseLegacy(storage: Pick<Storage, "getItem" | "setItem">, key: string) {
   const raw = storage.getItem(key);
@@ -205,7 +218,9 @@ export function initializeSettingsAuthority(storage: Pick<Storage, "getItem" | "
   }
   next.migratedLegacyKeys = [...new Set([...current.migratedLegacyKeys, ...pending])];
   next.updatedAt = stamp();
-  return write(storage, next);
+  const result = write(storage, next);
+  if (raw === null && legacyKeys.every(key => storage.getItem(key) === null)) rememberBootstrapDefault(storage, SETTINGS_STORAGE_KEY);
+  return result;
 }
 export const loadSettings = (storage: Pick<Storage, "getItem" | "setItem"> = localStorage) => initializeSettingsAuthority(storage);
 export function listModuleStates(storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
@@ -282,6 +297,22 @@ export function updateCapabilityState(capabilityId: string, patch: Partial<Pick<
   document.updatedAt = stamp();
   write(storage, document);
   return { ...definition, ...next };
+}
+export function getSetupReadiness(sectionId: string, storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
+  return loadSettings(storage).readiness[sectionId] ?? null;
+}
+export function updateSetupReadiness(sectionId: string, status: SetupReadinessStatus, storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
+  assertCanManageSettings(account);
+  if (!sectionId.trim()) throw failure("readiness.sectionId", "invalid-value", "A setup section is required.");
+  if (!["complete", "not-needed", "deferred", "needs-attention"].includes(status)) throw failure("readiness.status", "invalid-value", "The setup readiness status is invalid.");
+  const document = loadSettings(storage), current = document.readiness[sectionId];
+  if (current?.status === status) return current;
+  const next = { status, updatedAt: stamp() };
+  document.readiness = { ...document.readiness, [sectionId]: next };
+  document.revision += 1;
+  document.updatedAt = stamp();
+  write(storage, document);
+  return next;
 }
 export function synchronizeModuleInterests(interests: string[], storage: Pick<Storage, "getItem" | "setItem"> = localStorage, account: UserAccount | null = loadSessionAccount()) {
   assertCanManageSettings(account);

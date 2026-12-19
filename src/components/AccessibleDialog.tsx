@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 type AccessibleDialogProps = {
@@ -7,6 +7,7 @@ type AccessibleDialogProps = {
   children: ReactNode;
   className?: string;
   closeOnBackdrop?: boolean;
+  openerRef?: RefObject<HTMLElement | null>;
 };
 
 const focusableSelector = [
@@ -18,36 +19,63 @@ const focusableSelector = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
-export function AccessibleDialog({
-  titleId,
-  onClose,
-  children,
-  className = "",
-  closeOnBackdrop = true,
-}: AccessibleDialogProps) {
-  const dialogRef = useRef<HTMLElement>(null);
+const modalStack: symbol[] = [];
+let priorBodyOverflow = "";
+let priorRootInert = false;
+
+function removeFromStack(token: symbol) {
+  const index = modalStack.lastIndexOf(token);
+  if (index >= 0) modalStack.splice(index, 1);
+}
+
+export function useModalSurface(
+  open: boolean,
+  onClose: () => void,
+  surfaceRef: RefObject<HTMLElement | null>,
+  openerRef?: RefObject<HTMLElement | null>,
+  options: { closeOnEscape?: boolean } = {},
+) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const appRoot = document.getElementById("root");
-    const previousInert = appRoot?.inert ?? false;
-    if (appRoot) appRoot.inert = true;
+    if (!open) return;
 
-    const dialog = dialogRef.current;
-    const focusable = () => [...(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])];
-    window.setTimeout(() => (focusable()[0] ?? dialog)?.focus(), 0);
+    const token = Symbol("modal-surface");
+    const opener = openerRef?.current ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    const appRoot = document.getElementById("root");
+    const isFirstSurface = modalStack.length === 0;
+    if (isFirstSurface) {
+      priorBodyOverflow = document.body.style.overflow;
+      priorRootInert = appRoot?.inert ?? false;
+      document.body.style.overflow = "hidden";
+      if (appRoot) appRoot.inert = true;
+    }
+    modalStack.push(token);
+
+    const surface = surfaceRef.current;
+    const focusable = () => [...(surface?.querySelectorAll<HTMLElement>(focusableSelector) ?? [])];
+    const focusInitialControl = () => {
+      if (modalStack.at(-1) !== token) return;
+      const preferred = surface?.querySelector<HTMLElement>("[data-autofocus], [autofocus]");
+      (preferred ?? focusable()[0] ?? surface)?.focus();
+    };
+    focusInitialControl();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (modalStack.at(-1) !== token) return;
+      if (event.key === "Escape" && document.querySelector("[data-escape-dismiss]")) return;
+      if (event.key === "Escape" && options.closeOnEscape !== false) {
         event.preventDefault();
-        onClose();
+        event.stopPropagation();
+        closeRef.current();
         return;
       }
       if (event.key !== "Tab") return;
       const items = focusable();
       if (!items.length) {
         event.preventDefault();
-        dialog?.focus();
+        surface?.focus();
         return;
       }
       const first = items[0];
@@ -60,17 +88,35 @@ export function AccessibleDialog({
         first.focus();
       }
     };
-    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      if (appRoot) appRoot.inert = previousInert;
-      previousFocus?.focus();
+      window.removeEventListener("keydown", onKeyDown, true);
+      const wasTopmost = modalStack.at(-1) === token;
+      removeFromStack(token);
+      if (modalStack.length === 0) {
+        document.body.style.overflow = priorBodyOverflow;
+        if (appRoot) appRoot.inert = priorRootInert;
+      }
+      if (wasTopmost && opener?.isConnected) opener.focus();
     };
-  }, [onClose]);
+  }, [open, surfaceRef, openerRef, options.closeOnEscape]);
+}
+
+export function AccessibleDialog({
+  titleId,
+  onClose,
+  children,
+  className = "",
+  closeOnBackdrop = true,
+  openerRef,
+}: AccessibleDialogProps) {
+  const dialogRef = useRef<HTMLElement>(null);
+  useModalSurface(true, onClose, dialogRef, openerRef);
 
   return createPortal(
-    <div className="modal-backdrop feedback-dialog-backdrop" onMouseDown={() => closeOnBackdrop && onClose()}>
-      <section ref={dialogRef} className={"demo-disclosure feedback-dialog " + className} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onMouseDown={(event) => event.stopPropagation()}>
+    <div className="modal-backdrop feedback-dialog-backdrop" onMouseDown={(event) => { if (closeOnBackdrop && event.target === event.currentTarget) onClose(); }}>
+      <section ref={dialogRef} className={"demo-disclosure feedback-dialog " + className} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         {children}
       </section>
     </div>,

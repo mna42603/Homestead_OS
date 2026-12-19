@@ -44,10 +44,22 @@ export function validateExpenseAllocations(totalCents: number, allocations: Expe
   return { ok: true, value: allocations.map(normalizeAllocation) };
 }
 
-export function expenseLinkWarnings(expense: ExpenseTransaction): LinkWarning[] {
-  const assetIds = new Set(loadAssets().map((item) => item.id)), planIds = new Set(listMaintenancePlans().map((item) => item.id)), historyIds = new Set(listMaintenanceHistory().map((item) => item.id)), tasks = listTasks({}), taskIds = new Set(tasks.map((item) => item.id));
-  const receipt = expense.receiptId ? loadReceipts().find((item) => item.id === expense.receiptId) : null;
-  const lineIds = new Set(receipt?.confirmed.lineItems?.map((item) => item.id) ?? []);
+/** One immutable lookup snapshot per review, rather than rereading history for every expense. */
+export function expenseLinkContext() {
+  const tasks = listTasks({});
+  return {
+    assetIds: new Set(loadAssets().map(item => item.id)),
+    planIds: new Set(listMaintenancePlans().map(item => item.id)),
+    historyIds: new Set(listMaintenanceHistory().map(item => item.id)),
+    taskIds: new Set(tasks.map(item => item.id)),
+    completionIds: new Set(tasks.flatMap(task => task.completionHistory.map(item => item.id))),
+    receiptLines: new Map(loadReceipts().map(receipt => [receipt.id, new Set(receipt.confirmed.lineItems?.map(item => item.id) ?? [])])),
+  };
+}
+
+export function expenseLinkWarnings(expense: ExpenseTransaction, context = expenseLinkContext()): LinkWarning[] {
+  const { assetIds, planIds, historyIds, taskIds, completionIds } = context;
+  const lineIds = expense.receiptId ? context.receiptLines.get(expense.receiptId) : undefined;
   const warnings: LinkWarning[] = [];
   const add = (allocation: ExpenseAllocation, code: LinkWarning["code"], field: string, referenceId: string, label: string) => warnings.push({ code, expenseId: expense.id, allocationId: allocation.id, field, referenceId, message: `${label} ${referenceId} is unavailable; relink or clear the reference.` });
   for (const raw of expense.allocations) {
@@ -56,8 +68,8 @@ export function expenseLinkWarnings(expense: ExpenseTransaction): LinkWarning[] 
     if (item.maintenancePlanId && !planIds.has(item.maintenancePlanId)) add(item, "orphan-maintenance-plan", "maintenancePlanId", item.maintenancePlanId, "Maintenance plan");
     if (item.maintenanceHistoryId && !historyIds.has(item.maintenanceHistoryId)) add(item, "orphan-maintenance-history", "maintenanceHistoryId", item.maintenanceHistoryId, "Maintenance history");
     if (item.taskId && !taskIds.has(item.taskId)) add(item, "orphan-task", "taskId", item.taskId, "Task");
-    if (item.completionId && !tasks.some((task) => task.completionHistory.some((completion) => completion.id === item.completionId))) add(item, "orphan-completion", "completionId", item.completionId, "Task completion");
-    if (item.receiptLineItemId && !lineIds.has(item.receiptLineItemId)) add(item, "orphan-line-item", "receiptLineItemId", item.receiptLineItemId, "Receipt line item");
+    if (item.completionId && !completionIds.has(item.completionId)) add(item, "orphan-completion", "completionId", item.completionId, "Task completion");
+    if (item.receiptLineItemId && !lineIds?.has(item.receiptLineItemId)) add(item, "orphan-line-item", "receiptLineItemId", item.receiptLineItemId, "Receipt line item");
   }
   return warnings;
 }
@@ -105,7 +117,8 @@ function category(expense: ExpenseTransaction, item: ExpenseAllocation): AssetCo
 export function deriveAssetCostSummary(assetId: string, input: { from?: string; to?: string; vendor?: string; viewer?: Participant | null } = {}): AssetCostSummary {
   const restricted = Boolean(input.viewer && !["owner", "adult"].includes(input.viewer.type));
   const expenses = loadExpenses().filter((expense) => (!input.from || expense.expenseDate >= input.from) && (!input.to || expense.expenseDate <= input.to) && (!input.vendor || normalized(expense.vendor).includes(normalized(input.vendor))));
-  const warnings = expenses.flatMap(expenseLinkWarnings).filter((warning) => warning.referenceId === assetId);
+  const context = expenseLinkContext();
+  const warnings = expenses.flatMap(expense => expenseLinkWarnings(expense, context)).filter((warning) => warning.referenceId === assetId);
   if (restricted) return { restricted: true, acquisitionCents: null, maintenanceCents: null, partsCents: null, fuelOperatingCents: null, totalLifecycleCents: null, entries: [], warnings };
   const entries = expenses.flatMap((expense) => expense.allocations.filter((item) => item.assetId === assetId || item.relatedAssetIds?.includes(assetId)).map((item): AssetCostEntry => ({ expenseId: expense.id, allocationId: item.id, date: expense.expenseDate, vendor: expense.vendor, description: expense.description, amountCents: item.amountCents, category: category(expense, item), maintenancePlanId: item.maintenancePlanId ?? null, maintenanceHistoryId: item.maintenanceHistoryId ?? null, receiptId: expense.receiptId }))).sort((a, b) => b.date.localeCompare(a.date));
   const sum = (kinds: AssetCostEntry["category"][]) => entries.filter((item) => kinds.includes(item.category)).reduce((total, item) => total + item.amountCents, 0);

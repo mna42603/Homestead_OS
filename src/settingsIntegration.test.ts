@@ -21,7 +21,8 @@ describe("current settings service integration", () => {
     updateCapabilityState("capability.weather-provider", { value: "open_meteo" });
 
     const loaded = loadWeatherConfig();
-    expect(loaded).toMatchObject({ enabled: true, provider: "open_meteo", apiKey: "private-key", serviceUrl: "https://weather.example" });
+    expect(loaded).toMatchObject({ enabled: true, provider: "open_meteo", apiKey: "", serviceUrl: "https://weather.example" });
+    expect(localStorage.getItem(LEGACY_WEATHER_KEY)).not.toContain("private-key");
 
     saveWeatherConfig({ ...loaded, enabled: false, provider: "nws" });
     expect(getCapabilityState("capability.weather-integration")).toMatchObject({ enabled: false, value: false });

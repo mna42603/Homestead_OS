@@ -1,1 +1,6 @@
 .linked-livestock-work{margin:14px 0;border:1px solid #dfe4dd;border-radius:10px;padding:13px}.linked-livestock-work h3{font-size:11px;margin:0 0 8px}.linked-livestock-work p{font-size:9px;color:#7b8781;margin:0}.linked-livestock-work a{display:inline-block;text-decoration:none;background:#f0f4ed;border-radius:7px;padding:7px 9px;margin:0 6px 6px 0}.linked-livestock-work b,.linked-livestock-work small{display:block;font-size:8px}.linked-livestock-work small{color:#78847e;margin-top:2px}
+/* Linked field-work readability alignment. */
+.linked-livestock-work h3{font-size:14px}
+.linked-livestock-work p{font-size:12px;line-height:1.45}
+.linked-livestock-work a{min-height:44px;display:inline-flex;align-items:center;padding:9px 11px}
+.linked-livestock-work b{font-size:12px}.linked-livestock-work small{font-size:11px;line-height:1.35}

@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+afterEach(() => vi.useRealTimers());
 import { allEvents } from "./eventRepository";
 import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
 import { createLivestockGroup } from "./livestockGroups";
@@ -13,7 +15,9 @@ import {
   type LivestockCareRoutine,
 } from "./livestockCareRoutines";
 import { completeTaskOccurrence } from "./taskOperations";
-import { getTask, listTasks, updateTask } from "./taskRepository";
+import { getTask, listTasks, updateTask, replaceTasks } from "./taskRepository";
+import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
+import { loadAnimalRecords } from "./livestockDomain";
 import type { Participant } from "./participants";
 
 const animal: AnimalIdentity = {
@@ -30,6 +34,8 @@ const baseRoutine = (id: string, outputType: "actionable" | "informational" = "a
 });
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-08-01T12:00:00Z"));
   localStorage.clear();
   sessionStorage.clear();
   saveAnimalRecords([animal], localStorage);
@@ -41,6 +47,45 @@ beforeEach(() => {
 });
 
 describe("configurable livestock care routine lifecycle", () => {
+  it.each(["merged", "closed"])("retires future group care when a group is %s without deleting history", status => {
+    const source = { id: "group-lifecycle", status: "active", careRoutines: [{ ...baseRoutine("future-care"), outputType: "both" as const }] };
+    synchronizeLivestockRecord(source);
+    const task = listTasks({})[0], event = allEvents()[0];
+    synchronizeLivestockRecord({ ...source, status });
+    expect(getTask(task.id)).toMatchObject({ archived: true, sourceEnabled: false });
+    expect(allEvents().find(item => item.id === event.id)?.archived).toBe(true);
+    synchronizeLivestockRecord({ ...source, status });
+    expect(listTasks({})).toHaveLength(1);
+    expect(allEvents()).toHaveLength(1);
+  });
+
+  it("preserves a rejected task's rework state when source work is refreshed", () => {
+    createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("review-state"), recurrence: "none" }, localStorage);
+    const task = listTasks({})[0];
+    updateTask(task.id, { status: "needs_rework" });
+    synchronizeLivestockRecord(loadAnimalRecords(localStorage)[0]);
+    expect(getTask(task.id)?.status).toBe("needs_rework");
+  });
+  it("preserves advanced recurrence dates across reordered storage, resync, disable, and re-enable", () => {
+    const target = { type: "animal" as const, id: animal.id };
+    createLivestockCareRoutine(target, { ...baseRoutine("daily-reload"), recurrence: "daily", verificationRequired: false }, localStorage);
+    const original = listTasks({})[0];
+    expect(completeTaskOccurrence(original.id, { actorId: owner.id, participants: [owner], surface: "calendar" })).toMatchObject({ ok: true });
+    const completed = getTask(original.id)!;
+    const next = listTasks({}).find(item => item.occurrenceNumber === 2)!;
+    expect(next.dueDate).toBe("2026-08-16");
+    replaceTasks([...listTasks({})].reverse());
+    expect(synchronizeLivestockRecord(loadAnimalRecords(localStorage)[0])).toEqual([expect.objectContaining({ ok: true })]);
+    expect(getTask(next.id)?.dueDate).toBe("2026-08-16");
+    expect(getTask(original.id)?.completionHistory).toEqual(completed.completionHistory);
+    updateLivestockCareRoutine(target, "daily-reload", { enabled: false }, "Pause care", localStorage);
+    expect(getTask(next.id)).toMatchObject({ archived: true, sourceEnabled: false });
+    expect(getTask(original.id)).toMatchObject({ done: true, archived: false });
+    updateLivestockCareRoutine(target, "daily-reload", { enabled: true }, "Resume care", localStorage);
+    expect(getTask(next.id)).toMatchObject({ dueDate: "2026-08-16", archived: false, seriesArchived: false });
+    expect(completeTaskOccurrence(next.id, { actorId: owner.id, participants: [owner], surface: "calendar" })).toMatchObject({ ok: true });
+    expect(listTasks({}).find(item => item.occurrenceNumber === 3)?.dueDate).toBe("2026-08-17");
+  });
   it("does not create routines or outputs merely because livestock records exist", () => {
     expect(listLivestockCareRoutines({ type: "animal", id: animal.id }, localStorage)).toEqual([]);
     expect(listTasks({})).toEqual([]);
@@ -81,6 +126,19 @@ describe("configurable livestock care routine lifecycle", () => {
     expect(listTasks({})).toHaveLength(0);
     expect(allEvents()).toHaveLength(1);
     expect(work).toMatchObject({ tasks: [], events: [expect.objectContaining({ sourceRoutineId: "water-check" })] });
+  });
+
+  it("reuses known livestock context and preserves completed work when routine instructions change", () => {
+    const target = { type: "animal" as const, id: animal.id };
+    createLivestockCareRoutine(target, { ...baseRoutine("context-care"), recurrence: "none", verificationRequired: false }, localStorage);
+    const task = listTasks()[0];
+    expect(task.workInstructions).toContain("Dolly");
+    expect(task.workInstructions).toContain("North");
+    expect(completeTaskOccurrence(task.id, { actorId: owner.id, participants: [owner], surface: "module" }).ok).toBe(true);
+    const before = getTask(task.id)!;
+    updateLivestockCareRoutine(target, "context-care", { description: "New instructions" }, "Changed future care", localStorage);
+    expect(getTask(task.id)).toMatchObject({ done: true, status: "completed", workInstructions: before.workInstructions, completionHistory: before.completionHistory });
+    expect(listTasks()).toHaveLength(1);
   });
 
   it("disables future work and deletes routines without losing completed task history", () => {

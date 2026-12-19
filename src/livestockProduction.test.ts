@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { allEvents } from "./eventRepository";
 
 import { beforeEach, describe, expect, it } from "vitest";
 import { initializeContextAuthority } from "./contextModel";
@@ -18,6 +19,7 @@ import {
   loadProductionEntries,
   recordEggProduction,
   recordMeatProduction,
+  synchronizeMeatProcessingTargets,
 } from "./livestockProduction";
 
 const owner = {
@@ -136,4 +138,24 @@ describe("livestock production authority and derived summaries", () => {
     expect(() => recordEggProduction(eggInput("worker-eggs", "2026-07-19", 10), worker, localStorage)).toThrow(/permission/i);
     expect(deriveEggProductionSummaries(effectiveProductionEntries(localStorage), "2026-07-20").rolling.totalCollected).toBe(10);
   });
+});
+
+it("reconciles a cohort processing target into one Calendar event across saves and corrections", () => {
+  const input = { operationId: "processing-1", type: "meat" as const, date: "2026-09-15", cohortGroupId: "cohort-broilers", event: "processing" as const, startCount: null, weight: null, feed: null, mortality: null, targetProcessingDate: "2099-09-24", outcome: "", inventoryReferenceIds: [], notes: "" };
+  expect(recordMeatProduction({ ...input, targetProcessingDate: "" }, owner, localStorage)).toMatchObject({ ok: false });
+  expect(loadProductionEntries(localStorage)).toHaveLength(0);
+  const first = recordMeatProduction(input, owner, localStorage);
+  expect(first.ok).toBe(true);
+  synchronizeMeatProcessingTargets(localStorage);
+  const event = allEvents().find(item => item.sourceRoutineId === "meat-processing-target")!;
+  expect(event).toMatchObject({ startDate: "2099-09-24", sourceRecordId: "cohort-broilers" });
+  const second = recordMeatProduction({ ...input, operationId: "processing-2", targetProcessingDate: "2099-09-26" }, owner, localStorage);
+  synchronizeMeatProcessingTargets(localStorage);
+  synchronizeMeatProcessingTargets(localStorage);
+  expect(allEvents().filter(item => item.sourceRoutineId === "meat-processing-target")).toEqual([expect.objectContaining({ id: event.id, startDate: "2099-09-26" })]);
+  if (!second.ok) throw new Error("Setup failed");
+  expect(correctProductionEntry({ operationId: "processing-correction", targetEntryId: second.value.id, replacement: { ...second.value, targetProcessingDate: "2099-09-28" }, reason: "Correct target date" }, owner, localStorage).ok).toBe(true);
+  synchronizeMeatProcessingTargets(localStorage);
+  expect(allEvents().filter(item => item.sourceRoutineId === "meat-processing-target")).toEqual([expect.objectContaining({ id: event.id, startDate: "2099-09-28" })]);
+
 });

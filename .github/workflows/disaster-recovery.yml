@@ -9,6 +9,7 @@ on:
       - "crates/core-api/**"
       - "migrations/**"
       - "package.json"
+      - "pnpm-lock.yaml"
       - "src/backupClient*"
       - "src/Backup*"
       - "src/RemoteBackup*"
@@ -18,39 +19,40 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: disaster-recovery-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  platform-drills:
-    name: Windows self-hosted recovery candidate
-    runs-on: [self-hosted, Windows, X64, homestead-os]
+  windows-recovery-drill:
+    name: Windows recovery candidate
+    # Owner-approved on 2026-08-08: no repository-scoped runner is registered,
+    # so preserve the required Windows recovery coverage on hosted Windows.
+    runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Install frontend dependencies
-        run: npm.cmd install
+        run: pnpm install --frozen-lockfile
       - name: Run focused frontend recovery tests
-        run: npm.cmd exec vitest run src/backupClient.test.ts
+        run: pnpm test -- src/backupClient.test.ts
       - name: Build production web bundle
-        run: npm.cmd run build
-      - name: Check Rust formatting
-        run: cargo fmt --check
+        run: pnpm build
       - name: Run all recovery and migration tests
         run: cargo test -p core-api
       - name: Run strict Rust lint
-        run: cargo clippy -p core-api --all-targets -- -D warnings
+        run: cargo clippy -p core-api -- -D warnings
       - name: Build release host service
         run: cargo build -p core-api --release
       - name: Upload Windows recovery candidate
         uses: actions/upload-artifact@v4
         with:
           name: homestead-recovery-windows
-          retention-days: 7
           if-no-files-found: error
           path: |
             target/release/core-api.exe

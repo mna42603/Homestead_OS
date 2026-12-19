@@ -38,6 +38,12 @@ const crop = (id: string) => agricultureRegistry.cropById.get(id)!;
 const cover = (id: string) => agricultureRegistry.coverCropById.get(id)!;
 
 describe("Garden crop timing", () => {
+  it("keeps transplant timing when indoor seed start is the selected method", () => {
+    const result = calculateCropTiming({ crop: { ...crop("lettuce"), propagationMethodIds: ["indoor-seed-start"] }, climate: climate(), environment: open, season: "spring" });
+    expect(result.operations.map(item => item.id)).toEqual(expect.arrayContaining(["seed-start", "hardening", "transplant", "harvest"]));
+    expect(result.warnings.some(item => item.code === "non-seed-propagation")).toBe(false);
+    expect(result.operations.find(item => item.id === "transplant")?.effectiveWindow).not.toBeNull();
+  });
   it("uses date-only arithmetic without time-zone boundary shifts", () => {
     expect(addDateOnlyDays("2026-03-08", 1)).toBe("2026-03-09");
     expect(addDateOnlyDays("2026-11-01", 1)).toBe("2026-11-02");

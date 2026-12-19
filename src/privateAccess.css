@@ -1,0 +1,16 @@
+.private-access { max-width: 960px; }
+.private-access .tailscale-guide { margin-bottom: 18px; }
+.private-access label { display: block; font-weight: 600; margin: 10px 0 6px; }
+.private-access select, .private-access input { box-sizing: border-box; width: 100%; max-width: 480px; min-height: 44px; padding: 10px; border: 1px solid #84918a; border-radius: 9px; background: var(--surface, #fff); color: inherit; font: inherit; }
+.private-access li { margin-bottom: 14px; }
+.private-access code { overflow-wrap: anywhere; }
+.private-access-command { display: block; padding: 12px; background: #edf3ee; color: #20382a; border-radius: 9px; }
+.private-access summary { cursor: pointer; min-height: 44px; align-content: center; }
+.private-access a { text-decoration: underline; }
+
+.private-access .device-checkbox { display:flex; align-items:flex-start; gap:10px; font-weight:400; padding:8px 0; }
+.private-access .device-checkbox input { width:22px; min-width:22px; height:22px; min-height:22px; margin:0; }
+.private-access .device-qr { width:280px; max-width:100%; height:auto; background:white; }
+.private-access fieldset { min-width:0; border:1px solid #84918a; border-radius:9px; }
+
+.private-access pre { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; box-sizing:border-box; }

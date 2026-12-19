@@ -44,7 +44,7 @@ Record the application version, operating system version, package/build identifi
 - Confirm record counts and representative record history match the preview report.
 - Open representative attachments and verify their recorded hashes and source links.
 - Run health diagnostics: SQLite quick-check is ok, foreign-key violations and missing active attachments are zero, and no active backup/restore run remains.
-- Generate a support bundle and inspect it before sharing. It may contain aggregate counts and an opaque installation fingerprint, but no paths, names, payloads, credentials, passphrases, attachments, or log contents.
+- Generate a support-bundle preview and inspect the selected categories, any case ID, and reproduction note before downloading or sharing it. It may contain aggregate counts and an opaque installation fingerprint, but no paths, names, payloads, credentials, passphrases, attachments, or log contents; Homestead OS never uploads it.
 - Restart the same package twice. Migrations must remain applied exactly once, and the restored counts, links, history, and authorization must not change.
 - Create and verify a new encrypted backup to a different tested destination before releasing the host for normal use.
 

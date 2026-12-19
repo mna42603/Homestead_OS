@@ -1,3 +1,4 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { agricultureRegistry } from "./agricultureConfig";
 import { allEvents, updateEvent } from "./eventRepository";
 import { loadGrowingAreas, type GrowingArea, type GrowingAreaDependency } from "./growingAreaStorage";
@@ -5,7 +6,7 @@ import { listGardenPlans, listPlacements, listSpecimens, movePlacement, saveGard
 import { loadSchedule, updateSchedule } from "./scheduling";
 import { listTasks, updateTask } from "./taskRepository";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dateOnlyFromLocalDate(new Date());
 
 function linked(source: string, sourceRecordId: string | null, areaId: string) {
   return source === "garden" && sourceRecordId === areaId;

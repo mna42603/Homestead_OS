@@ -89,14 +89,25 @@ describe("backup management client", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response("[]", { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ operationId: "maintenance:test", actions: [], reclaimBytes: 0 }), { status: 201 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ format: "homestead-support-bundle.v1" }), { status: 200 }));
+      .mockResolvedValueOnce(new Response(JSON.stringify({ format: "homestead-support-bundle.v2" }), { status: 200 }));
     await evaluateBackupPolicies();
     await previewBackupRepair();
-    await createSupportBundle();
+    await createSupportBundle({ categories: ["system-health"], supportCaseId: "CASE-42" });
     expect(fetchMock.mock.calls.map(call => call[0])).toEqual([
       "/api/backup-policies/evaluate", "/api/backup-repair/preview", "/api/backup-support-bundle",
     ]);
-    expect(fetchMock.mock.calls.map(call => call[1]?.body)).toEqual([undefined, undefined, undefined]);
+    expect(fetchMock.mock.calls.map(call => call[1]?.body)).toEqual([undefined, undefined, JSON.stringify({ categories: ["system-health"], supportCaseId: "CASE-42" })]);
+  });
+
+  it("reports a clear local-service error when an API route returns HTML", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<!doctype html><title>Homestead</title>", {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    }));
+
+    await expect(listRemoteDestinations()).rejects.toThrow(
+      "The local service returned an unexpected response. Confirm that it is running and reachable."
+    );
   });
 
   it("sends remote credentials only while saving a destination", async () => {

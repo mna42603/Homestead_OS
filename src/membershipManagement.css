@@ -9,3 +9,16 @@
 .management-section{margin-top:1rem}.relationship-list,.audit-list{display:grid;gap:.45rem;margin-top:.8rem}.relationship-list article,.audit-list article{display:flex;gap:.7rem;align-items:center;justify-content:space-between;padding:.6rem;background:#f7f8f5;border-radius:.55rem}.relationship-list article div{display:grid}.relationship-list small,.audit-list span,.audit-list time{font-size:.72rem;color:var(--muted,#607067)}.audit-list article{display:grid;grid-template-columns:auto 1fr auto}.membership-message{color:var(--primary,#2f5d50);background:#eef5ed;padding:.6rem;border-radius:.5rem}.membership-empty{color:var(--muted,#607067);padding:2rem;text-align:center}
 @media(max-width:850px){.identity-management-grid{grid-template-columns:1fr}.permission-editor{grid-template-columns:1fr 1fr}.permission-editor button{grid-column:1/-1}.audit-list article{grid-template-columns:1fr}.management-form{grid-template-columns:1fr}.management-form .wide{grid-column:auto}}
 @media(max-width:520px){.membership-panel{padding:.8rem}.participant-row{grid-template-columns:2.3rem 1fr}.participant-row strong{grid-column:2}.membership-actions{display:grid}.membership-actions label{min-width:0}.relationship-list article{align-items:flex-start}.account-service-banner{align-items:flex-start;flex-wrap:wrap}}
+
+/* Membership management readability alignment. */
+.membership-heading p{font-size:12px;line-height:1.4}.identity-outage p,.account-service-banner p{font-size:11px;line-height:1.4}
+.membership-actions label,.management-form label,.role-editor{font-size:12px}.membership-actions button{min-height:44px}.membership-actions input,.membership-actions select,.management-form input,.management-form select,.role-editor select,.permission-editor select{min-height:44px;font-size:14px}
+.participant-row small{font-size:11px;line-height:1.35}.participant-row strong{font-size:10px}.detail-status span{font-size:11px}.permission-editor small{font-size:11px;line-height:1.35}
+.relationship-list small,.audit-list span,.audit-list time{font-size:11px;line-height:1.35}.membership-message{font-size:12px;line-height:1.4}
+
+/* Keep account-setting labels, status, and audit context readable on phone-width screens. */
+@media(max-width:620px){
+  .membership-heading p,.identity-outage p,.account-service-banner p,.membership-actions label,.management-form label,.role-editor,.participant-row small,.participant-row strong,.detail-status span,.permission-editor small,.relationship-list small,.audit-list span,.audit-list time,.membership-message{font-size:15px;line-height:1.45}
+  .membership-actions input,.membership-actions select,.management-form input,.management-form select,.role-editor select,.permission-editor select{font-size:16px;line-height:1.35}
+  .membership-actions button,.management-buttons button,.permission-editor button{min-height:44px;font-size:15px;line-height:1.35}
+}

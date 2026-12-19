@@ -1,0 +1,91 @@
+/* Weather scenes are local SVG/CSS; no animation assets leave the host. */
+.display-home .animated-weather{display:block;width:100%;max-width:none;padding:0 0 20px;margin-top:24px;overflow:hidden;border:1px solid #ffffff24;border-radius:18px;background:#ffffff08;min-width:0}
+.weather-scene{height:clamp(90px,15vh,160px);width:100%;position:relative;overflow:hidden;background:linear-gradient(160deg,#466c6a,#92a696)}
+.weather-scene svg{display:block;width:100%;height:100%}
+.weather-scene--sunny,.weather-scene--partly-cloudy{background:linear-gradient(150deg,#517e82,#abbfa1)}
+.weather-scene--rain,.weather-scene--storm{background:linear-gradient(160deg,#293c54,#637b82)}
+.weather-scene--snow{background:linear-gradient(145deg,#819aa9,#d6e2dd)}
+.weather-scene--fog{background:linear-gradient(160deg,#7c9290,#b9c7b8)}
+.weather-scene--unknown{background:linear-gradient(160deg,#315446,#64836c)}
+.weather-hill-back{fill:#809779}.weather-hill-front{fill:#b3bd98}
+.weather-scene--rain .weather-hill-back,.weather-scene--storm .weather-hill-back{fill:#45635c}
+.weather-scene--rain .weather-hill-front,.weather-scene--storm .weather-hill-front{fill:#78918a}
+.weather-scene--snow .weather-hill-back{fill:#bacfca}.weather-scene--snow .weather-hill-front{fill:#e2ebe3}
+.weather-glow{fill:#f8db9238;transform-origin:215px 45px;animation:weather-glow 6s ease-in-out infinite}
+.weather-cloud{fill:#eef1e4;animation:weather-drift 14s ease-in-out infinite alternate}
+.weather-cloud-back{opacity:.5;animation-duration:20s;animation-direction:alternate-reverse}
+.weather-scene--storm .weather-cloud,.weather-scene--rain .weather-cloud{fill:#a5b7bb}
+.weather-drop{stroke:#b8e0f1;stroke-width:1.7;stroke-linecap:round;animation:weather-rain 1.4s linear infinite}
+.weather-flake{fill:#fff;animation:weather-snow 5s linear infinite}
+.weather-mist{fill:none;stroke:#edf0e6;stroke-width:9;stroke-linecap:round;opacity:.45;animation:weather-drift 12s ease-in-out infinite alternate}
+.weather-lightning{fill:#f3dca5;opacity:.7;animation:weather-storm 8s ease-in-out infinite}
+.animated-weather-copy{padding:16px 18px 0}
+.display-home .animated-weather strong{font:500 clamp(28px,3vw,44px)/1.1 Newsreader,Georgia,serif}
+.display-home .animated-weather strong small{font-size:18px}
+.display-home .animated-weather p{margin:8px 0;font-size:14px}
+.display-home .animated-weather .weather-range{font-size:12px;color:#e2eadc;margin-top:12px;display:flex;gap:12px;flex-wrap:wrap}
+.display-home .animated-weather .weather-range span{font-size:12px;color:#c1d2c2}
+@keyframes weather-glow{50%{transform:scale(1.18);opacity:.65}}
+@keyframes weather-drift{from{transform:translateX(-9px)}to{transform:translateX(12px)}}
+@keyframes weather-rain{from{transform:translate(5px,-22px);opacity:0}20%{opacity:.8}to{transform:translate(-12px,45px);opacity:0}}
+@keyframes weather-snow{from{transform:translate(-3px,-22px);opacity:0}20%{opacity:.95}to{transform:translate(12px,48px);opacity:0}}
+/* Slow brightness change, never a flashing storm effect. */
+@keyframes weather-storm{0%,100%{opacity:.3}50%{opacity:.85}}
+@media(prefers-reduced-motion:reduce){.weather-scene *{animation:none!important}}
+/* Keep the shell in the window; each content pane scrolls if records need room. */
+.second-screen{height:100vh;height:100dvh;min-height:0;overflow:hidden}
+.second-screen>.display-home,.second-screen>.display-planner{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.display-home{scrollbar-color:#8a9b83 transparent}
+.display-home>*{flex-shrink:0}
+.display-planner{scrollbar-color:#bac5ae transparent;scroll-padding-block:20px}
+@media(max-width:800px){.second-screen{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.second-screen>.display-home{max-height:45dvh;grid-template-columns:minmax(0,1fr) minmax(170px,230px);gap:12px;padding:18px 24px}.display-home .animated-weather{grid-column:2;grid-row:1/4;margin:0;padding-bottom:12px;align-self:stretch}.weather-scene{height:85px}.animated-weather-copy{padding:10px 14px 0}.display-home .animated-weather strong{font-size:28px}.display-home .animated-weather p{font-size:12px;margin:5px 0}.display-home .animated-weather span{font-size:10px}.display-home .display-brand{grid-column:1}.display-home .display-home-actions{grid-column:1;flex-wrap:wrap;gap:6px}.display-home .display-home-actions button{padding:8px 12px;font-size:12px}.display-greeting h1{font-size:27px}.display-home .animated-weather .weather-range{margin-top:8px;font-size:11px}}
+@media(max-width:500px){.second-screen>.display-home{grid-template-columns:minmax(0,1fr) minmax(130px,.85fr);padding:14px;gap:10px;max-height:48dvh}.display-greeting h1{display:none}.display-greeting p{font-size:11px}.display-home .display-brand{font-size:12px;gap:8px}.display-brand svg{width:19px}.display-home .display-home-actions{flex-direction:column}.display-home .display-home-actions button{font-size:11px;min-height:44px}.display-home .animated-weather{border-radius:12px}.weather-scene{height:70px}.animated-weather-copy{padding:9px 10px 0}.display-home .animated-weather strong{font-size:24px}.display-home .animated-weather .weather-range{gap:6px}}
+@media(min-width:801px) and (max-height:750px){.display-home{padding:20px}.display-greeting{margin-top:22px}.display-greeting h1{font-size:28px;margin:10px 0}.display-home .animated-weather{margin-top:18px;padding-bottom:14px}.weather-scene{height:90px}.display-clock{padding-top:18px}.display-home-actions{margin-top:16px}.display-clock>span{display:none}}
+@media(max-height:550px){.display-home .display-greeting h1,.display-home .display-clock{display:none}.display-home .animated-weather .weather-range{display:none}.display-home .display-greeting{margin-top:12px}.display-home .animated-weather{margin-top:12px}.display-home .display-home-actions{margin-top:12px}}
+/* One-screen presentation: content is paged, never scrolled. */
+.second-screen>.display-home,.second-screen>.display-planner{overflow:hidden}
+.second-screen .display-home{gap:16px;padding:24px}
+.second-screen .display-clock{display:grid;order:0;margin:0;padding:0;gap:0;grid-column:1;grid-row:1}
+.second-screen .display-clock time{font-size:clamp(32px,3.5vw,48px);line-height:1.1}
+.second-screen .display-clock>span{display:none}
+.second-screen .display-brand{margin:0;grid-row:2;font-size:13px}
+.second-screen .display-brand span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.second-screen .display-greeting{margin:10px 0 0}
+.second-screen .display-greeting h1{font-size:clamp(28px,2.8vw,42px);margin:12px 0}
+.second-screen .animated-weather{margin:0;flex-shrink:1;min-height:170px}
+.second-screen .display-home-actions{margin:auto 0 0;gap:8px}
+.second-screen .display-planner{display:flex;flex-direction:column;padding:24px 28px;gap:16px}
+.display-planner>.display-heading,.display-planner>.display-planner-toolbar,.display-planner>.display-day-heading,.display-planner>.display-footer{margin:0;flex-shrink:0}
+.second-screen .display-heading h2{font-size:clamp(28px,3vw,48px)}
+.second-screen .display-planner-toolbar{flex-wrap:nowrap;gap:12px}
+.second-screen .tablet-people{flex-wrap:nowrap;overflow:hidden;min-width:0}
+.second-screen .tablet-people button{white-space:nowrap;flex-shrink:0}
+.second-screen .display-week{flex-shrink:0;padding:8px}
+.second-screen .display-week button{min-height:76px;gap:6px}
+.second-screen .display-day-heading h3{font-size:clamp(24px,2.5vw,34px)}
+.second-screen .display-day-layout{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+.second-screen .display-agenda,.second-screen .display-chores{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin:0}
+.second-screen .display-chores{padding:16px}
+.second-screen .display-section-title{margin-bottom:10px;flex-shrink:0;min-height:24px}
+.second-screen .display-event{min-height:70px;height:80px;flex-shrink:0;padding:12px;margin-bottom:10px}
+.second-screen .display-chore{min-height:70px;height:80px;flex-shrink:0;padding:10px 0}
+.second-screen .display-event strong,.second-screen .display-chore strong{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.second-screen .display-event small,.second-screen .display-chore small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.second-screen .display-chore-summary{margin:0 0 8px;font-size:12px}
+.second-screen .display-open-day{min-height:0;flex:1;padding:16px 10px}
+.second-screen .display-chore-empty{padding:14px 0;min-height:0}
+.second-screen .display-footer{padding-top:8px}
+.display-list-pager{display:flex;align-items:center;justify-content:center;gap:14px;min-height:44px;margin-top:auto;flex-shrink:0}
+.display-list-pager button{min-width:44px;min-height:44px;border:1px solid #d8dfce;border-radius:10px;background:#f8f9f2;color:#375a40;display:grid;place-items:center}
+.display-list-pager button:disabled{opacity:.4;cursor:default}
+.display-list-pager span{font-size:12px;color:#6a7d62}
+.display-list-tabs{display:none}
+@media(max-height:850px){.second-screen .display-greeting h1{display:none}.second-screen .display-planner{gap:12px;padding:20px 24px}.second-screen .display-greeting{margin:0}.second-screen .weather-scene{height:90px}.second-screen .display-home{gap:12px}}
+@media(max-width:800px){.second-screen{grid-template-rows:190px minmax(0,1fr)}.second-screen>.display-home{max-height:none;grid-template-columns:minmax(0,1fr) minmax(170px,230px);grid-template-rows:auto auto auto;gap:8px;padding:14px 22px}.second-screen .display-clock{grid-column:1;grid-row:1}.second-screen .display-brand{grid-column:1;grid-row:2;align-self:start}.second-screen .display-greeting{display:none}.second-screen .animated-weather{grid-column:2;grid-row:1/4;min-height:0;height:100%;padding:0;display:grid;grid-template-columns:1fr;grid-template-rows:62px 1fr}.second-screen .weather-scene{height:100%}.second-screen .animated-weather-copy{padding:8px 12px}.second-screen .animated-weather strong{font-size:26px}.second-screen .animated-weather p{font-size:12px;margin:4px 0}.second-screen .animated-weather .weather-range{display:none}.second-screen .display-home-actions{grid-column:1;grid-row:3;margin:0;flex-direction:row;flex-wrap:nowrap}.second-screen .display-home-actions button{font-size:11px;padding:7px 10px;min-height:44px}.second-screen .display-planner{gap:12px;padding:18px 22px}.second-screen .display-week button{min-height:68px}}
+@media(max-width:600px){.second-screen{grid-template-rows:180px minmax(0,1fr)}.second-screen>.display-home{grid-template-columns:minmax(0,1fr) minmax(130px,.85fr);padding:12px 14px}.second-screen .display-clock time{font-size:32px}.second-screen .display-brand{font-size:11px}.second-screen .display-home-actions{gap:5px}.second-screen .display-home-actions button{font-size:0;min-width:44px}.second-screen .display-home-actions button:last-child{font-size:11px;min-width:0}.second-screen .display-home-actions button:first-child svg{width:18px}.second-screen .display-planner{padding:14px;gap:10px}.second-screen .display-heading .display-kicker{display:none}.second-screen .display-heading h2{font-size:26px}.second-screen .display-add{min-height:44px;padding:10px;font-size:12px!important}.second-screen .display-planner-toolbar{flex-wrap:wrap;gap:6px}.second-screen .tablet-people{max-width:100%}.second-screen .display-week-nav{margin-left:auto}.second-screen .display-week-nav button{min-height:44px;padding:8px 12px}.second-screen .display-week{padding:4px;gap:1px}.second-screen .display-week button{min-height:60px}.second-screen .display-week button>strong{font-size:23px}.second-screen .display-day-heading h3{font-size:22px}.second-screen .display-footer{display:none}.display-list-tabs{display:flex;gap:8px;flex-shrink:0}.display-list-tabs button{flex:1;min-height:44px;border:1px solid #dce2d2;border-radius:10px;background:#f7f8f0;color:#546a46;font-size:13px}.display-list-tabs button[aria-pressed=true]{background:#e2ead6;border-color:#9eaf8c}.second-screen .display-day-layout{display:block}.display-day-layout.show-agenda>.display-chores,.display-day-layout.show-chores>.display-agenda{display:none}.second-screen .display-event{height:70px;min-height:70px}.second-screen .display-open-day>svg{display:none}.second-screen .display-open-day h4{font-size:20px}}
+@media(max-height:600px) and (min-width:801px){.second-screen .display-home{padding:16px;gap:10px}.second-screen .display-clock time{font-size:32px}.second-screen .display-greeting{display:none}.second-screen .animated-weather{min-height:160px}.second-screen .weather-scene{height:70px}.second-screen .display-planner{padding:14px 18px;gap:8px}.second-screen .display-heading .display-kicker{display:none}.second-screen .display-heading h2{font-size:28px}.second-screen .display-add{min-height:44px}.second-screen .display-week button{min-height:60px}.second-screen .display-week button>strong{font-size:26px}.second-screen .display-week-nav button,.second-screen .tablet-people button{min-height:44px}.second-screen .display-day-heading h3{font-size:23px}.second-screen .display-footer{display:none}.second-screen .display-event,.second-screen .display-chore{height:70px;min-height:70px}.second-screen .display-open-day h4{font-size:21px}}
+
+.second-screen .tablet-people select{font:inherit;font-size:13px;min-height:48px;min-width:0;max-width:190px;border:1px solid #c5d1b9;border-radius:24px;padding:10px 28px 10px 14px;background:#edf1e4;color:#39583b;text-overflow:ellipsis}.second-screen .tablet-people select:focus-visible{outline:3px solid #bd8540;outline-offset:2px}@media(max-width:600px),(max-height:600px){.second-screen .tablet-people select{min-height:44px;max-width:175px}}
+
+@media(max-width:800px){.second-screen .animated-weather{grid-template-rows:42px minmax(0,1fr)}.second-screen .animated-weather .animated-weather-copy{padding:6px 10px}.second-screen .animated-weather .animated-weather-copy>strong{font-size:24px}.second-screen .animated-weather .animated-weather-copy p{font-size:11px;line-height:1.3;margin:4px 0}.second-screen .animated-weather a{min-height:44px;font-size:11px}.second-screen .animated-weather span{font-size:10px;line-height:1.3}}
+.second-screen .animated-weather{gap:0}

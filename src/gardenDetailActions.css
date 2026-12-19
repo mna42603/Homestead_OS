@@ -71,3 +71,13 @@
     margin-left: 1rem;
   }
 }
+
+/* Garden detail action readability alignment. */
+.copy-dialog>label{font-size:12px}.copy-dialog>label input{min-height:44px;font-size:14px}.category-choices button,.type-choices button{font-size:12px}.area-actions button{min-height:44px;height:auto;font-size:12px}
+
+/* Keep Garden's copy and area controls readable at phone widths without loosening desktop density. */
+@media(max-width:620px){
+  .garden-page .copy-dialog>label{font-size:15px;line-height:1.45}
+  .garden-page .copy-dialog>label input{font-size:16px;line-height:1.35}
+  .garden-page .garden-modal .category-choices button,.garden-page .garden-modal .type-choices button,.garden-page .area-actions button{font-size:15px;line-height:1.35}
+}

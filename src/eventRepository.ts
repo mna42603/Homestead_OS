@@ -20,6 +20,7 @@ export type CalendarEvent = {
   participantIds: string[];
   visibility: "private" | "assigned" | "household" | "workforce";
   recurrence: RecurrenceRule;
+  recurrenceIntervalDays?: number | null;
   reminderMinutes: number | null;
   source: ScheduleSource;
   sourceRecordId: string | null;
@@ -41,7 +42,7 @@ export type CalendarEvent = {
 };
 const key = "hearthland.calendar.events.v1";
 const stamp = () => new Date().toISOString();
-function migrate(value: Partial<CalendarEvent> & { id: string; title: string }): CalendarEvent {
+export function migrateEvent(value: Partial<CalendarEvent> & { id: string; title: string }): CalendarEvent {
   return {
     farmContextId: value.farmContextId ?? activeFarmContextId(),
     id: value.id,
@@ -57,6 +58,7 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
     participantIds: value.participantIds ?? [],
     visibility: value.visibility ?? "household",
     recurrence: value.recurrence ?? "none",
+    recurrenceIntervalDays: value.recurrenceIntervalDays ?? null,
     reminderMinutes: value.reminderMinutes ?? null,
     source: value.source ?? "manual",
     sourceRecordId: value.sourceRecordId ?? null,
@@ -77,8 +79,9 @@ function migrate(value: Partial<CalendarEvent> & { id: string; title: string }):
     updatedAt: value.updatedAt ?? value.createdAt ?? stamp(),
   };
 }
+const migrate = migrateEvent;
 function readAll() {
-  const authoritative = productionDataPlatform.readCollection<CalendarEvent>("calendar");
+  const authoritative = productionDataPlatform.readSourceCollection<CalendarEvent>("calendar", key);
   if (authoritative) return authoritative.map(migrate);
   try {
     const value = JSON.parse(localStorage.getItem(key) || "[]") as Array<Partial<CalendarEvent> & { id: string; title: string }>;
@@ -102,19 +105,49 @@ function write(items: CalendarEvent[]) {
 export function replaceEvents(items: CalendarEvent[]) { write(items.map(migrate)); return items; }
 export function listEvents(archived = false) { return read().filter(event => event.archived === archived); }
 export function allEvents() { return read(); }
-export function getEvent(id: string) { return read().find(event => event.id === id) ?? null; }
+export function getEvent(id: string) { const cached = productionDataPlatform.cachedSourceRecord<CalendarEvent>("calendar", key, id); return cached ? migrate(cached) : productionDataPlatform.usesPagedWork && !productionDataPlatform.isOwnerReady("calendar") ? null : read().find(event => event.id === id) ?? null; }
 export function getEventByDedupKey(dedupKey: string) { return read().find(event => event.dedupKey === dedupKey) ?? null; }
 
 type Extended = "farmContextId" | "timeZone" | "sourceStageId" | "outputType" | "dedupKey" | "generatedState" | "sourceControlledFields" | "userOverriddenFields" | "syncStatus" | "adapterVersion";
 type EventInput = Omit<CalendarEvent, "id" | "archived" | "createdAt" | "updatedAt" | Extended> & Partial<Pick<CalendarEvent, Extended>>;
-export function createEvent(input: EventInput) {
+/** Single-record command: no missing page can be interpreted as a deletion. */
+export async function saveStandaloneEvent(input: EventInput, id: string, prior: CalendarEvent | null, expectedVersion: number) {
   assertCapabilityAvailable("capability.calendar-events", loadSessionAccount());
+  if (!input.title.trim()) throw new Error("Event title is required.");
+  if (prior && (prior.generated || prior.linkedTaskIds.length || prior.source !== "manual")) throw new Error("Open the linked workflow to change this event.");
+  if (!productionDataPlatform.usesPagedWork) return prior ? updateEvent(id, input) : createEvent(input, id);
+  if (!prior) {
+    const acknowledged = productionDataPlatform.cachedSourceRecord<CalendarEvent>("calendar", key, id);
+    if (acknowledged) return migrate(acknowledged);
+  }
+  const now = stamp();
+  const event = migrate({ ...prior, ...input, id, createdAt: prior?.createdAt ?? now, updatedAt: now });
+  assertContextAccess(event.farmContextId, activeFarmContextId());
+  await productionDataPlatform.commitSourceRecord("calendar", key, "calendar-event", event, expectedVersion);
+  return event;
+}
+
+export async function changeEventRecord(event: CalendarEvent, action: "archive" | "restore" | "delete", expectedVersion: number | null) {
+  assertCapabilityAvailable("capability.calendar-events", loadSessionAccount());
+  if (action === "delete" && (event.generated || event.linkedTaskIds.length)) throw new Error("Generated events and events linked to tasks must be archived.");
+  if (!productionDataPlatform.usesPagedWork) return action === "delete" ? removeEvent(event.id) : action === "archive" ? archiveEvent(event.id) : restoreEvent(event.id);
+  assertContextAccess(event.farmContextId, activeFarmContextId());
+  const version = expectedVersion;
+  if (version === null) throw new Error("Reload the event before saving.");
+  const next = action === "delete" ? event : { ...event, archived: action === "archive", generatedState: action === "archive" ? "disabled" as const : "overridden" as const, syncStatus: action === "archive" ? "disabled" as const : "overridden" as const, updatedAt: stamp() };
+  await productionDataPlatform.commitSourceRecord("calendar", key, "calendar-event", next, version, action === "delete" ? "deleted" : "active");
+}
+
+export function createEvent(input: EventInput, id: string = crypto.randomUUID()) {
+  assertCapabilityAvailable("capability.calendar-events", loadSessionAccount());
+  const existing = read().find(event => event.id === id);
+  if (existing) return existing;
   if (input.dedupKey) {
     const prior = getEventByDedupKey(input.dedupKey);
     if (prior) return prior;
   }
   const now = stamp();
-  const event = migrate({ ...input, id: crypto.randomUUID(), archived: false, createdAt: now, updatedAt: now });
+  const event = migrate({ ...input, id, archived: false, createdAt: now, updatedAt: now });
   write([...read(), event]);
   return event;
 }

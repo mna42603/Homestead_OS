@@ -1,8 +1,8 @@
 import { appRuntime } from "./appMode";
 
-export const DEMO_BUILD_VERSION = "phase-4.0.0";
+export const DEMO_BUILD_VERSION = "demo-readiness-285.0";
 export const DEMO_SCHEMA_VERSION = 3;
-export const DEMO_SEED_VERSION = "2026.07.20.1";
+export const DEMO_SEED_VERSION = "2026.07.28.2";
 export const DEMO_DISCLOSURE_VERSION = "2026.07.19.3";
 export const DEMO_REGISTRY_VERSION = 2;
 
@@ -45,7 +45,7 @@ export const demoRoutes: DemoRoute[] = [
     pageTitle: "Overview",
     actions: ["navigate", "complete-task", "reopen-task", "create-task"],
     unavailableIntegrations: ["live-weather"],
-    feedbackTargets: [...commonTargets("page.overview"), "overview.tasks", "overview.events", "overview.modules"],
+    feedbackTargets: [...commonTargets("page.overview"), "overview.tasks", "overview.events", "overview.modules", "overview.demo-story"],
     exportRecordTypes: ["task", "calendar-event"],
     conversionStatus: "not-yet-supported",
   },
@@ -141,6 +141,18 @@ export const demoRoutes: DemoRoute[] = [
     conversionStatus: "not-yet-supported",
   },
   {
+    route: "inventory",
+    pageId: "page.inventory",
+    moduleId: "module.inventory",
+    capabilityId: "capability.inventory-ledger",
+    state: "explanatory",
+    pageTitle: "Inventory",
+    actions: ["view-explanation"],
+    unavailableIntegrations: ["local-api", "household-inventory-records"],
+    feedbackTargets: [...commonTargets("page.inventory"), "inventory.demo-unavailable"],
+    exportRecordTypes: [],
+    conversionStatus: "not-applicable",
+  },  {
     route: "weather-history",
     pageId: "page.weather-history",
     moduleId: "module.weather",
@@ -215,6 +227,32 @@ export const demoRoutes: DemoRoute[] = [
     actions: ["view-explanation"],
     unavailableIntegrations: ["remote-access", "sync", "backup"],
     feedbackTargets: [...commonTargets("page.setup.network"), "demo.unavailable.network"],
+    exportRecordTypes: [],
+    conversionStatus: "not-applicable",
+  },
+  {
+    route: "homeschool",
+    pageId: "page.homeschool",
+    moduleId: "module.homeschool",
+    capabilityId: "capability.homeschool-planning",
+    state: "explanatory",
+    pageTitle: "Homeschool",
+    actions: ["view-local-privacy-explanation"],
+    unavailableIntegrations: ["authentication", "cloud-sync"],
+    feedbackTargets: [...commonTargets("page.homeschool"), "homeschool.privacy"],
+    exportRecordTypes: [],
+    conversionStatus: "not-applicable",
+  },
+  {
+    route: "setup/updates",
+    pageId: "page.setup.updates",
+    moduleId: "module.setup",
+    capabilityId: "capability.updates",
+    state: "simulated",
+    pageTitle: "Updates and support",
+    actions: ["view-synthetic-update-status"],
+    unavailableIntegrations: ["production-release-channel", "licensing", "commerce"],
+    feedbackTargets: [...commonTargets("page.setup.updates"), "update-center.root"],
     exportRecordTypes: [],
     conversionStatus: "not-applicable",
   },

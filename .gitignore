@@ -8,6 +8,13 @@ target/
 .env
 .tmp-edge-garden/
 
+playwright-report/
+test-results/
+/artifacts/
+/task-workflow-validation.log
+__pycache__/
+*.pyc
+
 # >>> Secret protection rules (Casey, 2026-12-04) >>>
 .env
 .env.*

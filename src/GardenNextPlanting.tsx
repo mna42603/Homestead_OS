@@ -36,11 +36,11 @@ export function GardenNextPlanting({ area, climate, plans, onConfirm }: Props) {
       <label><FieldHeading label="Handoff strategy" required help="A preplant interval terminates the cover crop before planting. Planting green intentionally uses the same day and may increase water, residue, pest, or establishment risk." /><select value={mode} onChange={(event) => { setMode(event.target.value as typeof mode); setPreview(null); }}><option value="interval">Mechanical termination 14–21 days before</option><option value="planting-green">Planting green / same day</option></select></label>
     </div>
     {error && <p className="form-error" role="alert">{error}</p>}
-    {!preview ? <button className="primary" type="button" onClick={calculate}><CalendarPlus />Preview handoff</button> : <div className="handoff-preview">
+    {!preview ? <button data-process-action className="primary" type="button" onClick={calculate}><CalendarPlus />Preview handoff</button> : <div className="handoff-preview">
       <div><b>{agricultureRegistry.coverCropById.get(preview.coverPlan.cropId)?.name ?? preview.coverPlan.cropId}</b><span>Cover crop</span></div><ArrowRight /><div><b>{format(preview.timing.recommendedTerminationWindow?.start ?? null)} – {format(preview.timing.recommendedTerminationWindow?.end ?? null)}</b><span>{preview.strategy.type === "planting-green" ? "Same-day planting-green handoff" : "Recommended termination window"}</span></div><ArrowRight /><div><b>{agricultureRegistry.cropById.get(preview.cropId)?.name}</b><span>Plant {format(preview.plantingDate)}</span></div>
       {preview.timing.warnings.length > 0 && <ul>{preview.timing.warnings.map((warning) => <li key={warning.code}><AlertTriangle />{warning.message}</li>)}</ul>}
       <p>The accepted cover-crop dates and observations remain unchanged. Confirmation adds a linked successor and updates only untouched future termination guidance.</p>
-      <div className="planner-actions"><button type="button" onClick={() => setPreview(null)}>Change choices</button><button className="primary" type="button" onClick={() => onConfirm(preview)}>Confirm and create next plan</button></div>
+      <div className="planner-actions"><button type="button" onClick={() => setPreview(null)}>Change choices</button><button data-process-action className="primary" type="button" onClick={() => onConfirm(preview)}>Confirm and create next plan</button></div>
     </div>}
   </section>;
 }

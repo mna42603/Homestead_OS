@@ -1,57 +1,32 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { installRandomUuidCompatibility } from "./browserCompatibility";
 import { appRuntime } from "./demo/appMode";
-import { DemoExperience } from "./demo/DemoExperience";
-import { installDemoNetworkIsolation } from "./demo/demoNetwork";
-import { installDemoStorage } from "./demo/demoStorage";
-import { initializeContextAuthority } from "./contextModel";
-import { initializeSettingsAuthority } from "./settingsRegistry";
 import { loadSessionAccount } from "./userAccounts";
-import { productionDataPlatform } from "./dataPlatformRuntime";
-import "./styles.css";
-import "./startup.css";
-import "./themeFonts.css";
-import "./gardenModalLayout.css";
+import { AccountEntry } from "./AccountEntry";
+import "./startupEntry.css";
 
-const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
-let startupFailure = "";
-if (appRuntime.isDemo) installDemoNetworkIsolation(
-  window as unknown as Record<string, unknown>,
-  true,
-  appRuntime.isHostedDemo ? ["/__demo/access/session", "/__demo/feedback"] : [],
-);
-
+installRandomUuidCompatibility();
 const root = createRoot(document.getElementById("root")!);
-function render() {
-  root.render(
-    <React.StrictMode>
-      {startupFailure
-        ? <main role="alert"><h1>Startup migration paused</h1><p>{startupFailure}</p><p>Your records were not replaced. Export or repair the affected local data before continuing.</p></main>
-        : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <App />}
-    </React.StrictMode>,
-  );
-}
-
-async function start() {
-  try {
-    initializeContextAuthority(localStorage);
-    initializeSettingsAuthority(localStorage);
-    if (!appRuntime.isDemo && loadSessionAccount()) await productionDataPlatform.start(localStorage);
-  } catch (error) {
-    startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
-  }
-  render();
-}
-
-if (!appRuntime.isDemo) {
-  window.addEventListener("hearthland-auth-change", () => {
-    if (loadSessionAccount() && productionDataPlatform.state === "compatibility") {
-      void productionDataPlatform.start(localStorage).catch(error => {
-        window.dispatchEvent(new CustomEvent("hearthland-data-platform-error", { detail: error instanceof Error ? error.message : String(error) }));
-      });
-    }
+let application: Promise<typeof import("./applicationStartup")> | undefined;
+function prepareApplication() {
+  return application ??= import("./applicationStartup").catch(error => {
+    application = undefined;
+    throw error;
   });
 }
-
-void start();
+async function openApplication() {
+  root.render(<main className="startup-entry" role="status"><h1>Homestead OS</h1><p>Opening your homestead…</p></main>);
+  try { (await prepareApplication()).mountApplication(root); }
+  catch {
+    root.render(<main className="startup-entry"><h1>Connection interrupted</h1><p>The app could not finish loading. Check your connection to your homestead and try again.</p><button onClick={() => void openApplication()}>Retry loading</button></main>);
+  }
+}
+if (appRuntime.isDemo || loadSessionAccount()) {
+  void openApplication();
+} else {
+  root.render(<React.StrictMode><AccountEntry /></React.StrictMode>);
+  // Warm application code after the sign-in screen has painted. Importing this
+  // module does not mount the app, read farm records, or initialize migration.
+  window.setTimeout(() => { void prepareApplication().catch(() => {}); }, 750);
+}

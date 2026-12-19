@@ -1,5 +1,7 @@
+import { dateOnlyFromLocalDate } from "./canonicalValues";
 import { useMemo, useState } from "react";
-import { HeartPulse, LockKeyhole, ShieldCheck } from "lucide-react";
+import { HeartPulse, LockKeyhole, ShieldCheck, X } from "lucide-react";
+import { AccessibleDialog } from "./components/AccessibleDialog";
 import { loadAnimalRecords } from "./livestockDomain";
 import { currentGroupComposition, loadCountAdjustments, loadLivestockGroups } from "./livestockGroups";
 import {
@@ -23,7 +25,7 @@ const kinds: Array<[LivestockHealthKind, string]> = [
   ["injury", "Injury"], ["isolation", "Isolation"], ["quarantine", "Quarantine"],
   ["mortality", "Mortality"], ["necropsy", "Necropsy"], ["veterinary-consultation", "Veterinary consultation"],
 ];
-const date = () => new Date().toISOString().slice(0, 10);
+const date = () => dateOnlyFromLocalDate(new Date());
 
 export function LivestockHealthPanel() {
   const account = loadSessionAccount();
@@ -123,13 +125,13 @@ export function LivestockHealthPanel() {
   if (!permission.allowed) return <section className="health-panel health-locked"><LockKeyhole /><div><h2>Livestock health</h2><p>Sensitive health details require an active manager or veterinarian membership with Livestock permission.</p></div></section>;
 
   return <section className="health-panel">
-    <div className="health-heading"><div><span><HeartPulse /></span><div><h2>Health, treatment & withdrawal</h2><p>One private clinical history for individuals, selected animals, groups, and poultry.</p></div></div><button className="primary" onClick={() => setAdding(true)}>Add health record</button></div>
+    <div className="health-heading"><div><span><HeartPulse /></span><div><h2>Health, treatment & withdrawal</h2><p>One private clinical history for individuals, selected animals, groups, and poultry.</p></div></div><button data-process-action className="primary" onClick={() => setAdding(true)}>Add health record</button></div>
     <div className="health-privacy"><ShieldCheck /><span><b>Sensitive health data</b><small>Visible only to authorized managers and veterinarians. Follow-up tasks contain no diagnosis or medication details.</small></span></div>
     {selectedRecords.length === 0 ? <p className="empty-records">No authorized health records yet.</p> : <div className="health-history">{selectedRecords.map((record) => {
       const lifecycle = medicationLifecycle(record.medication);
       return <article key={record.id}><div><b>{record.kind.replaceAll("-", " ")}</b><small>{record.occurredAt.slice(0, 10)} · {record.target.type} · {record.target.ids.length} target{record.target.ids.length === 1 ? "" : "s"}</small></div><p>{record.diagnosis || record.symptoms || record.details}</p>{record.medication && <div className="withdrawal"><b>{record.medication.name} · {lifecycle}</b>{withdrawalWindows(record.medication).filter((item) => item.days > 0).map((item) => <small key={item.product}>{item.product}: {item.active ? "hold until " + item.clearAt : "cleared " + item.clearAt}</small>)}</div>}</article>;
     })}</div>}
-    {adding && <div className="modal-backdrop" onMouseDown={() => setAdding(false)}><div className="garden-modal health-form" onMouseDown={(event) => event.stopPropagation()}><span className="eyebrow">Private livestock health</span><h2>Add immutable health record</h2>
+    {adding && <AccessibleDialog titleId="livestock-health-record-title" onClose={() => setAdding(false)} className="garden-modal health-form"><button type="button" className="modal-close" aria-label="Close health record editor" onClick={() => setAdding(false)}><X /></button><span className="eyebrow">Private livestock health</span><h2 id="livestock-health-record-title">Add immutable health record</h2>
       <div className="form-grid">
         <label>Apply to<select value={targetType} onChange={(event) => chooseTargetType(event.target.value as HealthTarget["type"])}><option value="animal">One animal</option><option value="animals">Selected animals</option><option value="group">Herd, flock, or cohort</option><option value="housing-group">Housing group</option></select></label>
         <label>Record type<select value={kind} onChange={(event) => setKind(event.target.value as LivestockHealthKind)}>{kinds.map(([id, label]) => <option value={id} key={id}>{label}</option>)}</select></label>
@@ -147,7 +149,7 @@ export function LivestockHealthPanel() {
         <label>Follow-up title<input value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} /></label><label>Follow-up date<input type="date" value={followUpDate} onChange={(event) => setFollowUpDate(event.target.value)} /></label>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button onClick={() => setAdding(false)}>Cancel</button><button className="primary" disabled={!details.trim()} onClick={save}>Save private record</button></div>
-    </div></div>}
+      <div className="modal-actions"><button type="button" onClick={() => setAdding(false)}>Cancel</button><button data-process-action className="primary" disabled={!details.trim()} onClick={save}>Save private record</button></div>
+    </AccessibleDialog>}
   </section>;
 }

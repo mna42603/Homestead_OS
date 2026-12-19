@@ -1,9 +1,112 @@
-use crate::AppState;
-use axum::{extract::State, http::StatusCode, Json};
+use crate::{
+    auth,
+    credentials::{CredentialVault, OsCredentialVault},
+    security_events, AppState,
+};
+use axum::{
+    extract::State,
+    http::{HeaderMap, StatusCode},
+    routing::{delete, post},
+    Json, Router,
+};
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WeatherCredentialRequest {
+    provider: String,
+    secret: String,
+}
+
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new()
+        .route("/api/weather/credentials", post(save_credential))
+        .route(
+            "/api/weather/credentials/{provider}",
+            delete(delete_credential),
+        )
+}
+
+async fn save_credential(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(request): Json<WeatherCredentialRequest>,
+) -> auth::ApiResult<StatusCode> {
+    let actor = auth::require_elevation(&state, &headers).await?;
+    if !matches!(
+        request.provider.as_str(),
+        "visual_crossing" | "home_assistant"
+    ) || request.secret.trim().len() < 8
+    {
+        return Err(auth::api_error(
+            StatusCode::BAD_REQUEST,
+            "A supported weather credential is required.",
+        ));
+    }
+    let reference = format!("weather:{}", request.provider);
+    let secret = request.secret;
+    let key = reference.clone();
+    tokio::task::spawn_blocking(move || {
+        OsCredentialVault::new("Homestead OS Weather").store(&key, &secret)
+    })
+    .await
+    .map_err(auth::internal_error)?
+    .map_err(|_| {
+        auth::api_error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "The operating-system credential store could not save this weather credential.",
+        )
+    })?;
+    sqlx::query("INSERT INTO weather_credential_references(provider,credential_reference,updated_by_user_id) VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET credential_reference=excluded.credential_reference,updated_by_user_id=excluded.updated_by_user_id,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(&request.provider).bind(reference).bind(&actor.id).execute(&state.database).await.map_err(auth::internal_error)?;
+    security_events::record(
+        &state,
+        "credential.weather.rotated",
+        "high",
+        Some(&actor.id),
+        "success",
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+async fn delete_credential(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Path(provider): axum::extract::Path<String>,
+) -> auth::ApiResult<StatusCode> {
+    let actor = auth::require_elevation(&state, &headers).await?;
+    let reference: Option<String> = sqlx::query_scalar(
+        "SELECT credential_reference FROM weather_credential_references WHERE provider=?",
+    )
+    .bind(&provider)
+    .fetch_optional(&state.database)
+    .await
+    .map_err(auth::internal_error)?;
+    if let Some(reference) = reference {
+        tokio::task::spawn_blocking(move || {
+            OsCredentialVault::new("Homestead OS Weather").delete(&reference)
+        })
+        .await
+        .map_err(auth::internal_error)?
+        .map_err(auth::internal_error)?;
+    }
+    sqlx::query("DELETE FROM weather_credential_references WHERE provider=?")
+        .bind(provider)
+        .execute(&state.database)
+        .await
+        .map_err(auth::internal_error)?;
+    security_events::record(
+        &state,
+        "credential.weather.revoked",
+        "high",
+        Some(&actor.id),
+        "success",
+    )
+    .await;
+    Ok(StatusCode::NO_CONTENT)
+}
 #[derive(Deserialize)]
 pub(crate) struct ForecastRequest {
     provider: String,
@@ -73,8 +176,12 @@ async fn get_json(client: &reqwest::Client, url: &str) -> Result<Value, String> 
 }
 pub(crate) async fn forecast(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(request): Json<ForecastRequest>,
 ) -> (StatusCode, Json<Value>) {
+    if auth::authenticated_user(&state, &headers).await.is_err() {
+        return failure(StatusCode::UNAUTHORIZED, "Sign in to use weather.");
+    }
     let _ = request.force_refresh;
     if request.provider != "nws" {
         return failure(

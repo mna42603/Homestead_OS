@@ -186,3 +186,12 @@
     grid-row: auto;
   }
 }
+
+/* Garden field-help touch-target alignment. */
+.planner-fields .help-trigger,.timeline-controls .help-trigger,.follow-on-fields .help-trigger,.stage-label-help .help-trigger,.climate-strip .help-trigger,.garden-location-controls .help-trigger{width:44px!important;height:44px!important;min-height:44px!important}.planner-fields .help-trigger svg,.timeline-controls .help-trigger svg,.follow-on-fields .help-trigger svg,.stage-label-help .help-trigger svg,.climate-strip .help-trigger svg,.garden-location-controls .help-trigger svg{width:20px!important;height:20px!important}
+.climate-strip>label{grid-template-rows:44px 44px}.climate-strip .field-heading,.garden-location-controls .field-heading{min-height:44px}
+
+/* Keep planner labels and calculated guidance readable in the narrow workspace. */
+@media(max-width:620px){
+  .garden-page .calculation-card b,.garden-page .calculation-card .calculation-values,.garden-page .planner-fields label>.field-heading>span:first-child,.garden-page .planner-check>span>.field-heading>span:first-child,.garden-page .timeline-controls label>.field-heading,.garden-page .follow-on-fields label>.field-heading,.garden-page .plan-warnings .plan-warnings-intro,.garden-page .follow-on-delay-input span{font-size:15px;line-height:1.45}
+}

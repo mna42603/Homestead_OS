@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Ban, CheckCircle2, DatabaseBackup, FolderCheck, HardDrive, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { activeBackup, cancelBackup, createFullBackup, listBackupDestinations, listBackups, platformPathGuidance, saveBackupDestination, testBackupDestination, type BackupDestination, type BackupDestinationKind, type BackupRun } from "./backupClient";
+import { controlClass } from "./controlSystem";
 import "./backupSettings.css";
 import { RestorePanel } from "./RestorePanel";
 import { BackupOperationsPanel } from "./BackupOperationsPanel";
 import { RemoteBackupPanel } from "./RemoteBackupPanel";
+import { OperationalState } from "./OperationalState";
 
 const kindLabels: Record<BackupDestinationKind, string> = {
   folder: "Local folder", "removable-drive": "Removable drive",
@@ -24,6 +26,8 @@ export function BackupSettings() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const createPending = useRef(false);
   const running = useMemo(() => history.find(activeBackup) ?? null, [history]);
 
   async function refresh() {
@@ -58,9 +62,11 @@ export function BackupSettings() {
     } catch (value) { setError(value instanceof Error ? value.message : String(value)); }
   }
   async function create() {
+    if (createPending.current || running) return;
     if (!selected || passphrase.length < 12) {
       setError("Choose an available destination and enter a passphrase of at least 12 characters."); return;
     }
+    createPending.current = true; setCreating(true);
     const runId = "backup:" + crypto.randomUUID();
     setError(""); setMessage("Backup started. Keep this computer and destination connected.");
     setHistory(current => [{
@@ -72,8 +78,8 @@ export function BackupSettings() {
     try {
       await createFullBackup(runId, selected, passphrase); setPassphrase("");
       setMessage("Backup completed and passed final verification.");
-    } catch (value) { setError(value instanceof Error ? value.message : String(value)); }
-    finally { await refresh(); }
+    } catch (value) { setMessage(""); setError(value instanceof Error ? value.message : String(value)); }
+    finally { await refresh(); createPending.current = false; setCreating(false); }
   }
   async function cancel() {
     if (!running) return;
@@ -97,7 +103,7 @@ export function BackupSettings() {
         </select></label>
         <label>Absolute folder path<input value={path} onChange={event => setPath(event.target.value)} placeholder={/Mac/.test(navigator.userAgent) ? "/Volumes/Farm Backups" : "D:\\Farm Backups"} required /></label>
         <small>{platformPathGuidance()}</small>
-        <button className="primary" disabled={saving}>{saving ? <LoaderCircle className="spin"/> : <HardDrive/>}Save and test</button>
+        <button className={controlClass("primary")} disabled={saving}>{saving ? <LoaderCircle className="spin"/> : <HardDrive/>}Save and test</button>
       </form>
       <section className="backup-panel">
         <div className="backup-heading"><DatabaseBackup/><div><h2>Manual full backup</h2><p>Database, history, and active attachments.</p></div></div>
@@ -107,8 +113,8 @@ export function BackupSettings() {
         </select></label>
         <label>Recovery passphrase<input type="password" autoComplete="new-password" value={passphrase} onChange={event => setPassphrase(event.target.value)} minLength={12} /></label>
         <small>The passphrase is never saved. Losing it makes the backup unrecoverable.</small>
-        {running ? <div className="backup-progress"><div><b>{running.status}</b><span>{running.progressPercent}%</span></div><progress value={running.progressPercent} max={100}/><button onClick={() => void cancel()}><Ban/>Cancel safely</button></div>
-          : <button className="primary" onClick={() => void create()} disabled={!destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
+        {running ? <div className="backup-progress"><div><b>{running.status}</b><span>{running.progressPercent}%</span></div><progress value={running.progressPercent} max={100}/><button className={controlClass("secondary")} onClick={() => void cancel()}><Ban/>Cancel safely</button></div>
+          : <button className={controlClass("primary")} onClick={() => void create()} disabled={creating || !destinations.some(item => item.id === selected && item.status === "available")}><Archive/>Create and verify backup</button>}
       </section>
     </section>
     <section className="backup-panel destination-list">
@@ -116,10 +122,10 @@ export function BackupSettings() {
       {destinations.length ? destinations.map(item => <article key={item.id}>
         <span className={"destination-state " + item.status}>{item.status === "available" ? <CheckCircle2/> : <HardDrive/>}</span>
         <div><b>{item.label}</b><small>{kindLabels[item.kind]} · {item.path}</small><small>{bytes(item.availableBytes)}{item.lastError ? " · " + item.lastError : ""}</small></div>
-        <button onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
-      </article>) : <p>No backup destinations configured.</p>}
+        <button className={controlClass("secondary")} onClick={() => void testDestination(item.id)}><RefreshCw/>Test</button>
+      </article>) : <OperationalState kind="setup" title="Add a backup destination" detail="Choose a mounted local folder or removable drive, then Homestead OS will test it before it can receive a backup." />}
     </section>
-    <RestorePanel destinations={destinations} />
+    <RestorePanel destinations={destinations} knownBackups={history} />
     <BackupOperationsPanel destinations={destinations} />
     <RemoteBackupPanel history={history} />
     <section className="backup-panel backup-history">
@@ -128,7 +134,7 @@ export function BackupSettings() {
         <span className={"run-state " + run.status}>{run.status === "complete" ? <CheckCircle2/> : run.status === "failed" || run.status === "interrupted" ? <Ban/> : <LoaderCircle/>}</span>
         <div><b>{run.status} · {run.kind}</b><small>{new Date(run.createdAt).toLocaleString()} · {run.progressPercent}%</small><small>{run.archivePath ?? run.errorMessage ?? "Archive not finalized"}</small></div>
         <small>{run.manifest ? run.manifest.entries.length + " entries · schema " + run.manifest.dataSchemaVersion : ""}</small>
-      </article>) : <p>No backup attempts recorded.</p>}
+      </article>) : <OperationalState kind="empty" title="No backup attempts recorded" detail="After a tested destination is available, create and verify the first encrypted backup from this page." />}
     </section>
     <section className="backup-policy"><h2>Attachment and secret policy</h2><p>Active attachment files are required and included. Missing files stop the backup. Password verifiers remain encrypted; login sessions and provider credentials are excluded. Cloud-sync folders are treated only as mounted folders—Homestead OS does not contact or assume a cloud vendor.</p></section>
   </div>;

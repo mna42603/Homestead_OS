@@ -1,0 +1,16 @@
+import { NgrokSetupSteps } from "./NgrokSetupSteps";
+import { chooseCustomerService, type CustomerService } from './customerConnection';
+import type { DeviceSetup } from './deviceOnboarding';
+const Link = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
+
+export function CustomerConnectionGuide({ value, onChange, port, onPortChange }: { value: DeviceSetup; onChange: (value: DeviceSetup) => void; port: string; onPortChange: (value: string) => void }) {
+  return <section className="tailscale-guide"><h2>2. Get your internet address</h2><p>You own the connection-service account and control its billing and access. Homestead OS guides setup; your household still signs in with its Homestead OS accounts.</p>
+    <label htmlFor="customer-connection-service">How would you like to connect?</label><select id="customer-connection-service" value={value.customerService || ''} onChange={event => onChange(chooseCustomerService(value, event.target.value as CustomerService))}><option value="" disabled>Choose a connection option</option><option value="ngrok">I need an address — guide me through ngrok</option><option value="existing">I already have a connection service or HTTPS address</option></select>
+    {value.customerService === 'ngrok' && <><h3>Try a service-provided address</h3><p>ngrok supplies an HTTPS address with its account, so you do not need to buy a domain or install a VPN on phones. The free developer plan has usage limits and shows a browser notice; evaluate those limits before relying on it for everyday farm work.</p><p><Link href="https://ngrok.com/docs/pricing-limits/free-plan-limits">Review current limits</Link> · <Link href="https://ngrok.com/pricing">Compare plans</Link> · <Link href="https://ngrok.com/docs/gateway/endpoints/http#tls">How HTTPS traffic is handled</Link></p>
+    <p>ngrok terminates HTTPS in its cloud and can process the requests and responses passing through it, including sign-in and farm information. Records remain stored on your host. The internet address exposes the app’s sign-in page; it is not a private VPN address.</p>
+    <label className="device-checkbox"><input type="checkbox" checked={Boolean(value.serviceReview)} onChange={event => onChange({ ...value, serviceReview: event.target.checked, reviewedAddress: '', devices: value.devices.map(item => ({ ...item, checks: {} })) })}/>I have reviewed the service, costs, and traffic handling and want to use my own ngrok account.</label>
+    {value.serviceReview && <NgrokSetupSteps port={port} onPortChange={onPortChange}/>}
+    <p>Account creation, installation and tunnel activation happen with the provider. This guide does not automatically install software or verify the provider account.</p></>}
+    {value.customerService === 'existing' && <><h3>Use your existing HTTPS address</h3><p>Configure your connection service to forward the app and its /api paths to the host’s local web port. Enter its HTTPS address below. Keep credentials with your provider and continue using normal Homestead OS sign-in.</p><p>If you use Cloudflare Tunnel, its published-application setup requires a domain on Cloudflare. <Link href="https://developers.cloudflare.com/tunnel/get-started/">Cloudflare setup instructions</Link></p></>}
+  </section>;
+}

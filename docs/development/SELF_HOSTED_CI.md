@@ -6,6 +6,15 @@ Routine Homestead OS continuous-integration work must run on a repository-scoped
 
 GitHub-hosted runners such as `ubuntu-latest`, `windows-latest`, and `macos-latest` are not approved as the default for routine builds, tests, formatting, analysis, or packaging. Adding one later requires explicit repository-owner approval and a documented reason.
 
+### Owner-approved hosted Windows exception (2026-08-08)
+
+No repository-scoped `homestead-os` runner was registered when the Windows
+recovery and V1 validation queues were blocked. The repository owner explicitly
+approved moving those jobs to `windows-latest` so required Windows coverage can
+run and pull requests are not left indefinitely queued. This is a direct runner
+selection, not an automatic fallback; restore the self-hosted labels only after
+the repository-scoped runner has been registered, secured, and verified.
+
 ### Approved exception: repository secret scan
 
 On 2026-12-04 the repository owner approved `.github/workflows/secret-scan.yml`. That workflow is the only job that uses `ubuntu-latest`. It installs checksum-pinned gitleaks 8.30.1 for Linux and scans full git history with values redacted. The self-hosted runner is Windows, so this read-only scan cannot use that Linux install step there. The workflow permission is `contents: read`. It does not receive repository secrets, and it is not a fallback for build, test, format, analysis, or packaging. Those jobs stay on `[self-hosted, Windows, X64, homestead-os]`.

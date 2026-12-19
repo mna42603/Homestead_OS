@@ -1,6 +1,6 @@
 import { localApiRequest } from "./localApi";
 
-export const DATA_PLATFORM_SCHEMA_VERSION = 5;
+export const DATA_PLATFORM_SCHEMA_VERSION = 6;
 export const BROWSER_MIGRATION_SOURCE_VERSION = "browser-storage.v1";
 export const RETIRED_BROWSER_SOURCES_KEY = "hearthland.data-platform.cache.v1";
 
@@ -38,8 +38,10 @@ export type DataWrite = {
   sourceRoutineId?: string | null;
 };
 
-export type DataPage = { items: DataRecord[]; nextCursor: string | null; limit: number };
-export type DataContext = { installationId: string; farmContextId: string };
+export type DataPage = { items: DataRecord[]; nextCursor: string | null; limit: number; coverage?: "owner" | "filtered" };
+export type WorkQueryInput = { owner: "tasks" | "calendar"; workView: "current" | "completed" | "archived" | "calendar"; afterId?: string; limit?: number; fromDate?: string; throughDate?: string; archived?: boolean; categoryId?: string; participantId?: string; assetId?: string; locationId?: string; maintenanceOnly?: boolean };
+export type WorkQuery = WorkQueryInput & { farmContextId: string };
+export type DataContext = { installationId: string; farmContextId: string; restricted?: boolean; readableOwners?: DataOwner[]; writableOwners?: DataOwner[]; sharedDocuments?: Array<{ owner: DataOwner; sourceKey: string; payload: object }> };
 export type DataTransactionResult = { operationId: string; records: DataRecord[]; replayed: boolean };
 export type JournalEntry = { position: number; operationId: string; owner: DataOwner; recordType: string; recordId: string; recordVersion: number; action: string; changedByUserId: string | null; changedAt: string };
 export type JournalPage = { items: JournalEntry[]; highWatermark: number; nextPosition: number };
@@ -71,6 +73,20 @@ export class DataPlatformClient {
     if (input.afterId) query.set("afterId", input.afterId);
     if (input.limit) query.set("limit", String(input.limit));
     return localApiRequest<DataPage>(`/api/data/records?${query}`);
+  }
+
+  /** Standalone projection: never use this page to replace an owner's collection. */
+  async queryWork(input: WorkQuery, signal?: AbortSignal): Promise<DataPage & { coverage: "filtered" }> {
+    const query = new URLSearchParams({ farmContextId: input.farmContextId, owner: input.owner, workView: input.workView });
+    for (const key of ["fromDate", "throughDate", "categoryId", "participantId", "assetId", "locationId"] as const) if (input[key]) query.set(key, input[key]);
+    if (input.archived !== undefined) query.set("archived", String(input.archived));
+    if (input.maintenanceOnly) query.set("maintenanceOnly", "true");
+    if (input.afterId) query.set("afterId", input.afterId);
+    if (input.limit !== undefined) query.set("limit", String(input.limit));
+    const page = await localApiRequest<DataPage>(`/api/data/records?${query}`, { signal });
+    // Older hosts ignore unknown query parameters; do not silently fetch full history.
+    if (page.coverage !== "filtered") throw new Error("Update the local service before loading filtered work.");
+    return { ...page, coverage: "filtered" };
   }
 
   get(id: string, farmContextId: string) {
@@ -115,9 +131,9 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "context", test: exact(["hearthland.context.registry.v1"]) },
   { owner: "identity", test: exact(["hearthland.identity.v1", "hearthland.participants.cache.v1"]) },
   { owner: "identity", test: exact(["hearthland.authorization.v1"]) },
-  { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1"]) },
+  { owner: "settings", test: exact(["hearthland.settings.v1", "hearthland.homestead.profile.v1", "hearthland.weather.config.v1", "hearthland.land.map-settings.v1", "homestead.onboarding.location.v1", "homestead.onboarding.progress.v1"]) },
   { owner: "tasks", test: exact(["homestead.chores.v1"]) },
-  { owner: "calendar", test: exact(["hearthland.calendar.events.v1"]) },
+  { owner: "calendar", test: exact(["hearthland.calendar.events.v1", "hearthland.event-plans.v1"]) },
   { owner: "scheduling", test: exact(["hearthland.schedule.v2"]) },
   { owner: "audit", test: exact(["hearthland.audit.v1"]) },
   { owner: "garden", test: prefix("hearthland.garden.") },
@@ -133,8 +149,13 @@ export const AUTHORITATIVE_BROWSER_KEY_RULES: readonly AuthorityRule[] = Object.
   { owner: "accounting", test: exact(["hearthland.assets.v1", "hearthland.receipts.v1", "hearthland.expenses.v1", "hearthland.accounting.packages.v1", "hearthland.accounting-packages.v1"]) },
 ]);
 
+// Notification read/snooze flags are browser-local presentation preferences,
+// not authoritative farm records. Keep them mutable across SQLite cutover.
 const ignored = (key: string) =>
   key.includes(".cache.") ||
+  // These adapter records are local consent/diagnostics, never transferable farm authority.
+  ["hearthland.external-consent.v1", "hearthland.external-consent-history.v1", "hearthland.external-health.v1", "hearthland.external-rate-limit.v1"].includes(key) ||
+  ["hearthland.notifications.v1", "hearthland.weather.forecast.v1", "homestead.onboarding.migration.v1", "homestead.walkthrough.v1", "homestead.migration.installed-only.v1"].includes(key) ||
   key.startsWith("homestead.demo.") ||
   key.startsWith("hearthland.demo.") ||
   key.startsWith("hearthland.auth.");
