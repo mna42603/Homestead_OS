@@ -80,6 +80,17 @@ describe("Property asset editor", () => {
     window.location.hash = "";
   });
 
+  it("hides Add item and manager-only asset fields from a restricted viewer", async () => {
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify({ id: "employee:1", username: "worker", display_name: "Worker", role: "employee", birth_date: null, sex: null, color: "#345678", permissions: { property: "view" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" }));
+    await act(async () => root.render(<PropertyPage />));
+    expect([...document.querySelectorAll("button")].some((button) => button.textContent === "Add item" || button.getAttribute("aria-label") === "Add item")).toBe(false);
+    expect(document.querySelector(".asset-modal")).toBeNull();
+    expect(document.body.textContent).not.toContain("Ownership");
+    expect(document.body.textContent).not.toContain("Acquisition date");
+    expect(document.body.textContent).not.toContain("Acquisition cost");
+    sessionStorage.clear();
+  });
+
   it("saves an expense from the short sheet without a confirmation checkbox", async () => {
     await act(async () => root.render(<PropertyPage />));
     const trigger = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Log expense")!;

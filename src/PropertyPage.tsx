@@ -46,14 +46,14 @@ export function PropertyPage() {
   const receiptFilesRef = useRef<File[]>([]), receiptIdRef = useRef<string | null>(null);
   const assetDialogRef = useRef<HTMLFormElement | null>(null), expenseDialogRef = useRef<HTMLFormElement | null>(null);
   const addItemTriggerRef = useRef<HTMLButtonElement | null>(null), logExpenseTriggerRef = useRef<HTMLButtonElement | null>(null);
-  useModalSurface(addingAsset, () => setAddingAsset(false), assetDialogRef, addItemTriggerRef);
+  const viewer = sessionLocationViewer(), financialAccess = !viewer || viewer.type === "owner" || viewer.type === "adult";
+  useModalSurface(addingAsset && financialAccess, () => setAddingAsset(false), assetDialogRef, addItemTriggerRef);
   useModalSurface(addingExpense, () => setAddingExpense(false), expenseDialogRef, logExpenseTriggerRef);
 
   useEffect(() => { const refresh = () => setAssets(loadAssets()); window.addEventListener("hearthland-assets-change", refresh); return () => window.removeEventListener("hearthland-assets-change", refresh); }, []);
   const [expenseLimit, setExpenseLimit] = useState(100);
   const sortedExpenses = useMemo(() => [...expenses].sort((a, b) => b.expenseDate.localeCompare(a.expenseDate)), [expenses]);
   const receiptById = useMemo(() => new Map(receipts.map((receipt) => [receipt.id, receipt])), [receipts]);
-  const viewer = sessionLocationViewer(), financialAccess = !viewer || viewer.type === "owner" || viewer.type === "adult";
   const maintenancePlans = listMaintenancePlans(), maintenanceHistory = listMaintenanceHistory();
   const availableTypes = assetRegistry.types.filter((type) => type.categoryId === assetCategory);
   const assetType = assetRegistry.typeById.get(assetTypeId) ?? availableTypes[0];
@@ -79,6 +79,7 @@ export function PropertyPage() {
 
   function addAsset(event: React.FormEvent) {
     event.preventDefault();
+    if (!financialAccess) return;
     if (!assetName.trim()) return;
     if (itemKind === "place") {
       const result = createLocation({
@@ -186,6 +187,7 @@ export function PropertyPage() {
   ].sort((left, right) => right.sort.localeCompare(left.sort));
 
   function openAddItem() {
+    if (!financialAccess) return;
     setItemKind("gear");
     setAssetName("");
     setAssetTypeId(assetRegistry.types[0]?.id ?? "");
@@ -209,7 +211,7 @@ export function PropertyPage() {
       </div>
       <div className="calm-actions">
         {financialAccess && <button ref={logExpenseTriggerRef} type="button" className="calm-primary" onClick={openLogExpense}>Log expense</button>}
-        <button ref={addItemTriggerRef} aria-label="Add item" type="button" className="calm-secondary" onClick={openAddItem}>Add item</button>
+        {financialAccess && <button ref={addItemTriggerRef} aria-label="Add item" type="button" className="calm-secondary" onClick={openAddItem}>Add item</button>}
       </div>
     </section>
     <div className="calm-pills" role="group" aria-label="Property filters">
@@ -266,7 +268,7 @@ export function PropertyPage() {
       {error && <p className="form-error">{error}</p>}
       <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setAddingExpense(false)}>Cancel</button><button data-process-action className="calm-primary save-expense" disabled={processing}>{processing ? "Processing receipt…" : "Save"}</button></div>
     </form></div>, document.body)}
-    {addingAsset && createPortal(<div className="modal-backdrop" onMouseDown={() => setAddingAsset(false)}><form ref={assetDialogRef} className="modal asset-modal calm-sheet" role="dialog" aria-modal="true" aria-label="Add item" tabIndex={-1} onSubmit={addAsset} onMouseDown={(event) => event.stopPropagation()}>
+    {addingAsset && financialAccess && createPortal(<div className="modal-backdrop" onMouseDown={() => setAddingAsset(false)}><form ref={assetDialogRef} className="modal asset-modal calm-sheet" role="dialog" aria-modal="true" aria-label="Add item" tabIndex={-1} onSubmit={addAsset} onMouseDown={(event) => event.stopPropagation()}>
       <button className="modal-close" type="button" aria-label="Close asset editor" onClick={() => setAddingAsset(false)}><X /></button>
       <h2>Add item</h2>
       <div className="calm-sheet-fields">
@@ -278,10 +280,10 @@ export function PropertyPage() {
             <label>Category<select value={assetCategory} onChange={(event) => { setAssetCategory(event.target.value); setAssetTypeId(""); }}>{assetRegistry.categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
             <label>Asset type<select value={assetTypeId} onChange={(event) => { setAssetTypeId(event.target.value); setAssetAttributes({}); }}><option value="">Choose type</option>{availableTypes.map((type) => <option value={type.id} key={type.id}>{type.name}</option>)}</select></label>
             <label>Location<input value={assetLocation} onChange={(event) => setAssetLocation(event.target.value)} placeholder="e.g. Main Barn / Bay 2" /></label>
-            <label>Ownership<select value={assetOwnership} onChange={(event) => setAssetOwnership(event.target.value)}>{assetRegistry.ownership.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
+            {financialAccess && <label>Ownership<select value={assetOwnership} onChange={(event) => setAssetOwnership(event.target.value)}>{assetRegistry.ownership.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>}
             <label>Lifecycle status<select value={assetLifecycle} onChange={(event) => setAssetLifecycle(event.target.value)}>{assetRegistry.lifecycle.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}</select></label>
-            <label>Acquisition date<input type="date" value={assetAcquisitionDate} onChange={(event) => setAssetAcquisitionDate(event.target.value)} /></label>
-            <label>Acquisition cost<input type="number" min="0" step=".01" value={assetCost} onChange={(event) => setAssetCost(event.target.value)} /></label>
+            {financialAccess && <label>Acquisition date<input type="date" value={assetAcquisitionDate} onChange={(event) => setAssetAcquisitionDate(event.target.value)} /></label>}
+            {financialAccess && <label>Acquisition cost<input type="number" min="0" step=".01" value={assetCost} onChange={(event) => setAssetCost(event.target.value)} /></label>}
             {assetType?.fields.map((id) => { const field = assetRegistry.fieldById.get(id)!; return <label key={id}>{field.name}<input type={field.type === "number" ? "number" : field.type === "date" ? "date" : "text"} value={assetAttributes[id] ?? ""} onChange={(event) => setAssetAttributes((current) => ({ ...current, [id]: event.target.value }))} /></label>; })}
           </>}
         </details>
