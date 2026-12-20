@@ -53,6 +53,11 @@ async function managerFixture(page: Page) {
     const items = records.filter(record => (!owner || record.owner === owner) && (!recordType || record.recordType === recordType));
     route.fulfill({ json: { items, nextCursor: null, limit: 500, ...(workView ? { coverage: "filtered" } : {}) } });
   });
+  await page.route("**/api/data/records/*?*", route => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.slice("/api/data/records/".length));
+    const record = records.find(item => item.id === id);
+    return record ? route.fulfill({ json: record }) : route.fulfill({ status: 404, json: { error: "Record was not found." } });
+  });
   await page.addInitScript(({ farmContextId, now, ownerId, value }) => {
     if (sessionStorage.getItem("browser-manager-fixture-initialized")) return;
     localStorage.clear(); sessionStorage.clear();
@@ -100,6 +105,49 @@ test.describe("audit regressions 381-384", () => {
     await expect(completed.getByRole("button", { name: "Reopen" })).toBeVisible();
     await expect(completed.getByRole("button", { name: "Append correction" })).toBeVisible();
     expect(errors.filter(item => !item.includes("favicon"))).toEqual([]);
+  });
+
+  test("task dialog error alerts keep readable contrast and scale with text size", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "production", "Production fixture covers task dialog alerts.");
+    await managerFixture(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/#tasks");
+    await page.getByRole("button", { name: "Create task" }).click();
+    const form = page.getByRole("dialog", { name: /Plan the work/ });
+    await form.getByRole("textbox", { name: "Title" }).fill("Audit dialog error");
+    await form.getByRole("button", { name: "Save task" }).click();
+    await expect(form).toHaveCount(0);
+    await page.route("**/api/data/transactions", route => route.fulfill({ status: 500, json: { error: "Could not archive this occurrence." } }));
+    await page.getByRole("button", { name: /Audit dialog error/ }).click();
+    const details = page.getByRole("dialog", { name: "Audit dialog error" });
+    page.once("dialog", dialog => dialog.accept());
+    await details.getByRole("button", { name: "Delete occurrence" }).click();
+    const alert = details.getByRole("alert");
+    await expect(alert).toBeVisible();
+    const style = await alert.evaluate((node) => {
+      const computed = getComputedStyle(node);
+      return { color: computed.color, background: computed.backgroundColor, fontSize: computed.fontSize };
+    });
+    expect(style.color).toBe("rgb(155, 62, 44)");
+    expect(style.background).toBe("rgb(249, 231, 226)");
+    expect(Number.parseFloat(style.fontSize)).toBeGreaterThanOrEqual(14);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
+    const scaled = await alert.evaluate((node) => Number.parseFloat(getComputedStyle(node).fontSize));
+    expect(scaled).toBeGreaterThanOrEqual(28);
+    await page.reload();
+    await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
+    await page.route("**/api/data/transactions", route => route.fulfill({ status: 500, json: { error: "Could not save this task." } }));
+    await page.getByRole("button", { name: "Edit" }).click();
+    const edit = page.getByRole("dialog", { name: /Update the work/ });
+    await edit.getByRole("button", { name: "Save task" }).click();
+    const formAlert = edit.getByRole("alert");
+    await expect(formAlert).toBeVisible();
+    const formStyle = await formAlert.evaluate((node) => {
+      const computed = getComputedStyle(node);
+      return { color: computed.color, fontSize: Number.parseFloat(computed.fontSize) };
+    });
+    expect(formStyle.color).toBe("rgb(155, 62, 44)");
+    expect(formStyle.fontSize).toBeGreaterThanOrEqual(28);
   });
 
   test("first pasted global search after reload finds a saved task", async ({ page }, testInfo) => {

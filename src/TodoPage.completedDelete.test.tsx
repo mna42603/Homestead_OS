@@ -60,6 +60,7 @@ describe("completed task occurrence actions", () => {
     await act(async () => destroy.click());
     const alert = dialog.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain("Could not archive this occurrence.");
+    expect(alert?.classList.contains("form-error")).toBe(true);
     expect(document.querySelector(".todo-page > .operational-error")).toBeNull();
   });
 });
