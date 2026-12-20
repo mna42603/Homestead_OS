@@ -171,9 +171,10 @@
   padding: 0;
 }
 
-.animal-edit-sheet .modal-actions,
-.animal-remove-sheet .modal-actions {
+.garden-modal.calm-sheet.animal-edit-sheet .modal-actions,
+.garden-modal.calm-sheet.animal-remove-sheet .modal-actions {
   position: static;
+  bottom: auto;
   background: #fffdf8;
   padding-top: 0.75rem;
 }
