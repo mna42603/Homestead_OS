@@ -40,4 +40,14 @@ describe("Haven Creek visual UAT CSS contracts", () => {
     expect(navigation).toContain(".mobile-navigation[data-large-text]");
     expect(haven).toContain(".shell[data-haven] .mobile-navigation[data-large-text]");
   });
+
+  it("keeps What's New from pushing the account avatar off-screen", () => {
+    expect(haven).toContain(".shell[data-haven] .whats-new-button");
+    expect(haven).toContain("gap: 0.5rem;");
+    expect(haven).not.toContain("white-space: nowrap;");
+    expect(haven).toContain("@media (max-width: 45rem)");
+    expect(haven).toContain(".shell[data-haven] .whats-new-button span");
+    expect(haven).toContain(".shell[data-haven] .avatar");
+    expect(haven).toContain("flex-wrap: wrap;");
+  });
 });

@@ -80,6 +80,10 @@
   color: var(--hc-ivory);
   border-bottom: 0.125rem solid var(--hc-sage);
   top: var(--suite-rail-h, 0px);
+  height: auto;
+  min-height: 4.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .shell[data-haven] .app-shell-header :is(.topbar-status, .menu-button, .whats-new-button) {
@@ -89,11 +93,34 @@
 
 .shell[data-haven] .whats-new-button {
   gap: 0.5rem;
-  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .shell[data-haven] .whats-new-button svg {
   flex: 0 0 auto;
+}
+
+.shell[data-haven] .whats-new-button span {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.shell[data-haven] .avatar {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 45rem) {
+  .shell[data-haven] .whats-new-button span {
+    display: none;
+  }
+  .shell[data-haven] .whats-new-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0;
+    flex: 0 0 2.75rem;
+  }
 }
 
 .shell[data-haven] :is(.welcome p, .section-head p, .module-card p, .chore.done h3, .history-stats small, .planning-head p, .animal-facts small) {
@@ -103,6 +130,8 @@
 .shell[data-haven] .search {
   color: var(--hc-text);
   background: var(--hc-paper);
+  min-width: 0;
+  flex: 1 1 12rem;
 }
 
 .shell[data-haven] .search-results {
