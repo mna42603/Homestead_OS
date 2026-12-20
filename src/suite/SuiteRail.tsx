@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { SuiteConfig } from "./suiteConfig";
 import "./suiteRail.css";
+
+function publishSuiteRailHeight(rail: HTMLElement | null) {
+  if (!rail) {
+    document.documentElement.style.removeProperty("--suite-rail-h");
+    return;
+  }
+  const height = Math.ceil(rail.getBoundingClientRect().height);
+  document.documentElement.style.setProperty("--suite-rail-h", `${height}px`);
+}
 
 export function SuiteRail({
   config,
@@ -12,7 +21,9 @@ export function SuiteRail({
   skipTargetId?: string;
 }) {
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const [compact, setCompact] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 63.99rem)").matches);
+  const [largeText, setLargeText] = useState(() => typeof window !== "undefined" && (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) >= 24);
 
   const alignAppsMenu = () => {
     const details = detailsRef.current;
@@ -37,6 +48,7 @@ export function SuiteRail({
     const update = () => {
       const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
       setCompact(media.matches || rootFont >= 24);
+      setLargeText(rootFont >= 24);
     };
     update();
     media.addEventListener("change", update);
@@ -46,6 +58,20 @@ export function SuiteRail({
       window.removeEventListener("resize", update);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    const measure = () => publishSuiteRailHeight(rail);
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    if (rail) observer?.observe(rail);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      publishSuiteRailHeight(null);
+    };
+  }, [compact, largeText, config.apps.length]);
 
   useEffect(() => {
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -75,7 +101,7 @@ export function SuiteRail({
   return (
     <>
       <a className="suite-skip" href={`#${skipTargetId}`}>Skip to Homestead OS content</a>
-      <nav className="suite-rail" aria-label="Homestead OS suite" data-compact={compact || undefined}>
+      <nav ref={railRef} className="suite-rail" aria-label="Homestead OS suite" data-compact={compact || undefined} data-large-text={largeText || undefined}>
         <div className="suite-rail-start">
           <a className="suite-home" href={config.homeHref}>
             <span className="suite-home-mark" aria-hidden="true">⌂</span> Homestead OS

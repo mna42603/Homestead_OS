@@ -18,7 +18,8 @@ vi.mock("./maintenanceStorage", () => ({ listMaintenanceHistory: () => [], listM
 
 import type { UserAccount } from "./userAccounts";
 const owner = { id: "owner", role: "owner" } as UserAccount;
-import { globalSearchProviders, searchGlobalRecords } from "./globalSearch";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+import { ensureGlobalSearchReady, globalSearchOwners, globalSearchProviders, searchGlobalRecords, searchGlobalRecordsWhenReady } from "./globalSearch";
 
 describe("global search providers", () => {
   it("registers stable V1 providers and ranks an exact record match before partial matches", () => {
@@ -40,5 +41,18 @@ describe("global search providers", () => {
     expect(state.results.map((item) => item.id)).toEqual(["animal-hen"]);
     expect(searchGlobalRecords("", owner).reason).toBe("empty");
     eligibility.mockReturnValue([{ moduleId: "module.tasks", allowed: true }, { moduleId: "module.calendar", allowed: true }, { moduleId: "module.setup", allowed: true }, { moduleId: "module.livestock", allowed: true }, { moduleId: "module.garden", allowed: true }, { moduleId: "module.property", allowed: true }]);
+  });
+
+  it("hydrates search owners before the first query so a pasted search can see loaded records", async () => {
+    const ensure = vi.spyOn(productionDataPlatform, "ensureOwner").mockResolvedValue();
+    const state = vi.spyOn(productionDataPlatform, "state", "get").mockReturnValue("authoritative");
+    try {
+      await ensureGlobalSearchReady();
+      expect(ensure.mock.calls.map(([owner]) => owner)).toEqual([...globalSearchOwners]);
+      await expect(searchGlobalRecordsWhenReady("Feed hens", owner)).resolves.toMatchObject({ results: [{ id: "event-feed" }, { id: "task-feed" }] });
+    } finally {
+      ensure.mockRestore();
+      state.mockRestore();
+    }
   });
 });
