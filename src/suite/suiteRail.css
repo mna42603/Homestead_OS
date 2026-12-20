@@ -2,7 +2,7 @@
   --suite-rail-h: 0rem;
 }
 
-.shell[data-suite] {
+html:has(.suite-rail) {
   --suite-rail-h: 3.75rem;
 }
 
@@ -179,6 +179,32 @@
 
 .suite-rail[data-compact] .suite-app-links { display: none; }
 .suite-rail[data-compact] .suite-apps { display: block; }
+
+.suite-rail[data-compact]:not([data-large-text]) {
+  flex-wrap: nowrap;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-start,
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-apps {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-start {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-home,
+.suite-rail[data-compact]:not([data-large-text]) .suite-current-app {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suite-rail[data-compact][data-large-text] {
+  flex-wrap: wrap;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .suite-skip,

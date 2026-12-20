@@ -205,6 +205,7 @@ export function App() {
   const overviewSaving = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [recordSearch, setRecordSearch] = useState<{ query: string; accountId: string; items: GlobalSearchResult[] }>({ query: "", accountId: "", items: [] });
+  const [searchStoreRevision, setSearchStoreRevision] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationRevision, setNotificationRevision] = useState(0);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
@@ -342,17 +343,25 @@ export function App() {
   const notifications = deriveNotifications(account, platformState, overviewTasks.paged ? chores : undefined);
   const unreadNotifications = unreadNotificationCount(notifications);
   useEffect(() => {
+    const refresh = () => setSearchStoreRevision((revision) => revision + 1);
+    const events = ["hearthland-data-owner-change", "hearthland-task-change", "hearthland-calendar-change", "hearthland-schedule-change", "hearthland-garden-records-change", "hearthland-assets-change", "hearthland-land-change", "hearthland-maintenance-change", "hearthland-identity-change"];
+    events.forEach((event) => window.addEventListener(event, refresh));
+    return () => events.forEach((event) => window.removeEventListener(event, refresh));
+  }, []);
+  useEffect(() => {
     let current = true;
     if (searchQuery.trim() && account && platformState === "authoritative") {
-      void import("./globalSearch").then(({ searchGlobalRecords }) => {
-        const items = searchGlobalRecords(searchQuery, account).results;
+      void import("./globalSearch").then(async ({ searchGlobalRecordsWhenReady }) => {
+        const items = (await searchGlobalRecordsWhenReady(searchQuery, account)).results;
         if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items });
       }).catch(() => { if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items: [] }); });
     }
     return () => { current = false; };
-  }, [searchQuery, account, platformState]);
+  }, [searchQuery, account, platformState, searchStoreRevision]);
   const matchingRecords = recordSearch.query === searchQuery && recordSearch.accountId === account?.id ? recordSearch.items : [];
   const matchingSearchDestinations = matchingNavigationDestinations(eligibleModules, searchQuery);
+  const recordsSearchEnabled = Boolean(account && platformState === "authoritative");
+  const recordsSearchSettled = !recordsSearchEnabled || (recordSearch.query === searchQuery && recordSearch.accountId === account?.id);
   const taskCreation = taskCreationPermission();
   void notificationRevision;
 
@@ -494,7 +503,7 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
-            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{!matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
+            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{recordsSearchSettled && !matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
             <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}{overviewTasks.hasMore?"+":""}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>{overviewTasks.hasMore&&<>More work may need attention. <a href="#tasks">Open Tasks</a>. </>}Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <button type="button" className="whats-new-button" aria-label="Open What’s New" onClick={() => setWalkthroughRelease(latestWalkthroughRelease())}><Sparkles /> <span>What’s New</span></button>
