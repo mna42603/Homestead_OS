@@ -23,6 +23,7 @@ import "./gardenFollowOn.css";
 import "./gardenOccupancy.css";
 import "./gardenPlannerFixes.css";
 import "./gardenPlannerPlaceholders.css";
+import "./gardenHavenLayout.css";
 
 type Props = { area: GrowingArea; climate: ClimateProfile; season: PlanningSeason; onRecordsChange?: () => void };
 type View = "planner" | "occupancy" | "specimens" | "risks";
@@ -110,9 +111,10 @@ function PlanTimeline({ plan, climate, onChange }: { plan: GardenPlan; climate: 
   return <section className="plan-timeline" aria-label="Visual crop-planning timeline">
     <div className="planner-subhead"><div><h4>Visual timing</h4><p>Ranges show guidance; diamonds show your exact selected dates.</p></div><button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Hide timeline" : "Show timeline"}</button></div>
     {expanded && <><div className="timeline-controls"><button type="button" disabled={locked} onClick={() => shift(-7)} aria-label="Move complete plan one week earlier"><ChevronLeft />1 week earlier</button><button type="button" disabled={locked} onClick={() => shift(-1)} aria-label="Move complete plan one day earlier">−1 day</button><label><HelpHeading label="Zoom" help={fieldHelp.zoom} /><select value={zoom} onChange={(event) => setZoom(event.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label><button type="button" disabled={locked} onClick={() => shift(1)} aria-label="Move complete plan one day later">+1 day</button><button type="button" disabled={locked} onClick={() => shift(7)} aria-label="Move complete plan one week later">1 week later<ChevronRight /></button></div>
+      <div className="timeline-scroll"><p className="timeline-scroll-cue">Scroll sideways to see the full season timeline.</p>
       <div className={`timeline-track zoom-${zoom}`} tabIndex={0} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); shift(-1); } if (event.key === "ArrowRight") { event.preventDefault(); shift(1); } }}>
         {plan.stages.map((stage) => { if (!stage.selectedDate) return null; const start = stage.recommendedWindow ? (dateNumber(stage.recommendedWindow.start) - min) / span * 100 : (dateNumber(stage.selectedDate) - min) / span * 100; const end = stage.recommendedWindow ? (dateNumber(stage.recommendedWindow.end) - min) / span * 100 : start; const selected = (dateNumber(stage.selectedDate) - min) / span * 100; return <div className="timeline-row" key={stage.id}><b>{stage.label}</b><div className="timeline-line">{frostReferences.map((reference)=><span className="frost-marker" aria-label={`${reference.label} ${reference.date}`} title={`${reference.label}: ${reference.date}`} style={{left:`${(dateNumber(reference.date)-min)/span*100}%`}} key={reference.label}/>)}<span className="guidance-band" title={stage.recommendedWindow ? `Recommended ${stage.recommendedWindow.start} through ${stage.recommendedWindow.end}` : "No recommended window available"} style={{ left: `${start}%`, width: `${Math.max(1.5, end - start)}%` }} /><span className="selected-marker" title={`Selected ${stage.selectedDate}`} style={{ left: `${selected}%` }} /></div><time>{formatDate(stage.selectedDate)}</time></div>; })}
-      </div><p className="timeline-legend"><span>▰ Recommended range</span><span>◆ Selected date</span><span>┆ Frost reference</span><span>{plan.season} planning season</span><span>Actual observations appear after work is recorded</span></p></>}
+      </div></div><p className="timeline-legend"><span>▰ Recommended range</span><span>◆ Selected date</span><span>┆ Frost reference</span><span>{plan.season} planning season</span><span>Actual observations appear after work is recorded</span></p></>}
   </section>;
 }
 

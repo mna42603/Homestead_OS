@@ -8,10 +8,11 @@ import { DemoExperience } from "./demo/DemoExperience";
 import { installDemoNetworkIsolation } from "./demo/demoNetwork";
 import { installDemoStorage } from "./demo/demoStorage";
 import { initializeContextAuthority } from "./contextModel";
-import { initializeSettingsAuthority } from "./settingsRegistry";
+import { initializeSettingsAuthority, loadSettings, SETTINGS_STORAGE_KEY } from "./settingsRegistry";
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { hasPendingLocalMutations } from "./localApi";
+import { isLocalApiUnreachable } from "./startupCompatibility";
 import { StartupRecovery } from "./StartupRecovery";
 import "./styles.css";
 import "./startup.css";
@@ -22,6 +23,8 @@ import "./gardenModalViewport.css";
 import "./modulePageActions.css";
 import "./homeschoolProfiles.css";
 import "./inventory.css";
+import "./havenCreek.css";
+import "./gardenHavenLayout.css";
 
 export function mountApplication(root: Root) {
   const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
@@ -49,9 +52,21 @@ export function mountApplication(root: Root) {
       if (appRuntime.isDemo) {
         initializeContextAuthority(localStorage);
         initializeSettingsAuthority(localStorage);
+        const settings = loadSettings(localStorage);
+        const species = settings.capabilities["capability.enabled-species"]?.value;
+        if (!Array.isArray(species) || species.length === 0) {
+          settings.capabilities["capability.enabled-species"] = { enabled: true, value: ["sheep", "goats", "chickens"] };
+          settings.capabilities["capability.poultry-records"] = { enabled: true, value: true };
+          localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+        }
       } else if (loadSessionAccount()) {
         // Hydrate the authenticated scope before rendering or reading browser snapshots.
-        await productionDataPlatform.start(localStorage);
+        try {
+          await productionDataPlatform.start(localStorage);
+        } catch (error) {
+          if (!isLocalApiUnreachable(error)) throw error;
+          productionDataPlatform.fallbackToCompatibility(error instanceof Error ? error.message : String(error), localStorage);
+        }
       }
     } catch (error) {
       if (!loadSessionAccount()) window.location.hash = "#setup/users";

@@ -45,7 +45,7 @@
   .demo-banner button { padding-inline: 7px; font-size: .78rem; }
   .demo-disclosure { padding: 23px; }
 }
-.demo-feedback-button { position: fixed; right: 20px; bottom: 20px; z-index: 10005; min-height: 48px; padding: 11px 17px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #fff; border-radius: 999px; color: #fff; background: #244f44; box-shadow: 0 8px 24px rgba(18,37,30,.28); font: inherit; font-weight: 800; cursor: pointer; }
+.demo-feedback-button { position: static; right: auto; bottom: auto; z-index: 1; min-height: 48px; margin: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)); padding: 11px 17px; display: inline-flex; align-items: center; gap: 8px; border: 1px solid #fff; border-radius: 999px; color: #fff; background: #244f44; box-shadow: 0 8px 24px rgba(18,37,30,.28); font: inherit; font-weight: 800; cursor: pointer; }
 .demo-feedback-button:hover, .demo-feedback-button:focus-visible { background: #173c33; outline: 3px solid #e4ba73; outline-offset: 2px; }
 .demo-feedback-button svg { width: 19px; }
 .feedback-dialog-backdrop { z-index: 10050; }
@@ -93,7 +93,7 @@
 .feedback-result-icon.success { color: #2d6957; }
 .feedback-dialog .primary-button:disabled { opacity: .48; cursor: not-allowed; }
 @media (max-width: 700px) {
-  .demo-feedback-button { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: auto; min-height: 48px; padding: 11px 15px; justify-content: center; }
+  .demo-feedback-button { right: auto; bottom: auto; width: auto; min-height: 48px; padding: 11px 15px; justify-content: center; }
   .demo-feedback-button span { position: static; width: auto; height: auto; padding: 0; margin: 0; overflow: visible; clip: auto; white-space: normal; border: 0; }
   .feedback-privacy-grid, .feedback-form-row { grid-template-columns: 1fr; }
   .feedback-dialog { width: min(100% - 20px, 760px); max-height: calc(100vh - 20px); padding: 22px 18px; }
@@ -119,9 +119,13 @@
 .demo-story-grid a svg { width: 16px; }
 @media (max-width: 820px) { .demo-story { padding: 18px; } .demo-story-heading { align-items: start; flex-direction: column; } .demo-story-grid { grid-template-columns: 1fr; } }
 
-/* Keep demo feedback controls above the fixed phone navigation. */
+/* Keep demo feedback in normal flow so it never covers tabs, timelines, or bottom navigation. */
+.demo-feedback-slot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.5rem 0 calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
 @media (max-width: 620px) {
-  .demo-feedback-button,
   .feedback-selection-toolbar {
     bottom: calc(148px + env(safe-area-inset-bottom, 0px));
   }

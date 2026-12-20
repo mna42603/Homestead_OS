@@ -33,6 +33,7 @@ import "./gardenFormHelp.css";
 import "./gardenDetailActions.css";
 import "./gardenClimateControls.css";
 import "./gardenInfoCards.css";
+import "./gardenHavenLayout.css";
 
 import { controlClass } from "./controlSystem";
 import { OperationalState } from "./OperationalState";

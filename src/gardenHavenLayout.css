@@ -1,0 +1,128 @@
+.garden-page {
+  max-width: none;
+  width: 100%;
+}
+
+.garden-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+.garden-layout > * {
+  min-width: 0;
+  width: 100%;
+}
+
+.garden-workspace {
+  width: 100%;
+  max-width: none;
+}
+
+.plan-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 0.75rem;
+}
+
+.garden-page .plan-cards article,
+.garden-workspace .plan-cards article,
+.plan-cards article {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  min-width: 0;
+  width: 100%;
+  gap: 0.65rem;
+}
+
+.garden-page .plan-cards article > div:first-child,
+.garden-workspace .plan-cards article > div:first-child,
+.plan-cards article > div:first-child,
+.garden-page .plan-cards article > div:nth-child(2),
+.garden-workspace .plan-cards article > div:nth-child(2),
+.plan-cards article > div:nth-child(2) {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+}
+
+.garden-page .plan-card-actions,
+.garden-workspace .plan-card-actions,
+.plan-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.garden-page .plan-card-actions button,
+.garden-workspace .plan-card-actions button,
+.plan-card-actions button {
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: nowrap;
+}
+
+.timeline-scroll,
+.succession-scroll {
+  position: relative;
+}
+
+.timeline-track,
+.succession-chain {
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-width: 100%;
+  scroll-padding-inline: 0.75rem;
+}
+
+.timeline-scroll-cue,
+.succession-scroll-cue {
+  margin: 0.35rem 0 0;
+  color: #574c3f;
+  font-size: 0.875rem;
+}
+
+.timeline-row {
+  min-width: min(100%, 36rem);
+}
+
+@media (max-width: 40rem), (max-width: 80rem) {
+  .stage-row,
+  .timeline-row {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+  }
+
+  .succession-chain {
+    display: grid;
+    overflow: visible;
+    gap: 0.75rem;
+  }
+
+  .succession-segment {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .succession-segment article {
+    width: 100%;
+  }
+}
+
+.demo-feedback-slot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 1rem 0 calc(1rem + env(safe-area-inset-bottom));
+}
+
+body:has(.demo-shell) .demo-feedback-button {
+  position: static;
+  right: auto;
+  bottom: auto;
+  margin: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}

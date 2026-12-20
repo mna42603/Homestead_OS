@@ -54,4 +54,28 @@ describe("Property asset editor", () => {
     expect(dialog.querySelector('input[placeholder="e.g. Ford 8N"]')?.hasAttribute("required")).toBe(true);
     expect(dialog.querySelector("select[required]")).not.toBeNull();
   });
+
+  it("renders one header, KPI strip, and tab list for the unified workspace", async () => {
+    window.location.hash = "#property/assets";
+    await act(async () => root.render(<PropertyPage />));
+    expect(document.querySelectorAll(".property-page .page-title")).toHaveLength(1);
+    expect(document.querySelectorAll(".property-stats")).toHaveLength(1);
+    expect(document.querySelectorAll('[role="tablist"]')).toHaveLength(1);
+    expect(document.querySelectorAll(".asset-workspace")).toHaveLength(1);
+    expect([...document.querySelectorAll("button")].filter((button) => button.textContent?.includes("Add asset"))).toHaveLength(1);
+    expect(document.body.textContent).toContain("Land & parcels");
+    expect(document.body.textContent).toContain("Assets & equipment");
+    expect(document.body.textContent).toContain("Expenses & maintenance");
+  });
+
+  it("falls back to the assets panel when a restricted viewer opens the expenses hash", async () => {
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify({ id: "employee:1", username: "worker", display_name: "Worker", role: "employee", birth_date: null, sex: null, color: "#345678", permissions: { property: "view" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" }));
+    window.location.hash = "#property/expenses";
+    await act(async () => root.render(<PropertyPage />));
+    expect(document.querySelector("#property-panel-assets")).toBeTruthy();
+    expect(document.querySelector("#property-panel-expenses")).toBeNull();
+    expect(document.body.textContent).not.toContain("Expenses & maintenance");
+    sessionStorage.clear();
+    window.location.hash = "";
+  });
 });

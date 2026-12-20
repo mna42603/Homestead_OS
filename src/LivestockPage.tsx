@@ -43,6 +43,7 @@ import {
 export type Animal = AnimalIdentity;
 
 import { controlClass } from "./controlSystem";
+import "./livestockHaven.css";
 import { bulkIdentificationQueue, createBulkAcquisition, markBulkIdentificationProgress } from "./livestockBulkIntake";
 
 const selectedPurposes = () => {
@@ -250,9 +251,22 @@ export function LivestockPage() {
 
   return <div className="livestock-page">
     <section className="page-title"><div><span className="eyebrow">Livestock</span><h1>Your animals</h1><p>Individual identities and group-managed animals with reconciled counts.</p></div><div className="module-page-actions"><a className="module-settings-link" href="#livestock/settings">Livestock settings</a><a href="#sales-ad">Create sales ad</a><button aria-label="Add livestock group" className={controlClass("secondary")} disabled={!species.length} onClick={() => { setGroupSpeciesId(species[0]?.id ?? ""); resetBulkGroup(); setAddingGroup(true); }}><Users />Add group</button><button ref={addIndividualTriggerRef} aria-label="Add individual livestock record" className={controlClass("primary")} disabled={!species.length} onClick={() => { setSpeciesId(species[0]?.id ?? ""); resetIndividual(); setAdding(true); }}><CirclePlus />Add individual</button></div></section>
-    {!species.length && <p className="form-error" role="status">Choose at least one species in Homestead Settings before creating an animal. Existing records remain readable below.</p>}
+    {!species.length && <section className="livestock-onboarding" role="status"><h2>Choose livestock species to get started</h2><p>Animal records stay readable. Enable at least one species in Livestock settings before adding a group or individual.</p><a className="primary" href="#livestock/settings/species">Open Livestock settings</a></section>}
+    {species.length > 0 && <div className="livestock-species-chips" role="group" aria-label="Filter animal records by species"><button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All species</button>{allFilterSpecies.map((item) => <button type="button" key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div>}
     {migrationResult && (migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
+    <section className="records-panel livestock-records-first"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
+      {filter && visible.length === 0 && <section className="livestock-onboarding" role="status"><h2>No {speciesDefinition(filter)?.label ?? "matching"} records</h2><p>This species filter has no animal records yet. Add an individual or review Livestock settings.</p><a className="primary" href="#livestock/settings/species">Open Livestock settings</a></section>}
+      {visible.map((animal) => <button type="button" className="animal-row animal-row-link" key={animal.id} aria-label={`Open ${animal.name} animal record`} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
+        <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
+        <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} · {animalBreedLabel(animal)}</p></div>
+        <div><small>Species</small><b>{animalSpeciesLabel(animal)}</b></div>
+        <div><small>Age / sex</small><b>{animal.age} · {animal.sex}</b></div>
+        <div><small>Location</small><b>{animal.location}</b></div>
+        <div><small>Last weight</small><b>{animal.weight}</b></div>
+        <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
+      </button>)}
+    </section>
     <div className="livestock-stats">
       <article><span className="stat-icon"><Tag /></span><div><small>Reconciled total</small><strong>{reconciliation.total}</strong><p>{reconciliation.individualTotal} individual · {reconciliation.groupTotal} group-managed</p></div></article>
       <article><span className="stat-icon green"><HeartPulse /></span><div><small>Health status</small><strong>{animals.filter((animal) => animal.status === "Healthy").length} healthy</strong><p>{animals.filter((animal) => animal.status !== "Healthy").length} needs watching</p></div></article>
@@ -280,17 +294,6 @@ export function LivestockPage() {
     <LivestockBreedingPanel />
     <LivestockProductionPanel />
     <LivestockCarePanel />
-    <section className="records-panel"><div className="records-heading"><div><h2>Animal records</h2><p>{visible.length} of {animals.length} animals</p></div><div className="record-tools"><label><Search /><input placeholder="Search name, tag, species, or breed" value={query} onChange={(event) => setQuery(event.target.value)} /></label><label><select aria-label="Filter species" value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All recorded species</option>{allFilterSpecies.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label></div></div>
-      {visible.map((animal) => <button type="button" className="animal-row animal-row-link" key={animal.id} aria-label={`Open ${animal.name} animal record`} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
-        <span className={"animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
-        <div className="animal-name"><h3>{animal.name}</h3><p>{animal.tag || "No tag"} · {animalBreedLabel(animal)}</p></div>
-        <div><small>Species</small><b>{animalSpeciesLabel(animal)}</b></div>
-        <div><small>Age / sex</small><b>{animal.age} · {animal.sex}</b></div>
-        <div><small>Location</small><b>{animal.location}</b></div>
-        <div><small>Last weight</small><b>{animal.weight}</b></div>
-        <span className={"status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
-      </button>)}
-    </section>
     {adding && <AccessibleDialog titleId="livestock-animal-editor-title" onClose={() => setAdding(false)} openerRef={addIndividualTriggerRef} className="garden-modal"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setAdding(false)}><X /></button><span className="eyebrow">Individual livestock intake</span><h2 id="livestock-animal-editor-title">Add one animal</h2><p className="task-form-intro">Start with a working name and species. Unknown details stay visibly unknown and can be completed later.</p>
       <div className="form-grid"><label className="wide">Name or working label <span className="task-field-required">Required</span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Juniper or Ewe 104" /></label><label>Species <span className="task-field-required">Required</span><select value={speciesId} onChange={(event) => { setSpeciesId(event.target.value); setBreedId(""); setBreedKind("unknown"); }} required>{species.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label><label>Sex / gender<select value={individualSex} onChange={(event) => setIndividualSex(event.target.value)}><option>Unknown</option><option>Female</option><option>Male</option><option>Female intact</option><option>Male intact</option><option>Female spayed</option><option>Male neutered</option><option>Other / species-specific</option></select></label></div>
       <details className="livestock-editor-advanced"><summary>Add identity, origin, and care details (optional)</summary><p>Use only details you know. Saving this record never adds a breed, tag, or source to a shared catalog.</p><div className="form-grid">
