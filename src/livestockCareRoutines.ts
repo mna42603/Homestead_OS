@@ -77,7 +77,9 @@ function persist(target: LivestockRoutineTarget, next: LivestockCareRoutine[], s
   return true;
 }
 function validate(routine: LivestockCareRoutine) {
-  if (!routine.id.trim() || !routine.title.trim() || !routine.dueDate) return "Stable ID, title, and due date are required.";
+  if (!routine.title.trim()) return "Enter a title.";
+  if (!routine.dueDate) return "Enter a due date.";
+  if (!routine.id.trim()) return "This routine could not be saved. Try again.";
   if (routine.outputType !== "actionable" && routine.outputType !== "informational") return "Choose exactly one output type.";
   if (routine.recurrence === "interval" && (!routine.intervalDays || routine.intervalDays <= 0)) return "Custom intervals require positive days.";
   return "";

@@ -170,8 +170,10 @@ test.describe("critical production browser journeys", () => {
   });
   test("overnight minimum growing area saves without invented measurements and survives reload", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production");
-    const errors = consoleAudit(page); await fixture(page);
+    const errors = consoleAudit(page); await managerFixture(page);
     await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden");
+    const gardenWalkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(gardenWalkthrough).toBeVisible(); await gardenWalkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Add growing area", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Add a growing area" });
     await dialog.getByRole("button", { name: "Outdoor ground", exact: true }).click();
@@ -181,21 +183,26 @@ test.describe("critical production browser journeys", () => {
     await dialog.getByRole("button", { name: "Save growing area", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await page.reload();
+    await page.getByText("Beds, seasons & planning").click();
     await expect(page.getByRole("button", { name: /Synthetic first garden/ }).first()).toBeVisible();
     expect(await overflow(page)).toEqual([]); expect(errors).toEqual([]);
   });
 
   test("overnight manual expense reuses the entered total and saves without OCR", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production");
-    const errors = consoleAudit(page); await fixture(page); await page.goto("/#property");
+    const errors = consoleAudit(page); await managerFixture(page); await page.goto("/#property");
+    const expenseWalkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(expenseWalkthrough).toBeVisible(); await expenseWalkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByRole("button", { name: "Log expense", exact: true }).click();
     const form = page.locator(".receipt-panel");
     await form.getByLabel("Vendor", { exact: true }).fill("Synthetic farm supply");
     await form.getByLabel("Total", { exact: true }).fill("12.34");
+    await form.getByText("More details").click();
     await expect(form.locator(".allocation-editor").getByLabel("Amount", { exact: true })).toHaveValue("12.34");
-    await form.getByRole("checkbox", { name: /I checked the expense details/ }).check();
-    await form.getByRole("button", { name: "Save confirmed transaction" }).click();
-    await expect(page.locator(".expense-history")).toContainText("Synthetic farm supply");
-    await page.reload(); await expect(page.locator(".expense-history")).toContainText("Synthetic farm supply");
+    await expect(form.getByRole("checkbox", { name: /I checked the expense details/ })).toHaveCount(0);
+    await form.getByRole("button", { name: "Save", exact: true }).scrollIntoViewIfNeeded();
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByText("Synthetic farm supply").first()).toBeVisible();
+    await page.reload(); await expect(page.getByText("Synthetic farm supply").first()).toBeVisible();
     expect(errors).toEqual([]);
   });
   test("public plant collections search cover crops, calculate frost dates, and reuse sourced plants", async ({ page }, testInfo) => {
@@ -206,6 +213,7 @@ test.describe("critical production browser journeys", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/#garden");
     await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Plant library", exact: true }).click();
     await expect(page.getByRole("button", { name: "All plants & cover crops", exact: true })).toHaveAttribute("aria-pressed", "true");
     const catalog = page.getByRole("region", { name: "Public plant reference catalog" });
@@ -241,6 +249,7 @@ test.describe("critical production browser journeys", () => {
     expect(await overflow(page)).toEqual([]);
     await page.screenshot({ path: testInfo.outputPath("public-taxonomy-phone.png"), fullPage: true, animations: "disabled" });
     await page.reload();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Plant library", exact: true }).click();
     await page.getByRole("button", { name: /My plantings/ }).click();
     await expect(page.locator(".plant-planting-list")).toContainText("Winter Rye (Cereal Rye)");
@@ -255,6 +264,7 @@ test.describe("critical production browser journeys", () => {
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.goto("/#garden");
     await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Plant library", exact: true }).click();
     const library = page.locator(".plant-library");
     await library.getByRole("button", { name: "Plants 19", exact: true }).click();
@@ -295,6 +305,7 @@ test.describe("critical production browser journeys", () => {
       await page.screenshot({ path: testInfo.outputPath(`plant-comparison-${width}.png`), fullPage: true, animations: "disabled" });
     }
     await page.reload();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Plant library", exact: true }).click();
     await library.getByRole("button", { name: /My plantings/ }).click();
     await library.locator(".plant-planting-list button").filter({ hasText: "Family winter squash" }).click();
@@ -313,6 +324,7 @@ test.describe("critical production browser journeys", () => {
     await page.goto("/#garden");
     await page.getByRole("button", { name: "Skip", exact: true }).click();
     await page.getByRole("button", { name: /I understand/ }).click();
+    await page.getByText("Beds, seasons & planning").click();
     await page.getByRole("button", { name: "Plant library", exact: true }).click();
     await page.getByRole("button", { name: "Plants 19", exact: true }).click();
     await expect(page.locator(".plant-card")).toHaveCount(19);
@@ -604,16 +616,17 @@ test.describe("critical production browser journeys", () => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#property");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
-    const trigger = page.locator("button[aria-label=\"Add asset\"]"); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add a farm asset" }); await expect(dialog).toBeVisible();
-    await dialog.getByRole("combobox", { name: "Category" }).selectOption({ index: 0 }); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+    const trigger = page.locator("button[aria-label=\"Add item\"]"); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add item" }); await expect(dialog).toBeVisible();
+    await dialog.getByText("More details").click(); await dialog.getByRole("combobox", { name: "Category" }).selectOption({ index: 0 }); await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Property expense links save through the synthetic authority and restore focus", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await propertyExpenseFixture(page); await page.setViewportSize({ width: 1024, height: 768 }); await page.goto("/#property");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByText("Year-end & reports").click();
     const trigger = page.getByRole("button", { name: "Links" }); await expect(trigger).toBeVisible(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Edit expense links" }); await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("combobox", { name: "Primary asset" })).toHaveValue("asset:browser-tractor"); await dialog.getByRole("textbox", { name: "Reason" }).fill("Browser fixture correction"); await dialog.getByRole("button", { name: "Save links" }).click();
-    await expect(dialog).toHaveCount(0); await expect(page.getByRole("status")).toContainText("Expense links updated with correction history."); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
+    await expect(dialog).toHaveCount(0); await expect(page.getByText("Expense links updated with correction history.")).toBeVisible(); await expect(trigger).toBeFocused(); expect(errors).toEqual([]);
   });
   test("Property asset workspace opens its linked Tasks route and preserves the selected asset", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
@@ -635,7 +648,7 @@ test.describe("critical production browser journeys", () => {
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#livestock/settings");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(walkthrough).toBeVisible(); await walkthrough.getByRole("button", { name: "Skip" }).click();
     await page.getByRole("button", { name: "Choose species" }).click(); const cattle = page.getByRole("checkbox", { name: "Cattle" }); await cattle.check(); await page.getByRole("button", { name: "Save settings" }).click(); await expect(page.getByText("Settings saved to the shared authority.")).toBeVisible();
-    await page.goto("/#livestock"); const trigger = page.locator("button[aria-label=\"Add individual livestock record\"]"); await expect(trigger).toBeEnabled(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add one animal" }); await expect(dialog).toBeVisible();
+    await page.goto("/#livestock"); const trigger = page.locator("button[aria-label=\"Add individual livestock record\"]"); await expect(trigger).toBeEnabled(); await trigger.click(); const dialog = page.getByRole("dialog", { name: "Add animal" }); await expect(dialog).toBeVisible();
     await dialog.getByLabel("Name or working label Required").fill("Browser heifer"); await dialog.locator("details summary").click(); await dialog.getByLabel("Breed record type").selectOption("other"); await dialog.getByLabel("Local breed description").fill("Local heritage cross"); await dialog.getByLabel("Birth date precision").selectOption("estimated"); await dialog.getByLabel("Estimated birth date").fill("2025-03-15");
     await dialog.getByRole("button", { name: "Add identifier" }).click(); await dialog.getByLabel("Identifier 1 value").fill("C-104"); await dialog.getByRole("button", { name: "Save and add another" }).click(); await expect(dialog).toBeVisible(); await expect(dialog.getByLabel("Name or working label Required")).toHaveValue("");
     await dialog.getByRole("button", { name: "Cancel" }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); await expect(page.getByRole("button", { name: /Browser heifer/ })).toBeVisible(); expect(errors).toEqual([]);
@@ -644,9 +657,9 @@ test.describe("critical production browser journeys", () => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#livestock/settings");
     const walkthrough = page.getByRole("dialog", { name: "Create the right record" }); await walkthrough.getByRole("button", { name: "Skip" }).click(); await page.getByRole("button", { name: "Choose species" }).click(); await page.getByRole("checkbox", { name: "Sheep" }).check(); await page.getByRole("button", { name: "Save settings" }).click();
-    await page.goto("/#livestock"); await page.getByRole("button", { name: "Add livestock group" }).click(); const dialog = page.getByRole("dialog", { name: "Add a herd, flock, or cohort" }); await dialog.getByRole("textbox", { name: "Group name" }).fill("Browser forty sheep"); await dialog.getByRole("spinbutton", { name: "Opening count" }).fill("40"); await dialog.getByRole("textbox", { name: "Source snapshot" }).fill("Browser county auction");
+    await page.goto("/#livestock"); await page.getByText("More for animals").click(); await page.getByRole("button", { name: "Add livestock group" }).click(); const dialog = page.getByRole("dialog", { name: "Add a herd, flock, or cohort" }); await dialog.getByRole("textbox", { name: "Group name" }).fill("Browser forty sheep"); await dialog.getByRole("spinbutton", { name: "Opening count" }).fill("40"); await dialog.getByRole("textbox", { name: "Source snapshot" }).fill("Browser county auction");
     await dialog.locator("details summary").last().click(); await dialog.getByRole("checkbox", { name: "Record a known tag range" }).check(); await dialog.getByLabel("Bulk tag prefix").fill("S-"); await dialog.getByLabel("Bulk tag range start").fill("100"); await dialog.getByLabel("Bulk tag range end").fill("139"); await expect(dialog).toContainText("40 identifiers will be previewed"); await dialog.getByRole("button", { name: "Save group" }).click(); await expect(dialog).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Browser forty sheep" })).toBeVisible(); await expect(page.locator(".group-row", { hasText: "Browser forty sheep" })).toContainText("identification follow-up"); expect(errors).toEqual([]);
+    await expect(page.getByRole("button", { name: "Open Browser forty sheep group record" })).toBeVisible(); await page.getByText("More for animals").click(); await expect(page.locator("article.group-row", { hasText: "Browser forty sheep" })).toContainText("identification follow-up"); expect(errors).toEqual([]);
   });  test("Search and notifications retain their distinct keyboard dismissal behavior", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
     const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#overview");
@@ -726,7 +739,9 @@ test.describe("critical production browser journeys", () => {
   });
   test("Garden growing-area setup opens, explains fields, and cancels without creating a record", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "production", "Critical route fixture is production-only; demo behavior is covered separately.");
-    const errors = consoleAudit(page); await fixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden");
+    const errors = consoleAudit(page); await managerFixture(page); await page.setViewportSize({ width: 390, height: 844 }); await page.goto("/#garden");
+    const setupWalkthrough = page.getByRole("dialog", { name: "Create the right record" }); await expect(setupWalkthrough).toBeVisible(); await setupWalkthrough.getByRole("button", { name: "Skip" }).click();
+    await page.getByText("Beds, seasons & planning").click();
     const trigger = page.getByRole("button", { name: "Add growing area" }); await trigger.click();
     const dialog = page.getByRole("dialog", { name: "Add a growing area" }); await expect(dialog).toBeVisible();
     const help = dialog.getByRole("button", { name: "Help for Growing category" }); await help.click();

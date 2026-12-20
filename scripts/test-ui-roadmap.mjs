@@ -64,19 +64,16 @@ try { for (const viewport of [{width:1280,height:900},{width:768,height:1024},{w
   await page.screenshot({path:join(output,`inventory-${viewport.width}.png`),fullPage:true});
   await stock.getByRole('button',{name:'Cancel',exact:true}).click();
   await page.goto(fixture.url+'/#property');
+  await page.getByRole('button',{name:'Log expense',exact:true}).click();
   const expense=page.locator('.receipt-panel');await expect(expense).toBeVisible();
   const vendor=`Roadmap expense ${viewport.width} ${Date.now()}`;
   await expense.getByLabel('Vendor',{exact:true}).fill(vendor);await expense.getByLabel('Total',{exact:true}).fill('12.50');
-  await expect(expense.getByLabel('Expense review',{exact:true})).toContainText('12.50');
-  await expense.locator('.review-check input').check();
-  await expense.getByText('Tax, payment, and description (optional)',{exact:true}).click();
+  await expense.getByText('More details',{exact:true}).click();
   await expense.getByLabel('Description',{exact:true}).fill('Synthetic roadmap acceptance');
-  await expect(expense.locator('.review-check input')).not.toBeChecked();
-  await expense.locator('.review-check input').check();
   await page.screenshot({path:join(output,`expense-${viewport.width}.png`),fullPage:true});
-  await expense.getByRole('button',{name:'Save confirmed transaction',exact:true}).click();
-  await expect(page.locator('.expense-history')).toContainText(vendor);await page.reload();
-  await expect(page.locator('.expense-history')).toContainText(vendor);
+  await expense.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText(vendor)).toBeVisible();await page.reload();
+  await expect(page.getByText(vendor)).toBeVisible();
   for(const route of ['garden','homeschool','tasks','calendar','setup/users']){
     await page.goto(fixture.url+'/#'+route);await page.waitForTimeout(500);
     await writeFile(join(output,`${route.replaceAll('/','-')}-${viewport.width}.txt`),await page.locator('body').innerText());

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LivestockPage } from "./LivestockPage";
 import { initializeContextAuthority } from "./contextModel";
 import { initializeSettingsAuthority } from "./settingsRegistry";
+import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
 
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -31,10 +32,52 @@ describe("Livestock list-first workspace", () => {
     expect(host.textContent).toContain("Choose livestock species to get started");
     expect(host.querySelector(".form-error")).toBeNull();
     expect(host.querySelector('a[href="#livestock/settings/species"]')).toBeTruthy();
-    const records = [...host.querySelectorAll("h2")].find((heading) => heading.textContent === "Animal records");
-    const groups = [...host.querySelectorAll("h2")].find((heading) => heading.textContent === "Groups and cohorts");
-    expect(records && groups && (records.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
-    expect(host.textContent).toContain("Add group");
-    expect(host.textContent).toContain("Add individual");
+    expect(host.querySelector("h1")?.textContent).toBe("Animals");
+    expect(host.textContent).toContain("Log care");
+    expect(host.textContent).toContain("Add animal");
+    expect(host.textContent).toContain("More for animals");
+    expect(host.textContent).toContain("Groups and cohorts");
+  });
+
+  it("opens a short add-animal sheet and keeps optional defaults in More details", async () => {
+    await act(async () => root.render(<LivestockPage />));
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add animal")!;
+    expect(add).toBeTruthy();
+    if (!add.disabled) {
+      await act(async () => add.click());
+      const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+      expect(dialog?.textContent).toContain("Add animal");
+      expect(dialog?.textContent).toContain("Kind of animal");
+      expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
+    } else {
+      expect(host.textContent).toContain("Choose livestock species to get started");
+    }
+  });
+
+  it("lists animals in one calm row and can open log care", async () => {
+    const animal: AnimalIdentity = { schemaVersion: 1, trackingMode: "individual", id: "animal-clover", name: "Clover", speciesId: "sheep", breedId: null, purposeIds: [], tag: "S-1", age: "2 years", sex: "Female", location: "East Paddock", weight: "128 lb", status: "Healthy", careRoutines: [] };
+    saveAnimalRecords([animal]);
+    await act(async () => root.render(<LivestockPage />));
+    expect(host.textContent).toContain("Clover");
+    const log = [...host.querySelectorAll("button")].find((button) => button.textContent === "Log care")!;
+    await act(async () => log.click());
+    expect(document.body.textContent).toContain("What did you do?");
+    expect(document.body.textContent).toContain("Checked");
+  });
+
+  it("keeps group creation on the short add sheet", async () => {
+    await act(async () => root.render(<LivestockPage />));
+    const add = [...host.querySelectorAll("button")].find((button) => button.textContent === "Add animal")!;
+    if (add.disabled) {
+      expect(host.textContent).toContain("Choose livestock species to get started");
+      return;
+    }
+    await act(async () => add.click());
+    const group = [...document.querySelectorAll("button")].find((button) => button.textContent === "A group")!;
+    await act(async () => group.click());
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    expect(dialog?.textContent).toContain("How many?");
+    expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
+    expect(dialog?.textContent).not.toContain("Add a herd, flock, or cohort");
   });
 });
