@@ -64,6 +64,25 @@ describe("Animal profile edit, status, and remove", () => {
     expect(loadAnimalRecords().find((animal) => animal.id === "animal-clover")?.name).toBe("Clover Mae");
   });
 
+  it("saves an edit when Enter submits the edit form", async () => {
+    await renderProfile();
+    const edit = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Edit"))!;
+    await act(async () => edit.click());
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']")!;
+    const form = dialog.querySelector("form")!;
+    const name = dialog.querySelector<HTMLInputElement>('input[aria-label="Animal name"]')!;
+    const save = [...dialog.querySelectorAll("button")].find((button) => button.textContent === "Save")!;
+    expect(form).toBeTruthy();
+    expect(save.getAttribute("type")).toBe("submit");
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "Clover Enter");
+      name.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => form.requestSubmit());
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(loadAnimalRecords().find((animal) => animal.id === "animal-clover")?.name).toBe("Clover Enter");
+  });
+
   it("changes lifecycle status from the profile", async () => {
     await renderProfile();
     const status = host.querySelector<HTMLSelectElement>('select[aria-label="Change status for Clover"]')!;

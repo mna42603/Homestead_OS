@@ -224,10 +224,12 @@ export function AnimalProfile() {
       <section className="animal-history"><div className="garden-panel-head"><div><h2>History</h2><p>{entries.length} records for {selected.name}</p></div></div>{entries.length ? entries.map((item) => <article key={item.id}><span>{item.kind === "Weight" ? <Scale /> : item.kind === "Health" ? <HeartPulse /> : item.kind === "Move" ? <MapPin /> : <Stethoscope />}</span><div><b>{item.kind}</b><small>{item.detail}</small></div><time>{item.date}</time></article>) : <p className="property-empty">No history yet. Add the first record above.</p>}</section>
     </> : <p className="property-empty">Select an animal to view its record.</p>}</section>
   </div>
-    {editing && canManage && selected && <AccessibleDialog titleId="animal-edit-title" onClose={() => setEditing(false)} openerRef={editTriggerRef} className="garden-modal calm-sheet animal-edit-sheet"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setEditing(false)}><X /></button>      <h2 id="animal-edit-title">Edit {selected.name}</h2>
+    {editing && canManage && selected && <AccessibleDialog titleId="animal-edit-title" onClose={() => setEditing(false)} openerRef={editTriggerRef} className="garden-modal calm-sheet animal-edit-sheet"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setEditing(false)}><X /></button>
+      <form onSubmit={(event) => { event.preventDefault(); saveEdit(); }}>
+      <h2 id="animal-edit-title">Edit {selected.name}</h2>
       {editError && <p ref={editErrorRef} className="form-error" role="alert" tabIndex={-1}>{editError}</p>}
       <div className="calm-sheet-fields">
-        <label>Name<input autoFocus aria-label="Animal name" value={editName} onChange={(event) => setEditName(event.target.value)} /></label>
+        <label>Name<input autoFocus data-autofocus aria-label="Animal name" value={editName} onChange={(event) => setEditName(event.target.value)} /></label>
         <label>Kind of animal<select aria-label="Animal species" value={editSpeciesId} onChange={(event) => setEditSpeciesId(event.target.value)}>{speciesChoices.map((item) => <option value={item.id} key={item.id}>{item.label}</option>)}</select></label>
         <label>Sex / gender<select aria-label="Animal sex" value={editSex} onChange={(event) => setEditSex(event.target.value)}>{sexOptions.map((option) => <option key={option}>{option}</option>)}</select></label>
         <label>Tag / identifier<input aria-label="Animal tag" value={editTag} onChange={(event) => setEditTag(event.target.value)} /></label>
@@ -236,11 +238,12 @@ export function AnimalProfile() {
         <label>Location<input aria-label="Animal location" value={editLocation} onChange={(event) => setEditLocation(event.target.value)} /></label>
         <label>Notes<textarea aria-label="Animal notes" value={editNotes} onChange={(event) => setEditNotes(event.target.value)} /></label>
       </div>
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setEditing(false)}>Cancel</button><button type="button" className="calm-primary primary" onClick={saveEdit}>Save</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setEditing(false)}>Cancel</button><button type="submit" className="calm-primary primary">Save</button></div>
+      </form>
     </AccessibleDialog>}
-    {removing && canManage && selected && <AccessibleDialog titleId="animal-remove-title" onClose={() => setRemoving(false)} openerRef={removeTriggerRef} className="garden-modal calm-sheet animal-remove-sheet"><button type="button" className="modal-close" aria-label="Close remove animal dialog" onClick={() => setRemoving(false)}><X /></button><h2 id="animal-remove-title">Remove {selected.name}?</h2>
-      <p>{visibleDependencies.length ? `${selected.name} has dependent records. Permanent deletion is disabled so history cannot be orphaned.` : `${selected.name} has no dependent records and may be permanently deleted after confirmation.`}</p>
-      <p>Linked photos and evidence stay with an archived record. Permanent deletion is blocked while documents remain attached.</p>
+    {removing && canManage && selected && <AccessibleDialog titleId="animal-remove-title" onClose={() => setRemoving(false)} openerRef={removeTriggerRef} className="garden-modal calm-sheet animal-remove-sheet"><button type="button" className="modal-close" aria-label="Close remove animal dialog" onClick={() => setRemoving(false)}><X /></button><h2 id="animal-remove-title" data-autofocus tabIndex={-1}>Remove {selected.name}?</h2>
+      <p>{visibleDependencies.length ? `${selected.name} has dependent records. Permanent deletion is disabled so history cannot be orphaned.` : documentCheckUnavailable ? `${selected.name} can be archived. Shared documents could not be checked, so archive this animal if photos or evidence may still be attached.` : `${selected.name} has no dependent records and may be permanently deleted after confirmation.`}</p>
+      {!documentCheckUnavailable && <p>Linked photos and evidence stay with an archived record. Permanent deletion is blocked while documents remain attached.</p>}
       {documentCheckUnavailable && <p role="status">Shared documents could not be checked. Archive this animal if photos or evidence may still be attached.</p>}
       {visibleDependencies.length > 0 && <ul className="animal-dependency-list">{visibleDependencies.map((item) => <li key={`${item.kind}:${item.id}`}>{item.kind === "Health records" ? item.label : `${item.kind}: ${item.label}`}</li>)}</ul>}
       {removeError && <p className="form-error" role="alert">{removeError}</p>}
