@@ -12,11 +12,16 @@ import {
   LIVESTOCK_HEALTH_KEY,
   LIVESTOCK_HISTORY_KEY,
   LIVESTOCK_MOVEMENTS_KEY,
+  LIVESTOCK_OFFSPRING_KEY,
   livestockStorage,
 } from "./livestockStorage";
 import type { ModuleRoutineMetadata } from "./moduleScheduleAdapters";
 import { policyPermissionFor } from "./authorizationPolicy";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
+import { listTasks } from "./taskRepository";
+import { allEvents } from "./eventRepository";
+import { localApiRequest } from "./localApi";
+import type { SharedDocument } from "./documentClient";
 
 export type PoultryIdentityFields = {
   flockId?: string;
@@ -62,6 +67,7 @@ export type AnimalLifecycleStatus = "active" | "sold" | "deceased" | "archived";
 export type AnimalHealthStatus = "Healthy" | "Watch";
 export type AnimalEditInput = { name: string; speciesId: string; sex: string; tag: string; notes?: string; status?: AnimalHealthStatus; lifecycleStatus?: AnimalLifecycleStatus; location?: string };
 export type AnimalDependency = { kind: string; id: string; label: string };
+export type LinkedAnimalDocument = Pick<SharedDocument, "id" | "fileName">;
 export type AnimalMutationResult = { ok: true; value: AnimalIdentity } | { ok: false; error: string };
 const lifecycleStatuses = new Set<AnimalLifecycleStatus>(["active", "sold", "deceased", "archived"]);
 export const animalLifecycleStatus = (animal: Pick<AnimalIdentity, "lifecycleStatus" | "archivedAt">): AnimalLifecycleStatus => animal.archivedAt || animal.lifecycleStatus === "archived" ? "archived" : animal.lifecycleStatus && lifecycleStatuses.has(animal.lifecycleStatus) ? animal.lifecycleStatus : "active";
@@ -309,6 +315,7 @@ function persistAnimals(animals: AnimalIdentity[], storage: Pick<Storage, "getIt
 export function inspectAnimalDependencies(
   animalId: string,
   storage: Pick<Storage, "getItem"> = livestockStorage,
+  linkedDocuments: LinkedAnimalDocument[] = [],
 ): AnimalDependency[] {
   const dependencies: AnimalDependency[] = [];
   for (const item of parsedArray(storage, LIVESTOCK_HISTORY_KEY) as Array<{ id?: string; animalId?: string; kind?: string; detail?: string }>) {
@@ -320,17 +327,35 @@ export function inspectAnimalDependencies(
   for (const item of parsedArray(storage, LIVESTOCK_BREEDING_KEY) as Array<{ id?: string; parentAnimalIds?: string[]; animalIds?: string[] }>) {
     if (item.parentAnimalIds?.includes(animalId) || item.animalIds?.includes(animalId)) dependencies.push({ kind: "Breeding", id: String(item.id ?? animalId), label: "Breeding record" });
   }
+  for (const item of parsedArray(storage, LIVESTOCK_OFFSPRING_KEY) as Array<{ id?: string; animalIds?: string[] }>) {
+    if (item.animalIds?.includes(animalId)) dependencies.push({ kind: "Offspring", id: String(item.id ?? animalId), label: "Offspring generation" });
+  }
   for (const item of parsedArray(storage, LIVESTOCK_MOVEMENTS_KEY) as Array<{ id?: string; subjectId?: string; kind?: string }>) {
     if (item.subjectId === animalId) dependencies.push({ kind: "Movement", id: String(item.id ?? animalId), label: item.kind || "Movement record" });
   }
-  const workStorage = typeof localStorage === "undefined" ? storage : localStorage;
-  for (const item of parsedArray(workStorage, "homestead.chores.v1") as Array<{ id?: string; title?: string; source?: string; sourceRecordId?: string }>) {
-    if (item.source === "livestock" && item.sourceRecordId === animalId) dependencies.push({ kind: "Task", id: String(item.id ?? animalId), label: item.title || "Linked task" });
+  for (const item of listTasks({})) {
+    if (item.source === "livestock" && item.sourceRecordId === animalId) dependencies.push({ kind: "Task", id: item.id, label: item.title || "Linked task" });
   }
-  for (const item of parsedArray(workStorage, "hearthland.calendar.events.v1") as Array<{ id?: string; title?: string; source?: string; sourceRecordId?: string }>) {
-    if (item.source === "livestock" && item.sourceRecordId === animalId) dependencies.push({ kind: "Calendar", id: String(item.id ?? animalId), label: item.title || "Linked event" });
+  for (const item of allEvents()) {
+    if (item.source === "livestock" && item.sourceRecordId === animalId) dependencies.push({ kind: "Calendar", id: item.id, label: item.title || "Linked event" });
+  }
+  for (const item of linkedDocuments) {
+    dependencies.push({ kind: "Document", id: item.id, label: item.fileName || "Linked document" });
   }
   return dependencies;
+}
+
+export async function listLinkedAnimalDocuments(animalId: string): Promise<LinkedAnimalDocument[]> {
+  const items = await localApiRequest<SharedDocument[]>(`/api/documents?owner=${encodeURIComponent("livestock")}&record_id=${encodeURIComponent(animalId)}`);
+  return Array.isArray(items) ? items.map((item) => ({ id: item.id, fileName: item.fileName })) : [];
+}
+
+export function visibleAnimalDependencies(dependencies: AnimalDependency[], canViewHealth: boolean): AnimalDependency[] {
+  if (canViewHealth) return dependencies;
+  const health = dependencies.filter((item) => item.kind === "Health");
+  const visible = dependencies.filter((item) => item.kind !== "Health");
+  if (health.length) visible.push({ kind: "Health records", id: "health-records", label: health.length === 1 ? "Health records" : `Health records (${health.length})` });
+  return visible;
 }
 
 export function updateIndividualAnimal(
@@ -413,12 +438,13 @@ export function removeAnimalRecord(
   existing: AnimalIdentity[] = loadAnimalRecords(),
   account: UserAccount | null = loadSessionAccount(),
   storage: Pick<Storage, "getItem" | "setItem"> = livestockStorage,
+  linkedDocuments: LinkedAnimalDocument[] = [],
 ): { ok: true; removedId: string } | { ok: false; error: string; dependencies?: AnimalDependency[] } {
   const denied = manageDenied(account); if (denied) return { ok: false, error: denied };
   if (!confirmed) return { ok: false, error: "Confirm permanent removal before deleting this animal record." };
   const current = existing.find((animal) => animal.id === animalId);
   if (!current) return { ok: false, error: "That animal record was not found." };
-  const dependencies = inspectAnimalDependencies(animalId, storage);
+  const dependencies = inspectAnimalDependencies(animalId, storage, linkedDocuments);
   if (dependencies.length) return { ok: false, error: "Dependent records prevent permanent deletion. Archive this animal instead.", dependencies };
   persistAnimals(existing.filter((animal) => animal.id !== animalId), storage);
   return { ok: true, removedId: animalId };

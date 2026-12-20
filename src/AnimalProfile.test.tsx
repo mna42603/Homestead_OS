@@ -136,6 +136,18 @@ describe("Animal profile edit, status, and remove", () => {
     expect(document.querySelector("[role='dialog']")).toBeNull();
   });
 
+  it("shows only a generic health-records label to managers without health permission", async () => {
+    const manager = { id: "employee:manager", username: "manager", display_name: "Livestock manager", role: "employee", birth_date: null, sex: null, color: "#345678", permissions: { livestock: "manage" }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(manager));
+    localStorage.setItem("homestead.livestock.health.v1", JSON.stringify([{ id: "health-1", kind: "medication", target: { type: "animal", ids: ["animal-clover"] } }]));
+    await renderProfile();
+    const remove = [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("Remove"))!;
+    await act(async () => remove.click());
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']")!;
+    expect(dialog.textContent).toContain("Health records");
+    expect(dialog.textContent).not.toContain("medication");
+  });
+
   it("hides edit, status, and remove controls from a restricted viewer", async () => {
     sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(viewer));
     await renderProfile();

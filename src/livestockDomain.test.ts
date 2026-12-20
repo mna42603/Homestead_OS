@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { initializeContextAuthority } from "./contextModel";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import { breedCatalog, purposeCatalog, speciesCatalog } from "./livestockCatalog";
 import {
   animalDisplayStatus,
@@ -9,6 +11,7 @@ import {
   enabledSpecies,
   inspectAnimalDependencies,
   inventoryLivestockMigration,
+  visibleAnimalDependencies,
   livestockAnimalCanManage,
   loadAnimalRecords,
   removeAnimalRecord,
@@ -122,5 +125,60 @@ describe("livestock catalog and identity foundation", () => {
     expect(updateIndividualAnimal("animal:dependent", { name: "Nope", speciesId: "chickens", sex: "Female", tag: "" }, loadAnimalRecords(localStorage), viewer, localStorage)).toMatchObject({ ok: false, error: expect.stringContaining("permission") });
     expect(archiveAnimalRecord("animal:dependent", loadAnimalRecords(localStorage), viewer, localStorage)).toMatchObject({ ok: false });
     expect(loadAnimalRecords(localStorage)[0]?.name).toBe("Pip");
+  });
+
+  it("detects authoritative linked tasks and calendar events when localStorage is stale", () => {
+    initializeContextAuthority(localStorage);
+    const hen: AnimalIdentity = {
+      schemaVersion: 1, trackingMode: "individual", id: "animal:authoritative", name: "Moss", speciesId: "chickens",
+      breedId: null, purposeIds: [], tag: "", age: "1 year", sex: "Female", location: "Coop", weight: "5 lb", status: "Healthy",
+    };
+    saveAnimalRecords([hen], localStorage);
+    localStorage.removeItem("homestead.chores.v1");
+    localStorage.removeItem("hearthland.calendar.events.v1");
+    const farmContextId = JSON.parse(localStorage.getItem("hearthland.context.registry.v1") || "{}").activeFarmContextId;
+    const readCollection = vi.spyOn(productionDataPlatform, "readCollection").mockImplementation((owner) => owner === "tasks" ? [{ id: "task-authoritative", title: "Check Moss", done: false, source: "livestock", sourceRecordId: "animal:authoritative", farmContextId }] : null);
+    const readSource = vi.spyOn(productionDataPlatform, "readSourceCollection").mockImplementation((owner) => owner === "calendar" ? [{ id: "event-authoritative", title: "Moss checkup", source: "livestock", sourceRecordId: "animal:authoritative", farmContextId }] : null);
+    try {
+      expect(inspectAnimalDependencies("animal:authoritative", localStorage)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ kind: "Task", label: "Check Moss" }),
+        expect.objectContaining({ kind: "Calendar", label: "Moss checkup" }),
+      ]));
+      expect(removeAnimalRecord("animal:authoritative", true, loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: false, error: expect.stringContaining("Archive") });
+    } finally {
+      readCollection.mockRestore();
+      readSource.mockRestore();
+    }
+  });
+
+  it("blocks permanent removal when an offspring generation still references the animal", () => {
+    const hen: AnimalIdentity = {
+      schemaVersion: 1, trackingMode: "individual", id: "animal:offspring", name: "Pip", speciesId: "chickens",
+      breedId: null, purposeIds: [], tag: "", age: "1 year", sex: "Female", location: "Coop", weight: "5 lb", status: "Healthy",
+    };
+    saveAnimalRecords([hen], localStorage);
+    localStorage.setItem("homestead.livestock.offspring.v1", JSON.stringify([{ id: "generation-1", animalIds: ["animal:offspring"] }]));
+    expect(inspectAnimalDependencies("animal:offspring", localStorage)).toEqual([expect.objectContaining({ kind: "Offspring", label: "Offspring generation" })]);
+    expect(removeAnimalRecord("animal:offspring", true, loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: false });
+  });
+
+  it("blocks permanent removal when linked livestock documents are present", () => {
+    const hen: AnimalIdentity = {
+      schemaVersion: 1, trackingMode: "individual", id: "animal:documented", name: "Pip", speciesId: "chickens",
+      breedId: null, purposeIds: [], tag: "", age: "1 year", sex: "Female", location: "Coop", weight: "5 lb", status: "Healthy",
+    };
+    saveAnimalRecords([hen], localStorage);
+    const documents = [{ id: "document:photo", fileName: "synthetic-hen.png" }];
+    expect(inspectAnimalDependencies("animal:documented", localStorage, documents)).toEqual([expect.objectContaining({ kind: "Document", label: "synthetic-hen.png" })]);
+    expect(removeAnimalRecord("animal:documented", true, loadAnimalRecords(localStorage), null, localStorage, documents)).toMatchObject({ ok: false });
+  });
+
+  it("hides health kinds from managers without livestock health permission", () => {
+    const dependencies = [{ kind: "Health", id: "health-1", label: "medication" }, { kind: "Task", id: "task-1", label: "Check water" }];
+    expect(visibleAnimalDependencies(dependencies, false)).toEqual([
+      { kind: "Task", id: "task-1", label: "Check water" },
+      { kind: "Health records", id: "health-records", label: "Health records" },
+    ]);
+    expect(visibleAnimalDependencies(dependencies, true)[0]).toMatchObject({ kind: "Health", label: "medication" });
   });
 });

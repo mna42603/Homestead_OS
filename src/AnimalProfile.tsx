@@ -11,10 +11,12 @@ import {
   enabledSpecies,
   inspectAnimalDependencies,
   isAnimalArchived,
+  listLinkedAnimalDocuments,
   livestockAnimalCanManage,
   loadAnimalRecords,
   originLabel,
   removeAnimalRecord,
+  visibleAnimalDependencies,
   restoreAnimalRecord,
   saveAnimalRecords,
   setAnimalLifecycleStatus,
@@ -28,6 +30,7 @@ import { LIVESTOCK_HISTORY_KEY, livestockStorage } from "./livestockStorage";
 import { upcomingLivestockWork } from "./livestockCareRoutines";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
 import { loadSessionAccount } from "./userAccounts";
+import { livestockHealthPermission } from "./livestockHealth";
 import { AccessibleDialog } from "./components/AccessibleDialog";
 import "./linkedLivestockWork.css";
 import "./property.css";
@@ -74,11 +77,15 @@ export function AnimalProfile() {
   const [editError, setEditError] = useState("");
   const [removeError, setRemoveError] = useState("");
   const [dependencies, setDependencies] = useState<AnimalDependency[]>([]);
+  const [documentCheckUnavailable, setDocumentCheckUnavailable] = useState(false);
   const [message, setMessage] = useState("");
   const editTriggerRef = useRef<HTMLButtonElement>(null);
   const removeTriggerRef = useRef<HTMLButtonElement>(null);
   const editErrorRef = useRef<HTMLParagraphElement>(null);
-  const canManage = livestockAnimalCanManage(loadSessionAccount());
+  const account = loadSessionAccount();
+  const canManage = livestockAnimalCanManage(account);
+  const canViewHealth = livestockHealthPermission(account, "view").allowed;
+  const visibleDependencies = visibleAnimalDependencies(dependencies, canViewHealth);
   const species = enabledSpecies();
   const selected = animals.find((animal) => animal.id === selectedId);
   const visibleAnimals = animals.filter((animal) => showArchived || !isAnimalArchived(animal) || animal.id === selectedId);
@@ -150,11 +157,24 @@ export function AnimalProfile() {
     refresh(result.value.id);
   }
 
+  async function loadRemoveDependencies(animalId: string) {
+    let documents: Array<{ id: string; fileName: string }> = [];
+    let unavailable = false;
+    try {
+      documents = await listLinkedAnimalDocuments(animalId);
+    } catch {
+      unavailable = true;
+    }
+    setDocumentCheckUnavailable(unavailable);
+    setDependencies(inspectAnimalDependencies(animalId, livestockStorage, documents));
+    return documents;
+  }
+
   function openRemove() {
     if (!selected || !canManage) return;
-    setDependencies(inspectAnimalDependencies(selected.id));
     setRemoveError("");
     setRemoving(true);
+    void loadRemoveDependencies(selected.id);
   }
 
   function archiveSelected() {
@@ -177,10 +197,11 @@ export function AnimalProfile() {
     refresh(result.value.id);
   }
 
-  function deleteSelected() {
+  async function deleteSelected() {
     if (!selected || !canManage) return;
-    const result = removeAnimalRecord(selected.id, true, animals);
-    if (!result.ok) { setDependencies(result.dependencies ?? inspectAnimalDependencies(selected.id)); setRemoveError(result.error); return; }
+    const documents = await loadRemoveDependencies(selected.id);
+    const result = removeAnimalRecord(selected.id, true, animals, loadSessionAccount(), livestockStorage, documents);
+    if (!result.ok) { setDependencies(result.dependencies ?? inspectAnimalDependencies(selected.id, livestockStorage, documents)); setRemoveError(result.error); return; }
     setRemoving(false);
     sessionStorage.removeItem("hearthland.open-animal");
     setMessage("Animal permanently removed.");
@@ -203,7 +224,7 @@ export function AnimalProfile() {
       <section className="animal-history"><div className="garden-panel-head"><div><h2>History</h2><p>{entries.length} records for {selected.name}</p></div></div>{entries.length ? entries.map((item) => <article key={item.id}><span>{item.kind === "Weight" ? <Scale /> : item.kind === "Health" ? <HeartPulse /> : item.kind === "Move" ? <MapPin /> : <Stethoscope />}</span><div><b>{item.kind}</b><small>{item.detail}</small></div><time>{item.date}</time></article>) : <p className="property-empty">No history yet. Add the first record above.</p>}</section>
     </> : <p className="property-empty">Select an animal to view its record.</p>}</section>
   </div>
-    {editing && selected && <AccessibleDialog titleId="animal-edit-title" onClose={() => setEditing(false)} openerRef={editTriggerRef} className="garden-modal calm-sheet animal-edit-sheet"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setEditing(false)}><X /></button>      <h2 id="animal-edit-title">Edit {selected.name}</h2>
+    {editing && canManage && selected && <AccessibleDialog titleId="animal-edit-title" onClose={() => setEditing(false)} openerRef={editTriggerRef} className="garden-modal calm-sheet animal-edit-sheet"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setEditing(false)}><X /></button>      <h2 id="animal-edit-title">Edit {selected.name}</h2>
       {editError && <p ref={editErrorRef} className="form-error" role="alert" tabIndex={-1}>{editError}</p>}
       <div className="calm-sheet-fields">
         <label>Name<input autoFocus aria-label="Animal name" value={editName} onChange={(event) => setEditName(event.target.value)} /></label>
@@ -217,11 +238,13 @@ export function AnimalProfile() {
       </div>
       <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setEditing(false)}>Cancel</button><button type="button" className="calm-primary primary" onClick={saveEdit}>Save</button></div>
     </AccessibleDialog>}
-    {removing && selected && <AccessibleDialog titleId="animal-remove-title" onClose={() => setRemoving(false)} openerRef={removeTriggerRef} className="garden-modal calm-sheet animal-remove-sheet"><button type="button" className="modal-close" aria-label="Close remove animal dialog" onClick={() => setRemoving(false)}><X /></button><h2 id="animal-remove-title">Remove {selected.name}?</h2>
-      <p>{dependencies.length ? `${selected.name} has dependent records. Permanent deletion is disabled so history cannot be orphaned.` : `${selected.name} has no dependent records and may be permanently deleted after confirmation.`}</p>
-      {dependencies.length > 0 && <ul className="animal-dependency-list">{dependencies.map((item) => <li key={`${item.kind}:${item.id}`}>{item.kind}: {item.label}</li>)}</ul>}
+    {removing && canManage && selected && <AccessibleDialog titleId="animal-remove-title" onClose={() => setRemoving(false)} openerRef={removeTriggerRef} className="garden-modal calm-sheet animal-remove-sheet"><button type="button" className="modal-close" aria-label="Close remove animal dialog" onClick={() => setRemoving(false)}><X /></button><h2 id="animal-remove-title">Remove {selected.name}?</h2>
+      <p>{visibleDependencies.length ? `${selected.name} has dependent records. Permanent deletion is disabled so history cannot be orphaned.` : `${selected.name} has no dependent records and may be permanently deleted after confirmation.`}</p>
+      <p>Linked photos and evidence stay with an archived record. Permanent deletion is blocked while documents remain attached.</p>
+      {documentCheckUnavailable && <p role="status">Shared documents could not be checked. Archive this animal if photos or evidence may still be attached.</p>}
+      {visibleDependencies.length > 0 && <ul className="animal-dependency-list">{visibleDependencies.map((item) => <li key={`${item.kind}:${item.id}`}>{item.kind === "Health records" ? item.label : `${item.kind}: ${item.label}`}</li>)}</ul>}
       {removeError && <p className="form-error" role="alert">{removeError}</p>}
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setRemoving(false)}>Cancel</button>{!isAnimalArchived(selected) && <button type="button" className="calm-secondary" aria-label={`Archive ${selected.name}`} onClick={archiveSelected}><Archive />Archive</button>}<button type="button" className="calm-secondary animal-delete" aria-label={`Delete permanently ${selected.name}`} disabled={dependencies.length > 0} onClick={deleteSelected}><Trash2 />Delete permanently</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setRemoving(false)}>Cancel</button>{!isAnimalArchived(selected) && <button type="button" className="calm-secondary" aria-label={`Archive ${selected.name}`} onClick={archiveSelected}><Archive />Archive</button>}<button type="button" className="calm-secondary animal-delete" aria-label={`Delete permanently ${selected.name}`} disabled={visibleDependencies.length > 0} onClick={() => void deleteSelected()}><Trash2 />Delete permanently</button></div>
     </AccessibleDialog>}
   </div>;
 }
