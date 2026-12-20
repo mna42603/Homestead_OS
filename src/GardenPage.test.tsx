@@ -12,12 +12,61 @@ function seedArea() {
   localStorage.setItem(LEGACY_GROWING_AREA_STORAGE_KEY, JSON.stringify([{ id: "demo-seed-growing-area", homesteadId: "demo", name: "Example Kitchen Beds", typeId: "wood-raised-bed", status: "active", dimensions: { length: 24, width: 4, depth: 12 }, quantity: 1, attributes: { "sun-exposure": "full-sun" }, userOverrides: {}, createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }]));
 }
 
+async function openPlanning() {
+  const disclosure = [...document.querySelectorAll("details")].find((item) => item.textContent?.includes("Beds, seasons"));
+  if (disclosure && !disclosure.open) await act(async () => disclosure.querySelector("summary")!.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  if (disclosure) disclosure.open = true;
+}
+
 describe("Garden growing-area lifecycle UI", () => {
+  it("shows the calm garden header and keeps planning tools reachable", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    expect(document.querySelector("h1")?.textContent).toBe("Garden");
+    expect(document.body.textContent).toContain("Plant something");
+    expect(document.body.textContent).toContain("Log note");
+    expect(document.body.textContent).toContain("What's growing");
+    await openPlanning();
+    expect(document.body.textContent).toContain("Add growing area");
+    await act(async () => root.unmount());
+  });
+
+  it("opens a short plant sheet with optional placement details collapsed", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const plant = [...document.querySelectorAll("button")].find((button) => button.textContent === "Plant something")!;
+    await act(async () => plant.click());
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    expect(dialog?.textContent).toContain("What are you planting?");
+    expect(dialog?.textContent).toContain("Where?");
+    expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
+    expect(dialog?.textContent).toContain("Placement");
+    expect(dialog?.textContent).toContain("Follow-on");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("closes the log note sheet with Escape", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const note = [...document.querySelectorAll("button")].find((button) => button.textContent === "Log note")!;
+    await act(async () => note.click());
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Which planting?");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
   it("replaces identical units with a mandatory named copy flow and a GPS map picker", async () => {
     seedArea();
     localStorage.setItem("hearthland.land.baseline.v1", JSON.stringify({ version: 1, center: { latitude: 33.12, longitude: -95.6, accuracyMeters: null, label: "Farm" }, bounds: { west: -95.7, south: 33.02, east: -95.5, north: 33.22 }, widthMiles: 1, imageUrl: "https://example.test/aerial.png", createdAt: "2026-07-19T00:00:00.000Z" }));
     const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
     await act(async () => root.render(<GardenPage />));
+    await openPlanning();
     for (const label of ["Planning season", "Last spring frost", "First fall frost"]) expect(document.querySelector(`button[aria-label="Help for ${label}"]`)).toBeTruthy();
     expect(document.body.textContent).not.toContain("Identical units");
     const copy = document.querySelector<HTMLButtonElement>('[data-feedback-id="garden.area-copy"]')!;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 const sources = [
   ["GardenPage.tsx", "Add growing area"],
-  ["PropertyPage.tsx", "Add asset"],
+  ["PropertyPage.tsx", "Add item"],
   ["TodoPage.tsx", "Create task"],
   ["CalendarPage.tsx", "Create event"],
 ];

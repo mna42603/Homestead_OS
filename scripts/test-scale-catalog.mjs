@@ -20,8 +20,9 @@ try {
   await page.addLocatorHandler(page.getByRole('dialog', { name: 'Create the right record' }), dialog => dialog.getByRole('button', { name: 'Skip', exact: true }).click());
   const fixture = JSON.parse(await (await import('node:fs/promises')).readFile(join(root, 'fixture.json'), 'utf8').then(text => text.replace(/^\uFEFF/, '')));
   await page.goto(fixture.url + '/#garden');
-  await expect(page.getByRole('heading', { name: 'Growing areas', exact: true })).toBeVisible({ timeout: 120000 });
+  await expect(page.getByRole('heading', { name: 'Garden', exact: true })).toBeVisible({ timeout: 120000 });
   assert.equal(requests.some(url => /public-plant-catalog|usda-plant-taxonomy/.test(url)), false);
+  await page.getByText('Beds, seasons & planning').click();
   await page.getByRole('button', { name: 'Plant library', exact: true }).click();
   await page.getByRole('button', { name: 'All plants & cover crops', exact: true }).click();
   const started = performance.now();
