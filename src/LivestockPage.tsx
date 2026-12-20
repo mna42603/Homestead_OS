@@ -376,7 +376,7 @@ export function LivestockPage() {
         </div></details>
       </div>
       {careError && <p className="form-error" role="alert">{careError}</p>}
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setLoggingCare(false)}>Cancel</button><button type="button" className="calm-primary" onClick={saveCare}>Save</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setLoggingCare(false)}>Cancel</button><button type="button" className="calm-primary primary" onClick={saveCare}>Save</button></div>
     </AccessibleDialog>}
     {adding && <AccessibleDialog titleId="livestock-animal-editor-title" onClose={() => setAdding(false)} openerRef={addIndividualTriggerRef} className="garden-modal calm-sheet"><button type="button" className="modal-close" aria-label="Close animal editor" onClick={() => setAdding(false)}><X /></button><h2 id="livestock-animal-editor-title">Add animal</h2>
       <div className="calm-choice" role="group" aria-label="One animal or a group"><button type="button" aria-pressed={addKind === "individual"} onClick={() => setAddKind("individual")}>One animal</button><button type="button" aria-pressed={addKind === "group"} onClick={() => { setAddKind("group"); setGroupName(name); setGroupSpeciesId(speciesId || species[0]?.id || ""); }}>A group</button></div>

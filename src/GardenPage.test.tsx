@@ -44,6 +44,20 @@ describe("Garden growing-area lifecycle UI", () => {
     expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
     expect(dialog?.textContent).toContain("Placement");
     expect(dialog?.textContent).toContain("Follow-on");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("closes the log note sheet with Escape", async () => {
+    seedArea();
+    const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+    await act(async () => root.render(<GardenPage />));
+    const note = [...document.querySelectorAll("button")].find((button) => button.textContent === "Log note")!;
+    await act(async () => note.click());
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Which planting?");
+    await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(document.querySelector("[role='dialog']")).toBeNull();
     await act(async () => root.unmount());
   });
 

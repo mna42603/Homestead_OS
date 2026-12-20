@@ -77,6 +77,8 @@ export function GardenPage() {
   const gardenFormRef = useRef<HTMLFormElement | null>(null);
   const plantTriggerRef = useRef<HTMLButtonElement | null>(null);
   const noteTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const plantFormRef = useRef<HTMLFormElement | null>(null);
+  const noteFormRef = useRef<HTMLFormElement | null>(null);
   const planningDisclosureRef = useRef<HTMLDetailsElement | null>(null);
   const [recordsTick, setRecordsTick] = useState(0);
   const [gardenFilter, setGardenFilter] = useState<"growing" | "coming" | "beds">("growing");
@@ -199,6 +201,8 @@ export function GardenPage() {
   useModalSurface(Boolean(mode), () => setMode(null), gardenFormRef);
   useModalSurface(Boolean(copyTarget), () => setCopyTarget(null), copyDialogRef);
   useModalSurface(Boolean(removeTarget), () => setRemoveTarget(null), removeDialogRef);
+  useModalSurface(plantingOpen, () => setPlantingOpen(false), plantFormRef, plantTriggerRef);
+  useModalSurface(noteOpen, () => setNoteOpen(false), noteFormRef, noteTriggerRef);
 
   if (showPlantLibrary) return <PlantLibrary onBack={() => setShowPlantLibrary(false)} />;
   const activeAreas = areas.filter((area) => area.status !== "archived");
@@ -284,7 +288,7 @@ export function GardenPage() {
       <div className="calm-list">{comingUp.length ? comingUp.map(({ plan, stage }) => <article className="calm-row" key={stage.id}><span className="calm-icon"><Sprout /></span><span><b>{stage.label}</b><small>{cropDisplayName(plan.cropId)} · {stage.selectedDate}</small></span><span className="calm-status">Soon</span></article>) : <p className="calm-empty">No garden tasks are coming up.</p>}</div>
     </section>}
     {gardenFilter === "beds" && <section className="calm-section"><h2>Beds</h2><div className="calm-list">{activeAreas.map((area) => <button type="button" className="calm-row" key={area.id} onClick={() => setSelectedId(area.id)}><span className="calm-icon"><Sprout /></span><span><b>{area.name}</b><small>{agricultureRegistry.typeById.get(area.typeId)?.name ?? "Bed"}</small></span><span className="calm-status">{area.status}</span></button>)}</div></section>}
-    {plantingOpen && createPortal(<div className="modal-backdrop garden-modal-backdrop" onMouseDown={() => setPlantingOpen(false)}><form className="garden-modal calm-sheet" role="dialog" aria-modal="true" aria-labelledby="garden-plant-title" onSubmit={(event) => { event.preventDefault(); savePlanting(); }} onMouseDown={(event) => event.stopPropagation()}><button type="button" className={controlClass("icon") + " modal-close"} aria-label="Close plant sheet" onClick={() => setPlantingOpen(false)}><X /></button><h2 id="garden-plant-title">Plant something</h2>
+    {plantingOpen && createPortal(<div className="modal-backdrop garden-modal-backdrop" onMouseDown={() => setPlantingOpen(false)}><form ref={plantFormRef} className="garden-modal calm-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="garden-plant-title" onSubmit={(event) => { event.preventDefault(); savePlanting(); }} onMouseDown={(event) => event.stopPropagation()}><button type="button" className={controlClass("icon") + " modal-close"} aria-label="Close plant sheet" onClick={() => setPlantingOpen(false)}><X /></button><h2 id="garden-plant-title">Plant something</h2>
       <div className="calm-sheet-fields">
         <label>What are you planting?<select value={plantCropId} onChange={(event) => { setPlantCropId(event.target.value); setPlantVarietyId(""); setPlantMethodId(""); }}>{agricultureRegistry.crops.map((crop) => <option value={crop.id} key={crop.id}>{crop.name}</option>)}</select></label>
         <label>Where?<select value={plantAreaId} onChange={(event) => setPlantAreaId(event.target.value)}><option value="">Choose a bed</option>{activeAreas.map((area) => <option value={area.id} key={area.id}>{area.name}</option>)}</select></label>
@@ -302,9 +306,9 @@ export function GardenPage() {
         </div></details>
       </div>
       {plantError && <p className="form-error" role="alert">{plantError}</p>}
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setPlantingOpen(false)}>Cancel</button><button className="calm-primary" disabled={!plantCropId || !plantAreaId}>Save</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setPlantingOpen(false)}>Cancel</button><button className="calm-primary primary" disabled={!plantCropId || !plantAreaId}>Save</button></div>
     </form></div>, document.body)}
-    {noteOpen && createPortal(<div className="modal-backdrop garden-modal-backdrop" onMouseDown={() => setNoteOpen(false)}><form className="garden-modal calm-sheet" role="dialog" aria-modal="true" aria-labelledby="garden-note-title" onSubmit={(event) => { event.preventDefault(); saveNote(); }} onMouseDown={(event) => event.stopPropagation()}><button type="button" className={controlClass("icon") + " modal-close"} aria-label="Close note sheet" onClick={() => setNoteOpen(false)}><X /></button><h2 id="garden-note-title">Log note</h2>
+    {noteOpen && createPortal(<div className="modal-backdrop garden-modal-backdrop" onMouseDown={() => setNoteOpen(false)}><form ref={noteFormRef} className="garden-modal calm-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-labelledby="garden-note-title" onSubmit={(event) => { event.preventDefault(); saveNote(); }} onMouseDown={(event) => event.stopPropagation()}><button type="button" className={controlClass("icon") + " modal-close"} aria-label="Close note sheet" onClick={() => setNoteOpen(false)}><X /></button><h2 id="garden-note-title">Log note</h2>
       <div className="calm-sheet-fields">
         <label>Which planting?<select value={notePlacementId} onChange={(event) => setNotePlacementId(event.target.value)}><option value="">Choose a planting</option>{growingPlacements.map((placement) => <option value={placement.id} key={placement.id}>{cropDisplayName(placement.cropId)} · {areas.find((area) => area.id === placement.growingAreaId)?.name ?? "Bed"}</option>)}</select></label>
         <label>Note<textarea value={noteText} onChange={(event) => setNoteText(event.target.value)} /></label>
@@ -316,7 +320,7 @@ export function GardenPage() {
         </div></details>
       </div>
       {noteError && <p className="form-error" role="alert">{noteError}</p>}
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setNoteOpen(false)}>Cancel</button><button className="calm-primary">Save</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setNoteOpen(false)}>Cancel</button><button className="calm-primary primary">Save</button></div>
     </form></div>, document.body)}
     <details ref={planningDisclosureRef} className="calm-disclosure">
       <summary>Beds, seasons &amp; planning<small>Beds, frost dates, crop timing, pests</small></summary>

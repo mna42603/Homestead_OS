@@ -123,10 +123,15 @@
   border: 0.0625rem solid #8a7a5c;
 }
 
+.calm-module .calm-row > span:nth-child(2) {
+  min-width: 0;
+}
+
 .calm-module .calm-row b,
 .calm-module .calm-row small {
   display: block;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
   letter-spacing: 0;
   text-transform: none;
 }
@@ -191,8 +196,26 @@
 }
 
 .calm-sheet {
+  box-sizing: border-box;
+  width: min(100%, calc(100vw - 1.5rem));
+  max-width: 100%;
   max-height: min(90vh, 48rem);
   overflow: auto;
+  overflow-x: hidden;
+}
+
+.calm-sheet,
+.calm-sheet-fields,
+.calm-sheet-fields > *,
+.calm-sheet fieldset,
+.calm-sheet label,
+.calm-sheet select,
+.calm-sheet textarea,
+.calm-sheet input,
+.calm-sheet details {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .calm-sheet .modal-actions {
@@ -205,6 +228,7 @@
 .calm-sheet .form-grid,
 .calm-sheet-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -221,6 +245,9 @@
 .calm-sheet-fields input,
 .calm-sheet-fields select,
 .calm-sheet-fields textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.75rem;
   border: 0.0625rem solid #8a7a5c;
   border-radius: 0.5rem;
@@ -228,6 +255,13 @@
   background: #fffdf8;
   color: #2d261e;
   font-size: 1rem;
+}
+
+.calm-sheet .modal-actions button.calm-primary,
+.calm-sheet .modal-actions button.primary {
+  background: #2f4f3e;
+  color: #fffdf8;
+  border-color: #2f4f3e;
 }
 
 .calm-choice {
@@ -259,7 +293,7 @@
   background: #f6f1e7;
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 28rem) {
   .calm-module .page-title {
     align-items: stretch;
   }
@@ -270,5 +304,30 @@
 
   .calm-actions button {
     flex: 1 1 8rem;
+  }
+
+  .calm-module .calm-row,
+  .calm-module .animal-row.calm-row,
+  .calm-module .group-row.calm-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "icon name"
+      "icon status";
+    align-items: start;
+  }
+
+  .calm-module .calm-row .calm-icon {
+    grid-area: icon;
+  }
+
+  .calm-module .calm-row > span:nth-child(2) {
+    grid-area: name;
+  }
+
+  .calm-module .calm-status,
+  .calm-module .status-pill {
+    grid-area: status;
+    justify-self: start;
+    white-space: normal;
   }
 }

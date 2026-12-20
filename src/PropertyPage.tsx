@@ -266,7 +266,7 @@ export function PropertyPage() {
       {duplicates.length > 0 && <div className="duplicate-warning"><b>Possible duplicate receipt</b>{duplicates.map((item) => <small key={item}>{item}</small>)}</div>}
       {status && <p className="property-status">{processing && <LoaderCircle />}{status}</p>}
       {error && <p className="form-error">{error}</p>}
-      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setAddingExpense(false)}>Cancel</button><button data-process-action className="calm-primary save-expense" disabled={processing}>{processing ? "Processing receipt…" : "Save"}</button></div>
+      <div className="modal-actions"><button type="button" className="calm-secondary" onClick={() => setAddingExpense(false)}>Cancel</button><button data-process-action className="calm-primary primary save-expense" disabled={processing}>{processing ? "Processing receipt…" : "Save"}</button></div>
     </form></div>, document.body)}
     {addingAsset && financialAccess && createPortal(<div className="modal-backdrop" onMouseDown={() => setAddingAsset(false)}><form ref={assetDialogRef} className="modal asset-modal calm-sheet" role="dialog" aria-modal="true" aria-label="Add item" tabIndex={-1} onSubmit={addAsset} onMouseDown={(event) => event.stopPropagation()}>
       <button className="modal-close" type="button" aria-label="Close asset editor" onClick={() => setAddingAsset(false)}><X /></button>
