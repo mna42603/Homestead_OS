@@ -80,4 +80,17 @@ describe("Livestock list-first workspace", () => {
     expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
     expect(dialog?.textContent).not.toContain("Add a herd, flock, or cohort");
   });
+
+  it("hides archived animals until Show archived is selected", async () => {
+    const animal: AnimalIdentity = { schemaVersion: 1, trackingMode: "individual", id: "animal-clover", name: "Clover", speciesId: "sheep", breedId: null, purposeIds: [], tag: "S-1", age: "2 years", sex: "Female", location: "East Paddock", weight: "128 lb", status: "Healthy", careRoutines: [] };
+    saveAnimalRecords([animal, { ...animal, id: "animal-archived", name: "Retired hen", lifecycleStatus: "archived", archivedAt: "2026-12-01T00:00:00.000Z" }]);
+    await act(async () => root.render(<LivestockPage />));
+    const list = host.querySelector('[aria-label="Animals and flocks"]');
+    expect(list?.textContent).toContain("Clover");
+    expect(list?.textContent).not.toContain("Retired hen");
+    const showArchived = [...host.querySelectorAll("label")].find((label) => label.textContent?.includes("Show archived"))?.querySelector("input");
+    expect(showArchived).toBeTruthy();
+    await act(async () => showArchived!.click());
+    expect(host.querySelector('[aria-label="Animals and flocks"]')?.textContent).toContain("Retired hen");
+  });
 });

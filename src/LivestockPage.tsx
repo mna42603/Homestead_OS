@@ -8,9 +8,11 @@ import { AccessibleDialog } from "./components/AccessibleDialog";
 import { synchronizeLivestockRecord } from "./moduleScheduleAdapters";
 import {
   animalBreedLabel,
+  animalDisplayStatus,
   animalSpeciesLabel,
   enabledSpecies,
   inventoryLivestockMigration,
+  isAnimalArchived,
   loadAnimalRecords,
   saveAnimalRecords,
   createIndividualAnimal,
@@ -45,6 +47,7 @@ export type Animal = AnimalIdentity;
 import { controlClass } from "./controlSystem";
 import "./livestockHaven.css";
 import "./calmModule.css";
+import "./animalProfile.css";
 import { bulkIdentificationQueue, createBulkAcquisition, markBulkIdentificationProgress } from "./livestockBulkIntake";
 import { livestockHealthPermission } from "./livestockHealth";
 import { loadSessionAccount } from "./userAccounts";
@@ -66,6 +69,7 @@ export function LivestockPage() {
   const conflicts = [...migration.flatMap((item) => item.conflicts), ...(migrationResult?.conflicts ?? [])].filter((item, index, all) => all.findIndex((candidate) => candidate.sourceKey === item.sourceKey && candidate.recordId === item.recordId && candidate.code === item.code) === index);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState(false);
   const addIndividualTriggerRef = useRef<HTMLButtonElement>(null);
   const logCareTriggerRef = useRef<HTMLButtonElement>(null);
@@ -172,6 +176,7 @@ export function LivestockPage() {
     });
   }, [animals, species]);
   const visible = useMemo(() => animals.filter((animal) => {
+    if (!showArchived && isAnimalArchived(animal)) return false;
     const matchesSpecies = !filter || animal.speciesId === filter;
     const haystack = [
       animal.name,
@@ -180,20 +185,20 @@ export function LivestockPage() {
       animalBreedLabel(animal),
     ].join(" ").toLowerCase();
     return matchesSpecies && haystack.includes(query.toLowerCase());
-  }), [animals, filter, query]);
+  }), [animals, filter, query, showArchived]);
   const visibleGroups = useMemo(() => groups.filter((group) => {
     if (group.status === "merged" || group.status === "closed") return false;
     const composition = currentGroupComposition(group.id, adjustments);
     const matchesSpecies = !filter || composition.some((item) => item.speciesId === filter) || group.composition.some((item) => item.speciesId === filter);
     return matchesSpecies && group.name.toLowerCase().includes(query.toLowerCase());
   }), [groups, adjustments, filter, query]);
-  const watchingCount = animals.filter((animal) => animal.status !== "Healthy").length + groups.filter((group) => group.status === "treatment" || group.status === "quarantine").length;
+  const watchingCount = animals.filter((animal) => !isAnimalArchived(animal) && (animal.status !== "Healthy" || animalDisplayStatus(animal) !== "Healthy")).length + groups.filter((group) => group.status === "treatment" || group.status === "quarantine").length;
   const breeds = breedsForSpecies(speciesId);
   const groupBreeds = breedsForSpecies(groupSpeciesId);
   const selectedGroup = groups.find((group) => group.id === actionGroupId) ?? null;
   const selectedComposition = selectedGroup ? currentGroupComposition(selectedGroup.id, adjustments) : [];
   const reconciliation = reconcileLivestock(groups, adjustments, animals);
-  const animalTotal = reconciliation.total;
+  const animalTotal = reconciliation.groupTotal + animals.filter((animal) => !isAnimalArchived(animal)).length;
 
   function refreshGroups() {
     const nextGroups = loadLivestockGroups();
@@ -314,6 +319,7 @@ export function LivestockPage() {
     <section className="page-title"><div><span className="eyebrow">LIVESTOCK</span><h1>Animals</h1><p className="calm-summary">{animalTotal} animal{animalTotal === 1 ? "" : "s"}{watchingCount ? ` · ${watchingCount} needs a look` : ""}</p></div><div className="calm-actions"><button ref={logCareTriggerRef} type="button" className="calm-primary" onClick={() => openLogCare()}>Log care</button><button ref={addIndividualTriggerRef} aria-label="Add individual livestock record" type="button" className="calm-secondary" disabled={!species.length} onClick={() => { setAddKind("individual"); setSpeciesId(species[0]?.id ?? ""); resetIndividual(); resetBulkGroup(); setGroupSpeciesId(species[0]?.id ?? ""); setAdding(true); }}>Add animal</button></div></section>
     {!species.length && <section className="livestock-onboarding" role="status"><h2>Choose livestock species to get started</h2><p>Animal records stay readable. Enable at least one species in Livestock settings before adding a group or individual.</p><a className="primary" href="#livestock/settings/species">Open Livestock settings</a></section>}
     {species.length > 0 && <div className="calm-pills livestock-species-chips" role="group" aria-label="Filter animal records by species"><button type="button" aria-pressed={!filter} onClick={() => setFilter("")}>All</button>{allFilterSpecies.map((item) => <button type="button" key={item.id} aria-pressed={filter === item.id} onClick={() => setFilter(item.id)}>{item.label}</button>)}</div>}
+    {animals.some(isAnimalArchived) && <label className="animal-archive-toggle"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} /> Show archived</label>}
     {migrationResult && (migrationResult.migratedAnimals + migrationResult.migratedGroups) > 0 && <p role="status">Migrated {migrationResult.migratedAnimals} Poultry animal{migrationResult.migratedAnimals === 1 ? "" : "s"} and {migrationResult.migratedGroups} flock{migrationResult.migratedGroups === 1 ? "" : "s"}. Legacy source records were preserved.</p>}
     {conflicts.length > 0 && <aside className="form-error" role="alert"><AlertTriangle /> {conflicts.length} legacy record conflict{conflicts.length === 1 ? "" : "s"} need review before migration. No source record was changed.</aside>}
     <section className="calm-list livestock-records-first" aria-label="Animals and flocks">
@@ -321,7 +327,7 @@ export function LivestockPage() {
       {visible.map((animal) => <button type="button" className="calm-row animal-row animal-row-link" key={animal.id} aria-label={`Open ${animal.name} animal record`} onClick={() => { sessionStorage.setItem("hearthland.open-animal", animal.id); window.location.hash = "animal-profile"; }}>
         <span className={"calm-icon animal-avatar " + (animal.speciesId ?? "review")}>{animal.name[0]}</span>
         <span><b>{animal.name}</b><small>{animalSpeciesLabel(animal)} · {animal.location || "No location yet"}</small></span>
-        <span className={"calm-status status-pill " + animal.status.toLowerCase()}>{animal.status}</span>
+        <span className={"calm-status status-pill " + animalDisplayStatus(animal).toLowerCase()}>{animalDisplayStatus(animal)}</span>
       </button>)}
       {visibleGroups.map((group) => {
         const count = currentGroupCount(group.id, adjustments);
