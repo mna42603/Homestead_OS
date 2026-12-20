@@ -3,11 +3,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { breedCatalog, purposeCatalog, speciesCatalog } from "./livestockCatalog";
 import {
+  animalDisplayStatus,
   animalSpeciesLabel,
+  archiveAnimalRecord,
   enabledSpecies,
+  inspectAnimalDependencies,
   inventoryLivestockMigration,
+  livestockAnimalCanManage,
   loadAnimalRecords,
+  removeAnimalRecord,
+  restoreAnimalRecord,
   saveAnimalRecords,
+  setAnimalLifecycleStatus,
+  updateIndividualAnimal,
   type AnimalIdentity,
 } from "./livestockDomain";
 import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
@@ -81,5 +89,38 @@ describe("livestock catalog and identity foundation", () => {
     delete goat.poultry;
     saveAnimalRecords([chicken, goat], localStorage);
     expect(loadAnimalRecords(localStorage)).toEqual([chicken, goat]);
+  });
+
+  it("renames an animal, changes status, archives, restores, and removes unused records", () => {
+    const hen: AnimalIdentity = {
+      schemaVersion: 1, trackingMode: "individual", id: "animal:clover", name: "Clover", speciesId: "chickens",
+      breedId: null, purposeIds: [], tag: "C-1", age: "1 year", sex: "Female", location: "Coop", weight: "6 lb", status: "Healthy",
+    };
+    saveAnimalRecords([hen], localStorage);
+    const renamed = updateIndividualAnimal("animal:clover", { name: "Clover Mae", speciesId: "chickens", sex: "Female", tag: "C-9", notes: "Calm hen", status: "Watch", lifecycleStatus: "active", location: "North coop" }, loadAnimalRecords(localStorage), null, localStorage);
+    expect(renamed).toMatchObject({ ok: true, value: { id: "animal:clover", name: "Clover Mae", tag: "C-9", status: "Watch", intakeNotes: "Calm hen", location: "North coop", weight: "6 lb" } });
+    expect(setAnimalLifecycleStatus("animal:clover", "sold", loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: true, value: { lifecycleStatus: "sold" } });
+    expect(animalDisplayStatus(loadAnimalRecords(localStorage)[0])).toBe("Sold");
+    expect(archiveAnimalRecord("animal:clover", loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: true, value: { lifecycleStatus: "archived" } });
+    expect(restoreAnimalRecord("animal:clover", loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: true, value: { lifecycleStatus: "active", archivedAt: null } });
+    expect(removeAnimalRecord("animal:clover", false, loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: false });
+    expect(removeAnimalRecord("animal:clover", true, loadAnimalRecords(localStorage), null, localStorage)).toEqual({ ok: true, removedId: "animal:clover" });
+    expect(loadAnimalRecords(localStorage)).toEqual([]);
+  });
+
+  it("blocks permanent removal when dependent history exists and denies restricted viewers", () => {
+    const hen: AnimalIdentity = {
+      schemaVersion: 1, trackingMode: "individual", id: "animal:dependent", name: "Pip", speciesId: "chickens",
+      breedId: null, purposeIds: [], tag: "", age: "1 year", sex: "Female", location: "Coop", weight: "5 lb", status: "Healthy",
+    };
+    saveAnimalRecords([hen], localStorage);
+    localStorage.setItem("homestead.livestock.history.v1", JSON.stringify([{ id: "hist-1", animalId: "animal:dependent", kind: "Note", date: "2026-12-01", detail: "Checked water" }]));
+    expect(inspectAnimalDependencies("animal:dependent", localStorage)).toEqual([expect.objectContaining({ kind: "History", label: "Checked water" })]);
+    expect(removeAnimalRecord("animal:dependent", true, loadAnimalRecords(localStorage), null, localStorage)).toMatchObject({ ok: false, error: expect.stringContaining("Archive") });
+    const viewer = { id: "employee:1", username: "worker", display_name: "Worker", role: "employee" as const, birth_date: null, sex: null, color: "#345678", permissions: { livestock: "view" as const }, active: true, created_at: "2026-01-01", updated_at: "2026-01-01" };
+    expect(livestockAnimalCanManage(viewer)).toBe(false);
+    expect(updateIndividualAnimal("animal:dependent", { name: "Nope", speciesId: "chickens", sex: "Female", tag: "" }, loadAnimalRecords(localStorage), viewer, localStorage)).toMatchObject({ ok: false, error: expect.stringContaining("permission") });
+    expect(archiveAnimalRecord("animal:dependent", loadAnimalRecords(localStorage), viewer, localStorage)).toMatchObject({ ok: false });
+    expect(loadAnimalRecords(localStorage)[0]?.name).toBe("Pip");
   });
 });
