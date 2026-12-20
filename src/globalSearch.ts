@@ -10,6 +10,8 @@ import { navigationEligibility } from "./navigationEligibility";
 import { listTasks } from "./taskRepository";
 import { listAssets } from "./assetStorage";
 import type { UserAccount } from "./userAccounts";
+import type { DataOwner } from "./dataPlatform";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 
 export type GlobalSearchModule = "module.tasks" | "module.calendar" | "module.setup" | "module.livestock" | "module.garden" | "module.property";
 export type GlobalSearchRecordType = "task" | "calendar-event" | "participant" | "animal" | "livestock-group" | "livestock-record" | "growing-area" | "garden-plan" | "placement" | "garden-observation" | "property-location" | "asset" | "maintenance-plan" | "maintenance-history";
@@ -57,6 +59,31 @@ function score(item: GlobalSearchResult, query: string) {
   if (item.keywords.some((keyword) => lower(keyword).startsWith(normalized))) return 3;
   if (words.every((word) => lower(item.keywords.join(" ")).includes(word))) return 4;
   return Number.POSITIVE_INFINITY;
+}
+
+export const globalSearchOwners: readonly DataOwner[] = ["identity", "tasks", "calendar", "scheduling", "livestock", "garden", "property", "accounting"];
+export const globalSearchStoreEvents = ["hearthland-data-owner-change", "hearthland-task-change", "hearthland-calendar-change", "hearthland-schedule-change", "hearthland-garden-records-change", "hearthland-assets-change", "hearthland-land-change", "hearthland-maintenance-change", "hearthland-identity-change"] as const;
+
+export async function ensureGlobalSearchReady() {
+  if (productionDataPlatform.state !== "authoritative" && productionDataPlatform.state !== "blocked") return;
+  await Promise.all(globalSearchOwners.map((owner) => productionDataPlatform.ensureOwner(owner)));
+}
+
+async function readSearchAfterHydration(query: string, account: UserAccount | null, filter: GlobalSearchFilter, recentIds: readonly string[]) {
+  try {
+    return searchGlobalRecords(query, account, filter, recentIds);
+  } catch (reason) {
+    if (reason instanceof Promise) {
+      await reason;
+      return searchGlobalRecords(query, account, filter, recentIds);
+    }
+    throw reason;
+  }
+}
+
+export async function searchGlobalRecordsWhenReady(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): Promise<GlobalSearchState> {
+  await ensureGlobalSearchReady();
+  return readSearchAfterHydration(query, account, filter, recentIds);
 }
 
 export function searchGlobalRecords(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): GlobalSearchState {
