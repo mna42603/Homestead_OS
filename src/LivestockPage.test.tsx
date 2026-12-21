@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LivestockPage } from "./LivestockPage";
 import { initializeContextAuthority } from "./contextModel";
-import { initializeSettingsAuthority } from "./settingsRegistry";
+import { initializeSettingsAuthority, updateSettingsConfiguration } from "./settingsRegistry";
 import { saveAnimalRecords, type AnimalIdentity } from "./livestockDomain";
 
 let host: HTMLDivElement;
@@ -79,6 +79,25 @@ describe("Livestock list-first workspace", () => {
     expect(dialog?.textContent).toContain("How many?");
     expect(dialog?.querySelector("details")?.hasAttribute("open")).toBe(false);
     expect(dialog?.textContent).not.toContain("Add a herd, flock, or cohort");
+  });
+
+  it("opens the add-animal sheet with a dedicated header, scrolling body, and purpose checkboxes", async () => {
+    const owner = { id: "qa-owner", username: "qa", display_name: "QA Owner", role: "owner" as const, active: true, permissions: { "*": "manage" as const }, birth_date: null, sex: null, color: "#345678", created_at: "2026-09-15", updated_at: "2026-09-15" };
+    sessionStorage.setItem("hearthland.auth.account.v1", JSON.stringify(owner));
+    updateSettingsConfiguration({ capabilities: { "capability.enabled-species": { enabled: true, value: ["chickens"] }, "capability.production-purposes": { enabled: true, value: ["meat", "eggs", "breeding"] } } });
+    await act(async () => root.render(<LivestockPage />));
+    const add = [...host.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === "Add individual livestock record")!;
+    expect(add.disabled).toBe(false);
+    await act(async () => add.click());
+    const dialog = document.querySelector<HTMLElement>("[role='dialog']");
+    expect(dialog?.classList.contains("livestock-entry-sheet")).toBe(true);
+    expect(dialog?.querySelector(".livestock-entry-header h2")?.textContent).toBe("Add animal");
+    expect(dialog?.querySelector(".livestock-entry-body")).toBeTruthy();
+    expect(dialog?.querySelector(".livestock-entry-footer")?.textContent).toContain("Save and add another");
+    await act(async () => (dialog!.querySelector("details.livestock-editor-advanced") as HTMLDetailsElement).open = true);
+    const purposes = dialog?.querySelector(".livestock-purpose-choices");
+    expect(purposes?.textContent).toContain("Meat");
+    expect(purposes?.querySelectorAll("input[type='checkbox']").length).toBe(3);
   });
 
   it("hides archived animals until Show archived is selected", async () => {
