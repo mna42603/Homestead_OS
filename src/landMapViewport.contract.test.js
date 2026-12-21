@@ -10,6 +10,7 @@ describe("land map mobile viewport", () => {
   it("gives the inline canvas a definite size and fills it with cover framing", () => {
     expect(map).toContain("height:min(62vh,28rem)");
     expect(map).toContain("min-height:22.5rem");
+    expect(map).toContain("width:100%;max-width:100%;min-width:0;aspect-ratio:14/9;background:#d9ddd7");
     expect(frame).toContain("width: max(100cqw, 155.555556cqh)");
     expect(frame).toContain("height: max(100cqh, 64.285714cqw)");
     expect(map).toContain(".north-indicator{position:absolute;z-index:8;left:9px;bottom:28px");

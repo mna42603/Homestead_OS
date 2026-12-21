@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const profile = { name: "Browser QA Homestead", postalCode: "78624", interests: ["garden", "livestock", "property"], practices: { animals: [], garden: [], property: [] } };
 const viewports = [
   { name: "desktop", width: 1280, height: 800, largeText: false },
+  { name: "desktop-200", width: 1280, height: 800, largeText: true },
   { name: "phone", width: 390, height: 844, largeText: false },
   { name: "phone-200", width: 390, height: 844, largeText: true },
 ] as const;
@@ -186,6 +187,9 @@ test.describe("livestock entry modal and property map", () => {
       expect(frameBox).toBeTruthy();
       expect(canvasBox!.width).toBeGreaterThan(200);
       expect(canvasBox!.height).toBeGreaterThan(200);
+      expect(canvasBox!.x).toBeGreaterThanOrEqual(-1);
+      expect(canvasBox!.x + canvasBox!.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(imageBox!.width).toBeGreaterThan(100);
       expect(imageBox!.height).toBeGreaterThan(100);
       expect(frameBox!.width + 4).toBeGreaterThanOrEqual(canvasBox!.width);
