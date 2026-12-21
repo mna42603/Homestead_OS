@@ -11,6 +11,8 @@ describe("module Settings responsive layout contract", () => {
     expect(stylesheet).toContain(".settings-readiness-group h3{font-size:15px;line-height:1.35}");
     expect(stylesheet).toContain(".settings-readiness-cue{flex:none;color:var(--primary,#2f5d50);font-weight:700;white-space:nowrap}");
     expect(stylesheet).toContain(".module-settings-configuration h2:focus-visible");
-    expect(stylesheet).toContain("scroll-margin-top:96px");
+    expect(stylesheet).toContain("scroll-margin-top:9.5rem");
+    expect(stylesheet).toContain(".module-settings-configuration h2{scroll-margin-top:9.5rem}");
+    expect(stylesheet).toContain(".settings-readiness-cue{font-size:0.95rem;line-height:1.35}");
   });
 });

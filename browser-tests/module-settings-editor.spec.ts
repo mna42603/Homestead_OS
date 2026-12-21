@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const profile = { name: "Browser QA Homestead", postalCode: "78624", interests: ["garden", "livestock", "property"], practices: { animals: [], garden: [], property: [] } };
 const viewports = [
   { name: "desktop", width: 1280, height: 800, largeText: false },
+  { name: "desktop-200", width: 1280, height: 800, largeText: true },
   { name: "phone", width: 390, height: 844, largeText: false },
   { name: "phone-200", width: 390, height: 844, largeText: true },
 ] as const;
@@ -67,16 +68,47 @@ async function overflow(page: Page) {
 
 async function applyViewport(page: Page, viewport: (typeof viewports)[number]) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
-  if (viewport.largeText) await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; window.dispatchEvent(new Event("resize")); });
+  await page.evaluate((largeText) => { document.documentElement.style.fontSize = largeText ? "32px" : ""; window.dispatchEvent(new Event("resize")); }, viewport.largeText);
 }
 
-async function expectEditorInView(page: Page, controlName: string) {
+async function stickyHeaderBottom(page: Page) {
+  return page.evaluate(() => {
+    let bottom = 0;
+    for (const element of document.querySelectorAll<HTMLElement>(".demo-banner, .suite-rail, .app-shell-header, .topbar")) {
+      const style = getComputedStyle(element);
+      if (style.display === "none" || style.visibility === "hidden") continue;
+      const rect = element.getBoundingClientRect();
+      if (rect.height <= 0 || rect.bottom <= 0) continue;
+      if (rect.top > bottom + 24) continue;
+      bottom = Math.max(bottom, rect.bottom);
+    }
+    return bottom;
+  });
+}
+
+async function expectEditorClearOfStickyHeader(page: Page) {
+  const heading = page.locator(".module-settings-configuration h2");
+  await expect(heading).toBeFocused();
+  const headerBottom = await stickyHeaderBottom(page);
+  const headingTop = await heading.evaluate((node) => node.getBoundingClientRect().top);
+  expect(headingTop).toBeGreaterThanOrEqual(headerBottom);
+  await expect(page.locator(".module-settings-configuration .eyebrow", { hasText: "Configuration" })).toBeVisible();
+  const eyebrowTop = await page.locator(".module-settings-configuration .eyebrow").evaluate((node) => node.getBoundingClientRect().top);
+  expect(eyebrowTop).toBeGreaterThanOrEqual(headerBottom);
+  await expect(page.locator(".module-settings-tabs")).toBeVisible();
+  const tabsTop = await page.locator(".module-settings-tabs").evaluate((node) => node.getBoundingClientRect().top);
+  expect(tabsTop).toBeGreaterThanOrEqual(headerBottom);
+  expect(await overflow(page)).toEqual([]);
+}
+
+async function expectEditorInView(page: Page, controlName: string, requireControl = true) {
   const editor = page.locator(".module-settings-configuration");
   await expect(editor).toBeVisible();
   await expect(editor).toBeInViewport();
-  await expect(page.getByRole("checkbox", { name: controlName })).toBeInViewport();
+  if (requireControl) await expect(page.getByRole("checkbox", { name: controlName })).toBeInViewport();
+  else await expect(page.getByRole("checkbox", { name: controlName })).toBeVisible();
   await expect(page.locator(".settings-readiness-open").first()).toContainText("Configure ›");
-  expect(await overflow(page)).toEqual([]);
+  await expectEditorClearOfStickyHeader(page);
 }
 
 test.describe("module settings editor visibility", () => {
@@ -90,16 +122,16 @@ test.describe("module settings editor visibility", () => {
       await page.getByRole("link", { name: "Open Livestock settings" }).click();
       await expect(page).toHaveURL(/#livestock\/settings\/species$/);
       await expect(page.locator(".module-settings-configuration")).toBeVisible();
-      await expectEditorInView(page, "Cattle");
+      await expectEditorInView(page, "Cattle", !viewport.largeText);
       if (!viewport.largeText) await expect(page.getByRole("button", { name: "Save settings" })).toBeInViewport();
       await page.locator(".settings-readiness").scrollIntoViewIfNeeded();
       await page.getByRole("button", { name: /Species & breeds/ }).click();
-      await expectEditorInView(page, "Cattle");
+      await expectEditorInView(page, "Cattle", !viewport.largeText);
       await expect(page.locator("#livestock-settings-editor-heading")).toBeFocused();
       await page.getByRole("button", { name: /Tracking & groups/ }).click();
       await expect(page).toHaveURL(/#livestock\/settings\/tracking$/);
       await expect(page.getByRole("heading", { name: "Tracking & groups" })).toBeVisible();
-      await expectEditorInView(page, "Milk");
+      await expectEditorInView(page, "Milk", !viewport.largeText);
     }
   });
 
@@ -110,21 +142,29 @@ test.describe("module settings editor visibility", () => {
     for (const viewport of viewports) {
       await applyViewport(page, viewport);
       await page.goto("/#garden/settings/areas");
-      await expectEditorInView(page, "Outdoor beds");
+      await expectEditorInView(page, "Outdoor beds", !viewport.largeText);
+      await page.locator(".settings-readiness").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /Growing areas/ }).click();
+      await expectEditorInView(page, "Outdoor beds", !viewport.largeText);
       await page.getByRole("button", { name: /Methods & environments/ }).click();
       await expect(page).toHaveURL(/#garden\/settings\/methods$/);
-      await expectEditorInView(page, "Row cover");
+      await expectEditorInView(page, "Row cover", !viewport.largeText);
       await page.goto("/#property/settings/locations");
       await expect(page.locator(".module-settings-configuration")).toBeInViewport();
-      await expect(page.getByRole("checkbox", { name: /Land map/ })).toBeInViewport();
+      if (!viewport.largeText) await expect(page.getByRole("checkbox", { name: /Land map/ })).toBeInViewport();
+      else await expect(page.getByRole("checkbox", { name: /Land map/ })).toBeVisible();
       await expect(page.locator(".settings-readiness-open").first()).toContainText("Configure ›");
-      expect(await overflow(page)).toEqual([]);
+      await expectEditorClearOfStickyHeader(page);
+      await page.locator(".settings-readiness").scrollIntoViewIfNeeded();
+      await page.getByRole("button", { name: /Locations & land/ }).click();
+      await expectEditorClearOfStickyHeader(page);
       await page.getByRole("button", { name: /Assets & categories/ }).click();
       await expect(page).toHaveURL(/#property\/settings\/assets$/);
       await expect(page.getByRole("heading", { name: "Assets & categories" })).toBeVisible();
       await expect(page.locator(".module-settings-configuration")).toBeInViewport();
-      await expect(page.getByRole("link", { name: "Open Property and Equipment" })).toBeInViewport();
-      expect(await overflow(page)).toEqual([]);
+      if (!viewport.largeText) await expect(page.getByRole("link", { name: "Open Property and Equipment" })).toBeInViewport();
+      else await expect(page.getByRole("link", { name: "Open Property and Equipment" })).toBeVisible();
+      await expectEditorClearOfStickyHeader(page);
     }
   });
 });

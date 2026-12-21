@@ -81,10 +81,27 @@ function issuesForScope(issues: WorkflowIssue[], scope?: SettingsWorkflowScope) 
   return issues.filter((item) => capabilityPaths.has(item.path) || scopeValidationPaths[scope].includes(item.path));
 }
 
+function stickyHeaderBottom() {
+  if (typeof document === "undefined") return 0;
+  let bottom = 0;
+  for (const element of document.querySelectorAll<HTMLElement>(".demo-banner, .suite-rail, .app-shell-header, .topbar")) {
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.height <= 0 || rect.bottom <= 0) continue;
+    if (rect.top > bottom + 24) continue;
+    bottom = Math.max(bottom, rect.bottom);
+  }
+  return bottom;
+}
+
 function revealModuleSettingsEditor(heading: HTMLElement | null) {
   if (!heading) return;
+  const panel = heading.closest<HTMLElement>(".module-settings-configuration") ?? heading;
   heading.focus({ preventScroll: true });
-  heading.scrollIntoView?.({ block: "start", inline: "nearest", behavior: "auto" });
+  const offset = Math.max(0, stickyHeaderBottom() + 16);
+  const top = Math.max(0, panel.getBoundingClientRect().top + window.scrollY - offset);
+  window.scrollTo({ top, left: 0, behavior: "auto" });
 }
 
 export function SettingsWorkflows({ scope, section, onSectionChange, autoSave = false }: { autoSave?: boolean; scope?: SettingsWorkflowScope; section?: ModuleSettingsSection; onSectionChange?: (section: string) => void }) {
