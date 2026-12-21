@@ -7,6 +7,7 @@ Status: implemented and validated on the cumulative branch.
 Garden, Livestock, and Property & Equipment use module-scoped hash routes with a shared readiness header, grouped readiness rows, one focused tab panel, and one primary completion action only after a section is opened.
 
 - Deep links include `#garden/settings/areas`, `#livestock/settings/species`, and `#property/settings/receipts`.
+- When a section editor is open, the configuration panel and Save settings render above the Readiness overview, and each overview row shows a Configure › action. Deep links and overview-row clicks move focus to the editor heading.
 - Livestock starts with `Choose species`; Garden starts with `Choose growing method`; Property starts with `Configure locations`.
 - Optional readiness can be marked Not needed or Do later, then restored without deleting settings, records, or history.
 - Property Assets and Receipts tabs link to the existing Property authority; no duplicate record store or form is created.

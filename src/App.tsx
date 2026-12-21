@@ -150,6 +150,16 @@ export function shouldFocusRouteContent(previousRoute: string | null, nextRoute:
   return previousScope !== nextScope;
 }
 
+export function deferredPageKey(route: string): string {
+  const scoped = moduleSettingsRoute(route);
+  return scoped ? `${scoped.scope}/settings` : route;
+}
+
+export function shouldScrollRouteToTop(previousRoute: string | null, nextRoute: string): boolean {
+  if (!shouldFocusRouteContent(previousRoute, nextRoute)) return false;
+  return !moduleSettingsRoute(nextRoute)?.section;
+}
+
 export function matchingNavigationDestinations(items: NavigationEligibility[], query: string): NavigationEligibility[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   return normalizedQuery ? items.filter((item) => item.allowed && item.label.toLocaleLowerCase().includes(normalizedQuery)) : [];
@@ -324,7 +334,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
   useEffect(() => {
-    if (shouldFocusRouteContent(previousRouteRef.current, route)) {
+    if (shouldScrollRouteToTop(previousRouteRef.current, route)) {
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       contentRef.current?.focus({ preventScroll: true });
     }
@@ -513,7 +523,7 @@ export function App() {
           {!appRuntime.isDemo && productionDataPlatform.compatibilityFallback && <p className="form-error operational-error" role="status">Browser-only compatibility mode: changes stay in this browser and are not saved to the farm database.</p>}
           {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
           {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
-          <DeferredPage key={route} owners={pageDataOwners(route)}>
+          <DeferredPage key={deferredPageKey(route)} owners={pageDataOwners(route)}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
