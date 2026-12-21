@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, isPrimaryNavigationRouteActive, isPropertyWorkspaceRoute, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldShowStartup } from './App';
+import { countRemaining, deferredPageKey, isPrimaryNavigationRouteActive, isPropertyWorkspaceRoute, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldScrollRouteToTop, shouldShowStartup } from './App';
 import type { NavigationEligibility } from './navigationEligibility';
 import { parseChores } from './choreStorage';
 
@@ -108,6 +108,17 @@ describe('route focus synchronization', () => {
     expect(shouldFocusRouteContent(null, 'livestock/settings/species')).toBe(true);
     expect(shouldFocusRouteContent('overview', 'garden')).toBe(true);
     expect(shouldFocusRouteContent('livestock/settings', 'livestock/settings/species')).toBe(false);
+  });
+  it('keeps module Settings mounted across section hashes and leaves editor focus in charge of section deep links', () => {
+    expect(deferredPageKey('livestock/settings/species')).toBe('livestock/settings');
+    expect(deferredPageKey('livestock/settings/tracking')).toBe('livestock/settings');
+    expect(deferredPageKey('garden/settings/areas')).toBe('garden/settings');
+    expect(deferredPageKey('property/settings/locations')).toBe('property/settings');
+    expect(deferredPageKey('livestock')).toBe('livestock');
+    expect(shouldScrollRouteToTop(null, 'livestock/settings/species')).toBe(false);
+    expect(shouldScrollRouteToTop('livestock', 'livestock/settings/species')).toBe(false);
+    expect(shouldScrollRouteToTop('overview', 'garden/settings')).toBe(true);
+    expect(shouldScrollRouteToTop('livestock/settings', 'livestock/settings/species')).toBe(false);
   });
 });
 
