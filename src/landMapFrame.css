@@ -7,8 +7,8 @@
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(100cqw, 155.555556cqh);
-  height: min(100cqh, 64.285714cqw);
+  width: max(100cqw, 155.555556cqh);
+  height: max(100cqh, 64.285714cqw);
   overflow: hidden;
   transform: translate(-50%, -50%);
   background: #d9ddd7;
@@ -21,6 +21,17 @@
 
 .landmap-frame .landmap-layer > img {
   object-fit: fill;
+}
+
+.landmap-frame .landmap-layer > img.landmap-detail {
+  inset: auto;
+  object-fit: fill;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.landmap-frame .landmap-layer > svg {
+  z-index: 2;
 }
 
 .landmap-toolbar select {
