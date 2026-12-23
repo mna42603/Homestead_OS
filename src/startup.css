@@ -41,18 +41,20 @@
 
 .startup-reconnect .startup-card {
   box-sizing: border-box;
-  width: min(460px, 100%);
+  width: min(28.75rem, 100%);
   max-width: 100%;
   min-width: 0;
 }
 
 .startup-reconnect .startup-card h1 {
   font-size: clamp(1.6rem, 6vw, 2.375rem);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .startup-reconnect .startup-card p {
-  overflow-wrap: anywhere;
+  color: #4f5c55;
+  overflow-wrap: break-word;
   line-height: 1.5;
 }
 

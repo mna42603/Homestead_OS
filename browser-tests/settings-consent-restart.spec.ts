@@ -29,6 +29,8 @@ async function overflow(page: Page) {
 async function applyViewport(page: Page, viewport: (typeof viewports)[number]) {
   await page.setViewportSize({ width: viewport.width, height: viewport.height });
   await page.evaluate((largeText) => { document.documentElement.style.fontSize = largeText ? "32px" : ""; window.dispatchEvent(new Event("resize")); }, viewport.largeText);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Page.setFontSizes", { fontSizes: { standard: viewport.largeText ? 32 : 16, fixed: viewport.largeText ? 32 : 13 } });
 }
 
 async function seedSession(page: Page) {
@@ -163,6 +165,27 @@ test.describe("settings and consent restart protection", () => {
       const box = await retry.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      const headingLines = await page.getByRole("heading", { name: "Reconnecting" }).evaluate((heading) => {
+        const range = document.createRange();
+        range.selectNodeContents(heading);
+        return range.getClientRects().length;
+      });
+      expect(headingLines).toBe(1);
+      const contrast = await page.locator(".startup-reconnect .startup-card p").evaluate((paragraph) => {
+        const parse = (value: string) => value.match(/\d+(\.\d+)?/g)?.slice(0, 3).map(Number) ?? [0, 0, 0];
+        const luminance = (rgb: number[]) => {
+          const channel = rgb.map((part) => {
+            const value = part / 255;
+            return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+          });
+          return 0.2126 * channel[0] + 0.7152 * channel[1] + 0.0722 * channel[2];
+        };
+        const style = getComputedStyle(paragraph);
+        const lighter = Math.max(luminance(parse(style.color)), luminance(parse(getComputedStyle(paragraph.parentElement!).backgroundColor)));
+        const darker = Math.min(luminance(parse(style.color)), luminance(parse(getComputedStyle(paragraph.parentElement!).backgroundColor)));
+        return (lighter + 0.05) / (darker + 0.05);
+      });
+      expect(contrast).toBeGreaterThanOrEqual(4.5);
     }
 
     await page.unroute("**/api/**");
