@@ -7,6 +7,7 @@ import { LocalApiError } from "./localApi";
 import {
   COMPATIBILITY_FALLBACK_KEY,
   isLocalApiUnreachable,
+  isTransientBackendFailure,
   shouldSkipFallbackReimport,
 } from "./startupCompatibility";
 
@@ -25,6 +26,15 @@ describe("startup compatibility fallback", () => {
     expect(isLocalApiUnreachable(new LocalApiError("The local service returned an unexpected response.", undefined, "invalid-response"))).toBe(false);
     expect(isLocalApiUnreachable(new LocalApiError("The local service did not respond.", undefined, "timeout"))).toBe(false);
     expect(isLocalApiUnreachable(new DOMException("The request was cancelled.", "AbortError"))).toBe(false);
+  });
+
+  it("treats restart downtime, timeouts, and 5xx responses as transient backend failures", () => {
+    expect(isTransientBackendFailure(new TypeError("Failed to fetch"))).toBe(true);
+    expect(isTransientBackendFailure(new LocalApiError("offline"))).toBe(true);
+    expect(isTransientBackendFailure(new LocalApiError("unavailable", 503))).toBe(true);
+    expect(isTransientBackendFailure(new LocalApiError("The local service did not respond.", undefined, "timeout"))).toBe(true);
+    expect(isTransientBackendFailure(new LocalApiError("nope", 401))).toBe(false);
+    expect(isTransientBackendFailure(new LocalApiError("nope", 403))).toBe(false);
   });
 
   it("skips fallback reimport when an authoritative retired ledger already exists", async () => {
