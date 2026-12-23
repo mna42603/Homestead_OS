@@ -12,8 +12,11 @@ import { initializeSettingsAuthority, loadSettings, SETTINGS_STORAGE_KEY } from 
 import { loadSessionAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { hasPendingLocalMutations } from "./localApi";
-import { isLocalApiUnreachable } from "./startupCompatibility";
+import { isTransientBackendFailure } from "./startupCompatibility";
 import { StartupRecovery } from "./StartupRecovery";
+import { StartupReconnect } from "./StartupReconnect";
+import { migrateBrowserConsentsIfNeeded, resetProviderConsentCache } from "./providerConsent";
+import { activeFarmContextId } from "./contextModel";
 import "./styles.css";
 import "./startup.css";
 import "./themeFonts.css";
@@ -29,6 +32,7 @@ import "./gardenHavenLayout.css";
 export function mountApplication(root: Root) {
   const demoStorage = appRuntime.isDemo ? installDemoStorage() : null;
   let startupFailure = "";
+  let reconnecting = false;
   if (appRuntime.isDemo) installDemoNetworkIsolation(
     window as unknown as Record<string, unknown>,
     true,
@@ -39,7 +43,9 @@ export function mountApplication(root: Root) {
   function render() {
     root.render(
       <React.StrictMode>
-        {!demoStorage && !loadSessionAccount() ? <UserAccountsPage /> : startupFailure
+        {!demoStorage && !loadSessionAccount() ? <UserAccountsPage /> : reconnecting
+          ? <StartupReconnect retry={start} />
+          : startupFailure
           ? <StartupRecovery error={startupFailure} retry={start} />
           : demoStorage ? <DemoExperience storage={demoStorage}><App /></DemoExperience> : <Suspense fallback={<main role="status">Loading this page’s records...</main>}><App /></Suspense>}
       </React.StrictMode>,
@@ -48,6 +54,7 @@ export function mountApplication(root: Root) {
 
   async function start() {
     startupFailure = "";
+    reconnecting = false;
     try {
       if (appRuntime.isDemo) {
         initializeContextAuthority(localStorage);
@@ -63,14 +70,23 @@ export function mountApplication(root: Root) {
         // Hydrate the authenticated scope before rendering or reading browser snapshots.
         try {
           await productionDataPlatform.start(localStorage);
+          const account = loadSessionAccount();
+          await migrateBrowserConsentsIfNeeded(localStorage, undefined, {
+            actorId: account?.id ?? "local-owner",
+            farmContextId: activeFarmContextId(localStorage),
+          });
         } catch (error) {
-          if (!isLocalApiUnreachable(error)) throw error;
-          productionDataPlatform.fallbackToCompatibility(error instanceof Error ? error.message : String(error), localStorage);
+          if (!isTransientBackendFailure(error)) throw error;
+          resetProviderConsentCache();
+          reconnecting = true;
         }
       }
     } catch (error) {
       if (!loadSessionAccount()) window.location.hash = "#setup/users";
-      else startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
+      else if (isTransientBackendFailure(error)) {
+        resetProviderConsentCache();
+        reconnecting = true;
+      } else startupFailure = error instanceof Error ? error.message : "Startup data could not be verified.";
     }
     render();
   }
