@@ -95,6 +95,7 @@ struct RecordQuery {
     asset_id: Option<String>,
     location_id: Option<String>,
     maintenance_only: Option<bool>,
+    search: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -675,6 +676,7 @@ async fn list_records(
     }
     work_filter.append(&mut sql);
     work_queries::append_filters(&query, &mut sql);
+    work_queries::append_search(&query, &mut sql)?;
     work_scope::append_visibility(&state, &actor, &farm, query.owner.as_deref(), &mut sql).await?;
     sql.push(" AND status = ")
         .push_bind(status)
@@ -702,7 +704,13 @@ async fn list_records(
         items,
         next_cursor,
         limit,
-        coverage: if query.work_view.is_some() || query.record_type.is_some() {
+        coverage: if query.work_view.is_some()
+            || query.record_type.is_some()
+            || query
+                .search
+                .as_deref()
+                .is_some_and(|value| !value.trim().is_empty())
+        {
             "filtered"
         } else {
             "owner"

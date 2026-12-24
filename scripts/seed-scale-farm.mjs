@@ -70,7 +70,7 @@ await flush();
 assert.equal(count, inspection.databaseRecords);
 assert.equal(observations, scaleProfiles[profile].observations);
 let attachmentBytes = 0, documents = 0;
-for (const document of farmDocuments(profile, farmContextId)) {
+for (const document of farmDocuments(profile)) {
   const linkedRecord = [farmContextId, document.owner, 'homestead.livestock.animals.full', document.recordId].map(encodeURIComponent).join(':');
   const result = await api('/api/documents', { id: document.id, owner: document.owner, recordId: linkedRecord, fileName: document.fileName, mediaType: document.mediaType, contentBase64: document.bytes.toString('base64'), privacyClass: document.privacyClass, category: document.category, safeCaption: document.safeCaption, sourceDate: document.sourceDate }, 201);
   assert.equal(result.contentHash, createHash('sha256').update(document.bytes).digest('hex'));

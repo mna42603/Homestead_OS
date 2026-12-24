@@ -170,6 +170,7 @@ export function CalendarPage() {
   const tasks = taskPage.items.filter(
     (t) => !workforce || !viewer || canParticipantViewTask(t, viewer),
   );
+  const overdueTasks = tasks.filter((task) => task.dueDate && task.dueDate < windowDates.fromDate && !task.done && !task.archived && task.status !== "completed" && task.status !== "cancelled");
   const schedules = productionDataPlatform.isOwnerReady("scheduling") ? activeSchedules(loadSchedule()) : [];
   const animals = useMemo(() => productionDataPlatform.isOwnerReady("livestock") ? loadAnimalRecords() : [], [moduleRevision]);
   const areas = useMemo(() => productionDataPlatform.isOwnerReady("garden") && productionDataPlatform.canReadOwner("garden") ? loadGrowingAreas() : [], [moduleRevision]);
@@ -415,6 +416,7 @@ export function CalendarPage() {
   return (
     <section className={tabletView ? "calendar-page calendar-tablet" : "calendar-page"}>
       <WorkPageControls page={taskPage} label="scheduled tasks"/><WorkPageControls page={eventPage} label="events"/>
+      {overdueTasks.length > 0 && <section className="calendar-overdue" aria-label="Unfinished overdue work"><h2>Unfinished overdue work</h2><p>These unfinished tasks stay visible even when their due dates are older than this week.</p><ul>{overdueTasks.map((task) => <li key={task.id}><button type="button" onClick={(event) => void openDisplay({ key: `task:${task.id}`, kind: "task", id: task.id, title: task.title, date: task.dueDate, time: task.dueTime, categoryId: task.categoryId, participantIds: task.assigneeIds, done: task.done, generated: task.generated, locationName: taskWorkLabel(task).locationName, maintenance: task.source === "property" && Boolean(task.sourceRoutineId?.startsWith("maintenance-plan:")) }, event.currentTarget)}>{task.title} · overdue since {task.dueDate}</button></li>)}</ul></section>}
       {tabletView ? <SecondScreen days={days} items={all} participants={participants} person={participantFilter} onPerson={setParticipantFilter} onWeek={offset => setWeek(current => { const next = new Date(current); next.setDate(next.getDate() + offset * 7); return next; })} onToday={() => setWeek(startOfCalendarWeek(new Date(), weekStart))} onOpen={openDisplay} onCreate={(event, date) => { openCreate(event); setDraft(current => ({ ...current, startDate: date })); }} onExit={() => setTabletView(false)} onFullScreen={toggleFullScreen} fullScreen={fullScreen}/> : <>
       <section className="page-title">
         <div>

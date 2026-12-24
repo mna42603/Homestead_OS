@@ -19,6 +19,7 @@ vi.mock("./maintenanceStorage", () => ({ listMaintenanceHistory: () => [], listM
 import type { UserAccount } from "./userAccounts";
 const owner = { id: "owner", role: "owner" } as UserAccount;
 import { productionDataPlatform } from "./dataPlatformRuntime";
+import type { DataPage } from "./dataPlatform";
 import { ensureGlobalSearchReady, globalSearchOwners, globalSearchProviders, searchGlobalRecords, searchGlobalRecordsWhenReady } from "./globalSearch";
 
 describe("global search providers", () => {
@@ -46,6 +47,7 @@ describe("global search providers", () => {
   it("hydrates search owners before the first query so a pasted search can see loaded records", async () => {
     const ensure = vi.spyOn(productionDataPlatform, "ensureOwner").mockResolvedValue();
     const state = vi.spyOn(productionDataPlatform, "state", "get").mockReturnValue("authoritative");
+    const paged = vi.spyOn(productionDataPlatform, "usesPagedWork", "get").mockReturnValue(false);
     try {
       await ensureGlobalSearchReady();
       expect(ensure.mock.calls.map(([owner]) => owner)).toEqual([...globalSearchOwners]);
@@ -53,6 +55,32 @@ describe("global search providers", () => {
     } finally {
       ensure.mockRestore();
       state.mockRestore();
+      paged.mockRestore();
+    }
+  });
+
+  it("searches current work through bounded pages without hydrating Task or Calendar history", async () => {
+    const ensure = vi.spyOn(productionDataPlatform, "ensureOwner").mockResolvedValue();
+    const state = vi.spyOn(productionDataPlatform, "state", "get").mockReturnValue("authoritative");
+    const paged = vi.spyOn(productionDataPlatform, "usesPagedWork", "get").mockReturnValue(true);
+    const search = vi.spyOn(productionDataPlatform, "searchRecords").mockImplementation(async ({ owner }) => ({
+      items: owner === "tasks"
+        ? [{ id: "task-feed", owner: "tasks", payload: { id: "task-feed", title: "Feed hens", dueDate: "2026-07-26", detail: "North coop", done: false, categoryId: "care", source: "manual", assigneeIds: ["participant:owner"] } }]
+        : [{ id: "event-feed", owner: "calendar", payload: { id: "event-feed", title: "Feed hens", startDate: "2026-07-27", location: "North coop", description: "Morning check", categoryId: "care", source: "manual", participantIds: [] } }],
+      nextCursor: null,
+      limit: 30,
+      coverage: "filtered",
+    } as DataPage));
+    try {
+      await ensureGlobalSearchReady();
+      expect(ensure.mock.calls.map(([owner]) => owner)).toEqual(["identity", "livestock", "garden", "property", "accounting"]);
+      await expect(searchGlobalRecordsWhenReady("Feed hens", owner)).resolves.toMatchObject({ results: [{ id: "event-feed" }, { id: "task-feed" }] });
+      expect(search.mock.calls.map(([input]) => input.owner)).toEqual(["tasks", "calendar"]);
+    } finally {
+      ensure.mockRestore();
+      state.mockRestore();
+      paged.mockRestore();
+      search.mockRestore();
     }
   });
 });

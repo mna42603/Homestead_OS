@@ -21,19 +21,22 @@ db = sqlite3.connect('file:' + (root / 'Data/homestead.db').as_posix() + '?mode=
 farm = db.execute('SELECT farm_context_id FROM data_records LIMIT 1').fetchone()[0]
 current = "COALESCE(json_extract(payload_json, '$.archived'), 0) = 0 AND COALESCE(json_extract(payload_json, '$.status'), CASE WHEN json_extract(payload_json, '$.done') = 1 THEN 'completed' ELSE 'open' END) NOT IN ('completed', 'cancelled', 'archived')"
 calendar = "COALESCE(json_extract(payload_json, '$.archived'), 0) = 0 AND json_extract(payload_json, '$.startDate') <= ? AND (COALESCE(json_extract(payload_json, '$.recurrence'), 'none') <> 'none' OR MAX(COALESCE(json_extract(payload_json, '$.startDate'), ''), COALESCE(json_extract(payload_json, '$.endDate'), '')) >= ?)"
+calendar_tasks = "COALESCE(json_extract(payload_json, '$.archived'), 0) = 0 AND ((json_extract(payload_json, '$.dueDate') >= ? AND json_extract(payload_json, '$.dueDate') <= ?) OR (json_extract(payload_json, '$.dueDate') < ? AND " + current + "))"
+search = "lower(payload_json) LIKE lower(?) ESCAPE '\\'"
 report = {'profile': args.profile, 'mode': 'read-only SQLite, five warm samples; not browser UAT', 'queries': {}}
-for owner, clause, params in [('tasks', current, []), ('calendar', calendar, ['2026-09-25', '2026-09-19'])]:
+for owner, clause, params in [('tasks', current, []), ('calendar', calendar, ['2026-09-25', '2026-09-19']), ('calendarTasks', calendar_tasks, ['2026-09-19', '2026-09-25', '2026-09-19']), ('taskSearch', search, ['%synthetic%'])]:
+    owner_name = 'tasks' if owner in ('tasks', 'calendarTasks', 'taskSearch') else owner
     base = "FROM data_records WHERE farm_context_id = ? AND owner = ? AND status = 'active'"
     sql = 'SELECT id, payload_json ' + base + ' AND ' + clause + ' AND id > ? ORDER BY id LIMIT 100'
-    values = [farm, owner, *params, '']
+    values = [farm, owner_name, *params, '']
     samples = []
     for _ in range(5):
         start = time.perf_counter()
         rows = db.execute(sql, values).fetchall()
         samples.append(round((time.perf_counter() - start) * 1000, 3))
     report['queries'][owner] = {
-        'ownerRecords': db.execute('SELECT COUNT(*) ' + base, [farm, owner]).fetchone()[0],
-        'matchingRecords': db.execute('SELECT COUNT(*) ' + base + ' AND ' + clause, [farm, owner, *params]).fetchone()[0],
+        'ownerRecords': db.execute('SELECT COUNT(*) ' + base, [farm, owner_name]).fetchone()[0],
+        'matchingRecords': db.execute('SELECT COUNT(*) ' + base + ' AND ' + clause, [farm, owner_name, *params]).fetchone()[0],
         'firstPageRecords': len(rows),
         'firstPagePayloadBytes': sum(len(row[1].encode('utf-8')) for row in rows),
         'samplesMs': samples,

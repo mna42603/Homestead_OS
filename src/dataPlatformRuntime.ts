@@ -14,6 +14,7 @@ import {
   type DataRecord,
   type DataTransactionResult,
   type DataWrite,
+  type SearchQuery,
   type WorkQuery,
 } from "./dataPlatform";
 import { clearCompatibilityFallback, markCompatibilityFallback, shouldSkipFallbackReimport } from "./startupCompatibility";
@@ -29,6 +30,7 @@ type RuntimeClient = {
   transact(operationId: string, farmContextId: string, writes: DataWrite[]): Promise<DataTransactionResult>;
   migrate(plan: BrowserMigrationPlan): Promise<unknown>;
   queryWork?(input: WorkQuery, signal?: AbortSignal): Promise<DataPage>;
+  searchRecords?(input: SearchQuery, signal?: AbortSignal): Promise<DataPage>;
   get?(id: string, farmContextId: string): Promise<DataRecord>;
 };
 
@@ -40,6 +42,7 @@ const defaultClient = (): RuntimeClient => {
     transact: (operationId, farmContextId, writes) => client.transact(operationId, farmContextId, writes),
     migrate: plan => executeBrowserMigration(plan),
     queryWork: (input, signal) => client.queryWork(input, signal),
+    searchRecords: (input, signal) => client.searchRecords(input, signal),
     get: (id, farm) => client.get(id, farm),
   };
 };
@@ -75,6 +78,16 @@ export class DataPlatformRuntime {
     if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
     if (page.coverage !== "filtered" || page.items.some(record => record.owner !== input.owner || record.farmContextId !== context.farmContextId)) throw new Error("The work response did not match the requested scope.");
     if (page.items.some(record => (this.records.get(record.owner)?.get(record.id)?.recordVersion ?? 0) > record.recordVersion)) throw new Error("Work changed while loading. Retry this page.");
+    this.acceptReadRecords(page.items);
+    return page;
+  }
+  async searchRecords(input: Omit<SearchQuery, "farmContextId">, signal?: AbortSignal): Promise<DataPage> {
+    const context = this.contextValue;
+    if (!context || !this.client.searchRecords) throw new Error("The work service is not ready.");
+    if (!this.canReadOwner(input.owner)) return { items: [], nextCursor: null, limit: input.limit ?? 100, coverage: "filtered" };
+    const page = await this.client.searchRecords({ ...input, farmContextId: context.farmContextId }, signal);
+    if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
+    if (page.coverage !== "filtered" || page.items.some(record => record.owner !== input.owner || record.farmContextId !== context.farmContextId)) throw new Error("The search response did not match the requested scope.");
     this.acceptReadRecords(page.items);
     return page;
   }

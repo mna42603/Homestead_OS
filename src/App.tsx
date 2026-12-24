@@ -172,6 +172,7 @@ export function App() {
   const overviewTasks = useWorkPage<Chore>({ owner: "tasks", workView: "current", limit: 100 }, () => loadChores(initialChores), record => migrateTask(record.payload as Chore));
   const overviewEvents = useWorkPage<CalendarEvent>({ owner: "calendar", workView: "calendar", fromDate: dateOnlyFromLocalDate(), throughDate: addDateOnly(dateOnlyFromLocalDate(), 30), limit: 100 }, () => listEvents(), record => migrateEvent(record.payload as CalendarEvent));
   const chores = overviewTasks.items, calendarEvents = overviewEvents.items;
+  const [currentWorkForNotices, setCurrentWorkForNotices] = useState<Chore[] | undefined>();
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
   const haven = hasHavenPalette(homestead);
   const [suiteConfig, setSuiteConfig] = useState<SuiteConfig | null>(null);
@@ -350,7 +351,29 @@ export function App() {
   const blockedModule = routeEligibility && !routeEligibility.allowed ? routeEligibility : null;
   const homesteadName = homestead.name.trim() || "your homestead";
   const avatar = homesteadName.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase() || "H";
-  const notifications = deriveNotifications(account, platformState, overviewTasks.paged ? chores : undefined);
+  useEffect(() => {
+    if (!overviewTasks.paged || platformState !== "authoritative") {
+      setCurrentWorkForNotices(undefined);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const items: Chore[] = [];
+      let afterId: string | undefined;
+      do {
+        const page = await productionDataPlatform.queryWork({ owner: "tasks", workView: "current", limit: 100, ...(afterId ? { afterId } : {}) });
+        items.push(...page.items.map((record) => migrateTask(record.payload as Chore)));
+        afterId = page.nextCursor ?? undefined;
+      } while (afterId);
+      if (active) setCurrentWorkForNotices(items);
+    })().catch(() => {
+      if (active) setCurrentWorkForNotices(chores);
+    });
+    return () => {
+      active = false;
+    };
+  }, [overviewTasks.paged, platformState, chores]);
+  const notifications = deriveNotifications(account, platformState, overviewTasks.paged ? (currentWorkForNotices ?? chores) : undefined);
   const unreadNotifications = unreadNotificationCount(notifications);
   useEffect(() => {
     const refresh = () => setSearchStoreRevision((revision) => revision + 1);
