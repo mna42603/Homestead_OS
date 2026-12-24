@@ -3,7 +3,7 @@ import argparse, json, sqlite3, time, uuid
 from pathlib import Path
 repo=Path(__file__).resolve().parent.parent
 parser=argparse.ArgumentParser()
-parser.add_argument('--profile',choices=['smoke','large','stress'],default='large')
+parser.add_argument('--profile',choices=['smoke','100k','1m','large','stress'],default='100k')
 profile=parser.parse_args().profile
 config=json.loads((repo/f'artifacts/current-scale-{profile}.json').read_text(encoding='utf-8-sig'))
 run=Path(config['run']).resolve()

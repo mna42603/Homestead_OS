@@ -8,7 +8,7 @@ import uuid
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--profile', choices=['smoke', 'large', 'stress'], default='large')
+parser.add_argument('--profile', choices=['smoke', '100k', '1m', 'large', 'stress'], default='100k')
 parser.add_argument('--candidate-index', action='store_true', help='Measure a task index on a disposable copy only')
 args = parser.parse_args()
 repo = Path(__file__).resolve().parent.parent
