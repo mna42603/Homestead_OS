@@ -72,9 +72,12 @@ export class DataPlatformRuntime {
   get usesPagedWork() { return this.state !== "compatibility" && this.deferSecondary && Boolean(this.client.queryWork); }
   async queryWork(input: Omit<WorkQuery, "farmContextId">, signal?: AbortSignal): Promise<DataPage> {
     const context = this.contextValue;
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (!context || !this.client.queryWork) throw new Error("The work service is not ready.");
     if (!this.canReadOwner(input.owner)) return { items: [], nextCursor: null, limit: input.limit ?? 100, coverage: "filtered" };
+    const generation = this.sessionGeneration;
     const page = await this.client.queryWork({ ...input, farmContextId: context.farmContextId } as WorkQuery, signal);
+    if (this.discarded || generation !== this.sessionGeneration) throw new Error("Account records were cleared. Reload before reading.");
     if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
     if (page.coverage !== "filtered" || page.items.some(record => record.owner !== input.owner || record.farmContextId !== context.farmContextId)) throw new Error("The work response did not match the requested scope.");
     if (page.items.some(record => (this.records.get(record.owner)?.get(record.id)?.recordVersion ?? 0) > record.recordVersion)) throw new Error("Work changed while loading. Retry this page.");
@@ -92,6 +95,7 @@ export class DataPlatformRuntime {
     return page;
   }
   private acceptReadRecords(items: DataRecord[]) {
+    if (this.discarded) return;
     for (const record of items) {
       const records = this.records.get(record.owner) ?? new Map<string, DataRecord>();
       const prior = records.get(record.id);
@@ -124,10 +128,12 @@ export class DataPlatformRuntime {
   private readonly waitingReads: Array<() => void> = [];
   isSourceReady(owner: DataOwner, sourceKey: string) { return this.isOwnerReady(owner) || this.readySources.has(`${owner}:${sourceKey}`); }
   private async loadWorkReferences() {
+    const generation = this.sessionGeneration;
     const sources: Array<[DataOwner,string,string[]]> = [["accounting","hearthland.assets.v1",["asset","assets"]],["property","hearthland.land.features.v1",["farm-location","land-features"]]];
     await Promise.allSettled(sources.map(async ([owner,key,types]) => {
       if (!this.canReadOwner(owner)) return;
       await Promise.all(types.map(type => this.hydrate(owner,type)));
+      if (generation !== this.sessionGeneration) return;
       this.readySources.add(`${owner}:${key}`);
       if (typeof window !== "undefined") window.dispatchEvent(new Event(owner === "accounting" ? "hearthland-assets-change" : "hearthland-land-change"));
     }));
@@ -135,22 +141,49 @@ export class DataPlatformRuntime {
   private readonly ownerStates = new Map<DataOwner, OwnerLoadState>();
   private readonly ownerLoads = new Map<DataOwner, Promise<void>>();
   private readonly ownerErrors = new Map<DataOwner, Error>();
+  private sessionGeneration = 0;
+  private discarded = false;
   ownerState(owner: DataOwner): OwnerLoadState { return !this.canReadOwner(owner) ? "denied" : this.ownerStates.get(owner) ?? "pending"; }
   isOwnerReady(owner: DataOwner) { return this.state === "compatibility" || ["ready", "denied"].includes(this.ownerState(owner)); }
+  /** Drop in-memory farm records before an account switch so a late read cannot revive them. */
+  discardCachedFarm() {
+    this.sessionGeneration++;
+    this.discarded = true;
+    this.startPromise = null;
+    this.state = "starting";
+    this.error = null;
+    this.records.clear();
+    this.views.clear();
+    this.sourceViews.clear();
+    this.ownerStates.clear();
+    this.ownerLoads.clear();
+    this.ownerErrors.clear();
+    this.readySources.clear();
+    this.committedAt.clear();
+    this.queuedWrites.length = 0;
+    this.stagedWrites = null;
+  }
   async ensureOwner(owner: DataOwner): Promise<void> {
     if (this.state === "compatibility") return;
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (!this.canReadOwner(owner)) return;
     if (this.ownerStates.get(owner) === "ready") return;
     const existing = this.ownerLoads.get(owner); if (existing) return existing;
+    const generation = this.sessionGeneration;
     this.ownerStates.set(owner, "loading");
     const loading = this.hydrate(owner).then(() => {
+      if (generation !== this.sessionGeneration) return;
       this.ownerStates.set(owner, "ready"); this.ownerErrors.delete(owner);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("hearthland-data-owner-change"));
         if (owner === "accounting") window.dispatchEvent(new Event("hearthland-assets-change"));
         if (owner === "property") window.dispatchEvent(new Event("hearthland-land-change"));
       }
-    }).catch(reason => { const error = reason instanceof Error ? reason : new Error(String(reason)); this.ownerStates.set(owner, "error"); this.ownerErrors.set(owner, error); throw error; });
+    }).catch(reason => {
+      if (generation !== this.sessionGeneration) return;
+      const error = reason instanceof Error ? reason : new Error(String(reason));
+      this.ownerStates.set(owner, "error"); this.ownerErrors.set(owner, error); throw error;
+    });
     this.ownerLoads.set(owner, loading);
     return loading;
   }
@@ -160,6 +193,7 @@ export class DataPlatformRuntime {
     await Promise.all(failed.map(owner => this.ensureOwner(owner)));
   }
   requireOwners(owners: DataOwner[]) {
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (this.state === "compatibility") return;
     for (const owner of owners) if (this.ownerState(owner) === "error") throw this.ownerErrors.get(owner)!;
     const pending = owners.filter(owner => !this.isOwnerReady(owner));
@@ -188,6 +222,7 @@ export class DataPlatformRuntime {
     return record?.recordVersion ?? null;
   }
   acceptCommandResult(result: DataTransactionResult) {
+    if (this.discarded) return;
     const sequence = ++this.commandSequence;
     const affected = new Set<DataOwner>();
     for (const record of result.records) {
@@ -220,11 +255,12 @@ export class DataPlatformRuntime {
   }
 
   start(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">): Promise<void> {
-    if (this.hasPendingWrites) return this.retryWrites();
-    if (this.state === "authoritative") return Promise.resolve();
+    if (this.hasPendingWrites && !this.discarded) return this.retryWrites();
+    if (this.state === "authoritative" && !this.discarded) return Promise.resolve();
     if (this.startPromise) return this.startPromise;
     for (const [owner, status] of this.ownerStates) if (status === "error") { this.ownerStates.delete(owner); this.ownerLoads.delete(owner); }
     this.state = "starting";
+    this.discarded = false;
     this.startPromise = this.initialize(storage).catch(error => {
       this.startPromise = null;
       this.state = "blocked";
@@ -235,7 +271,20 @@ export class DataPlatformRuntime {
   }
 
   private async initialize(storage: Pick<Storage, "length" | "key" | "getItem" | "setItem">) {
-    this.contextValue = await this.client.context();
+    const generation = this.sessionGeneration;
+    const context = await this.client.context();
+    if (generation !== this.sessionGeneration) return;
+    if (this.contextValue && this.contextValue.farmContextId !== context.farmContextId) {
+      this.records.clear();
+      this.views.clear();
+      this.sourceViews.clear();
+      this.ownerStates.clear();
+      this.ownerLoads.clear();
+      this.ownerErrors.clear();
+      this.readySources.clear();
+      this.committedAt.clear();
+    }
+    this.contextValue = context;
     const migrationStorage = this.isRestricted || storage.getItem(INSTALLED_RECORDS_ONLY_KEY) === this.contextValue.farmContextId || shouldSkipFallbackReimport(storage)
       ? { length: 0, key: () => null, getItem: () => null }
       : storage;
@@ -277,9 +326,11 @@ export class DataPlatformRuntime {
       const retired = JSON.parse(storage.getItem(RETIRED_BROWSER_SOURCES_KEY) ?? "{}");
       storage.setItem(RETIRED_BROWSER_SOURCES_KEY, JSON.stringify({ ...retired, ...Object.fromEntries(supersededDefaults) }));
     }
+    if (generation !== this.sessionGeneration) return;
     this.state = "authoritative";
     this.error = null;
     this.compatibilityFallback = false;
+    this.discarded = false;
     clearCompatibilityFallback(storage);
     if (this.deferSecondary) void this.loadWorkReferences();
     if (this.deferSecondary) void (async () => {
@@ -302,15 +353,19 @@ export class DataPlatformRuntime {
   }
   private async hydrateRecords(owner: DataOwner, recordType?: string) {
     if (!this.contextValue) throw new Error("Canonical data context is unavailable.");
+    const generation = this.sessionGeneration;
+    const farmContextId = this.contextValue.farmContextId;
     const readStartedAt = this.commandSequence;
     const records = new Map<string, DataRecord>();
     let afterId: string | undefined;
     do {
-      const page = await this.client.list({ farmContextId: this.contextValue.farmContextId, owner, ...(recordType ? {recordType} : {}), status: "active", afterId, limit: 500 });
+      const page = await this.client.list({ farmContextId, owner, ...(recordType ? {recordType} : {}), status: "active", afterId, limit: 500 });
+      if (generation !== this.sessionGeneration) return;
       if (!recordType && page.coverage === "filtered") throw new Error("A partial work view cannot replace the complete record owner.");
       page.items.forEach(record => records.set(record.id, record));
       afterId = page.nextCursor ?? undefined;
     } while (afterId);
+    if (generation !== this.sessionGeneration) return;
     // A command may commit while a background page is in flight. Preserve its newer version.
     for (const [id, current] of this.records.get(owner) ?? []) {
       const fetched = records.get(id);
@@ -323,6 +378,7 @@ export class DataPlatformRuntime {
   }
 
   readCollection<T extends object>(owner: DataOwner): T[] | null {
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (this.state !== "authoritative" && !(this.state === "blocked" && this.contextValue)) return null;
     this.requireOwner(owner);
     const sourceKey = sourceKeys[owner];
@@ -337,6 +393,7 @@ export class DataPlatformRuntime {
   }
 
   readSourceCollection<T extends object>(owner: DataOwner, sourceKey: string): T[] | null {
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (!this.contextValue || !["authoritative", "blocked"].includes(this.state)) return null;
     const shared = this.contextValue.sharedDocuments?.find(item => item.owner === owner && item.sourceKey === sourceKey);
     if (shared) return [structuredClone(shared.payload as T)];
@@ -364,10 +421,12 @@ export class DataPlatformRuntime {
   }
 
   writeSourceCollection(owner: DataOwner, sourceKey: string, recordType: string, values: object[]): boolean {
+    if (this.discarded) throw new Error("Account records were cleared. Reload before saving.");
     if (this.state === "blocked") throw new Error("Saving is paused. Retry the pending changes before entering more work.");
     if (this.state !== "authoritative" || !this.contextValue) return false;
     if (this.contextValue.sharedDocuments?.some(item => item.owner === owner && item.sourceKey === sourceKey)) throw new Error("This startup view is read-only.");
     if (this.contextValue.writableOwners && !this.contextValue.writableOwners.includes(owner)) throw new Error("This account cannot change that record owner.");
+    if (this.ownerStates.get(owner) === "error") throw this.ownerErrors.get(owner)!;
     if (!this.isSourceReady(owner, sourceKey)) throw new Error("These records are still loading. Wait before saving changes.");
     const desired = structuredClone(values);
     this.views.set(owner, desired);

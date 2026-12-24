@@ -151,7 +151,25 @@ fn app(state: AppState) -> Router {
             HeaderValue::from_static("DENY"),
         ))
         .layer(axum::middleware::from_fn(ui_security_headers))
+        .layer(axum::middleware::from_fn(api_cache_headers))
         .layer(TraceLayer::new_for_http())
+}
+
+async fn api_cache_headers(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let path = request.uri().path();
+    let api = path == "/api" || path.starts_with("/api/");
+    let mut response = next.run(request).await;
+    if api {
+        // Authenticated and unauthenticated API payloads stay out of shared caches.
+        response.headers_mut().insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
+    response
 }
 
 async fn ui_security_headers(
@@ -360,6 +378,39 @@ mod tests {
             .await
             .expect("body should read");
         assert!(!String::from_utf8_lossy(&bytes).contains("private-host-data"));
+    }
+
+    #[tokio::test]
+    async fn api_responses_are_private_and_uncompressed() {
+        use axum::{
+            body::Body,
+            http::{header, Request},
+        };
+        use tower::ServiceExt;
+        for path in ["/api/health", "/api/storage", "/api/runtime"] {
+            let response = app(test_state())
+                .oneshot(
+                    Request::builder()
+                        .uri(path)
+                        .header(header::ACCEPT_ENCODING, "gzip")
+                        .body(Body::empty())
+                        .expect("request should build"),
+                )
+                .await
+                .expect("API route should respond");
+            assert_eq!(
+                response
+                    .headers()
+                    .get(header::CACHE_CONTROL)
+                    .and_then(|value| value.to_str().ok()),
+                Some("private, no-store"),
+                "{path}"
+            );
+            assert!(
+                response.headers().get(header::CONTENT_ENCODING).is_none(),
+                "{path}"
+            );
+        }
     }
 
     #[tokio::test]

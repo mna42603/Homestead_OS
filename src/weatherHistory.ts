@@ -31,6 +31,7 @@ const historyKey = "hearthland.weather.history.v1";
 const maxHistoryDays = 30;
 
 export function readWeatherHistory(): WeatherObservation[] {
+  if (productionDataPlatform.state !== "compatibility" && !productionDataPlatform.isOwnerReady("weather")) return [];
   const authoritative = productionDataPlatform.readSourceCollection<WeatherObservation>("weather", historyKey);
   if (authoritative) return authoritative.map(item => ({ ...item, id: item.id || `weather:${item.provider}:${item.location}:${item.fetchedAt}` }));
   try {
@@ -43,6 +44,7 @@ export function readWeatherHistory(): WeatherObservation[] {
 
 export function recordWeatherObservation(forecast: Forecast): void {
   if (forecast.stale) return;
+  if (productionDataPlatform.state !== "compatibility" && !productionDataPlatform.isOwnerReady("weather")) return;
   const observation: WeatherObservation = {
     id: `weather:${forecast.provider}:${forecast.location}:${forecast.fetchedAt}`,
     provider: forecast.provider,
