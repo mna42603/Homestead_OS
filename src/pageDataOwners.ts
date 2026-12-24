@@ -10,6 +10,7 @@ export function pageDataOwners(route: string): DataOwner[] {
   if (route === "inventory") return ["inventory", "property", "accounting", ...work];
   if (route === "homeschool") return ["homeschool", ...work];
   if (route === "weather-history") return ["weather"];
-  if (route === "overview") return ["property", "accounting", "weather"];
+  // Overview, Tasks, Events, and Calendar open from paged daily work. Expenses,
+  // weather history, and plant/animal libraries stay gated on their own routes.
   return [];
 }

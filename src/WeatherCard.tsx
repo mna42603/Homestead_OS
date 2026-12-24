@@ -29,6 +29,9 @@ export function WeatherCard() {
   }
   useEffect(() => {
     refresh(false);
+    const retry = () => { void refresh(false); };
+    window.addEventListener("hearthland-data-owner-change", retry);
+    return () => window.removeEventListener("hearthland-data-owner-change", retry);
   }, []);
   if (!config?.enabled)
     return (
