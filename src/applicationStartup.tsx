@@ -101,6 +101,7 @@ export function mountApplication(root: Root) {
     window.addEventListener("hearthland-auth-change", () => {
       if ((loadSessionAccount()?.id ?? null) !== initialAccountId) {
         // Unmount immediately; a fresh JS context cannot reuse another user's caches.
+        productionDataPlatform.discardCachedFarm();
         root.render(<main role="status">Changing account…</main>);
         window.location.reload();
       }
