@@ -666,17 +666,49 @@ async fn list_records(
     let status = query.status.clone().unwrap_or_else(|| "active".to_owned());
     let after = query.after_id.clone().unwrap_or_default();
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
-    let mut sql = sqlx::QueryBuilder::<Sqlite>::new("SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at FROM data_records WHERE farm_context_id = ");
-    sql.push_bind(&farm);
-    if let Some(owner) = owner {
-        sql.push(" AND owner = ").push_bind(owner);
+    let search_term = work_queries::search_term(&query)?;
+    let manager = matches!(actor.role.as_str(), "owner" | "parent");
+    let coverage =
+        if query.work_view.is_some() || query.record_type.is_some() || search_term.is_some() {
+            "filtered"
+        } else {
+            "owner"
+        };
+    if let Some(term) = search_term.as_deref().filter(|_| !manager) {
+        let items = list_projected_search_page(
+            &state,
+            &actor,
+            &farm,
+            ProjectedSearch {
+                query: &query,
+                work_filter: &work_filter,
+                status: &status,
+                after: &after,
+                limit,
+                term,
+            },
+        )
+        .await?;
+        let next_cursor = if items.len() == limit as usize {
+            items.last().map(|item| item.id.clone())
+        } else {
+            None
+        };
+        return Ok(Json(RecordPage {
+            items,
+            next_cursor,
+            limit,
+            coverage,
+        }));
     }
-    if let Some(record_type) = record_type {
-        sql.push(" AND record_type = ").push_bind(record_type);
-    }
-    work_filter.append(&mut sql);
-    work_queries::append_filters(&query, &mut sql);
-    work_queries::append_search(&query, &mut sql)?;
+    let mut sql = record_list_sql(
+        &farm,
+        owner.as_deref(),
+        record_type.as_deref(),
+        &work_filter,
+        &query,
+        manager,
+    )?;
     work_scope::append_visibility(&state, &actor, &farm, query.owner.as_deref(), &mut sql).await?;
     sql.push(" AND status = ")
         .push_bind(status)
@@ -704,18 +736,97 @@ async fn list_records(
         items,
         next_cursor,
         limit,
-        coverage: if query.work_view.is_some()
-            || query.record_type.is_some()
-            || query
-                .search
-                .as_deref()
-                .is_some_and(|value| !value.trim().is_empty())
-        {
-            "filtered"
-        } else {
-            "owner"
-        },
+        coverage,
     }))
+}
+
+fn record_list_sql<'a>(
+    farm: &'a str,
+    owner: Option<&'a str>,
+    record_type: Option<&'a str>,
+    work_filter: &work_queries::WorkFilter,
+    query: &'a RecordQuery,
+    include_raw_search: bool,
+) -> ApiResult<sqlx::QueryBuilder<'a, Sqlite>> {
+    let mut sql = sqlx::QueryBuilder::<Sqlite>::new("SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at FROM data_records WHERE farm_context_id = ");
+    sql.push_bind(farm);
+    if let Some(owner) = owner {
+        sql.push(" AND owner = ").push_bind(owner);
+    }
+    if let Some(record_type) = record_type {
+        sql.push(" AND record_type = ").push_bind(record_type);
+    }
+    work_filter.append(&mut sql);
+    work_queries::append_filters(query, &mut sql);
+    if include_raw_search {
+        work_queries::append_search(query, &mut sql)?;
+    } else {
+        work_queries::search_term(query)?;
+    }
+    Ok(sql)
+}
+
+struct ProjectedSearch<'a> {
+    query: &'a RecordQuery,
+    work_filter: &'a work_queries::WorkFilter,
+    status: &'a str,
+    after: &'a str,
+    limit: i64,
+    term: &'a str,
+}
+
+async fn list_projected_search_page(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    search: ProjectedSearch<'_>,
+) -> ApiResult<Vec<RecordView>> {
+    let query = search.query;
+    let work_filter = search.work_filter;
+    let status = search.status;
+    let limit = search.limit;
+    let term = search.term;
+    let owner = query.owner.as_deref();
+    let record_type = query.record_type.as_deref();
+    let mut matched = Vec::new();
+    let mut scan_after = search.after.to_owned();
+    loop {
+        let mut sql = record_list_sql(farm, owner, record_type, work_filter, query, false)?;
+        work_scope::append_visibility(state, actor, farm, owner, &mut sql).await?;
+        sql.push(" AND status = ")
+            .push_bind(status)
+            .push(" AND id > ")
+            .push_bind(scan_after.clone())
+            .push(" ORDER BY id LIMIT 500");
+        let rows = sql
+            .build_query_as::<RecordRow>()
+            .fetch_all(&state.database)
+            .await
+            .map_err(auth::internal_error)?;
+        if rows.is_empty() {
+            break;
+        }
+        scan_after = rows.last().map(|row| row.id.clone()).unwrap_or(scan_after);
+        let projected = work_scope::project(
+            state,
+            actor,
+            farm,
+            rows.into_iter()
+                .map(RecordView::try_from)
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(auth::internal_error)?,
+        )
+        .await?;
+        for item in projected {
+            if work_queries::projected_payload_matches(&item.payload, term) {
+                matched.push(item);
+                if matched.len() == limit as usize {
+                    return Ok(matched);
+                }
+            }
+        }
+    }
+    Ok(matched)
 }
 
 async fn get_record(

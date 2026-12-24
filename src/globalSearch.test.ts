@@ -20,7 +20,7 @@ import type { UserAccount } from "./userAccounts";
 const owner = { id: "owner", role: "owner" } as UserAccount;
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import type { DataPage } from "./dataPlatform";
-import { ensureGlobalSearchReady, globalSearchOwners, globalSearchProviders, searchGlobalRecords, searchGlobalRecordsWhenReady } from "./globalSearch";
+import { ensureGlobalSearchReady, globalSearchOwners, globalSearchProviders, searchGlobalRecords, searchGlobalRecordsWhenReady, searchQueryIssue } from "./globalSearch";
 
 describe("global search providers", () => {
   it("registers stable V1 providers and ranks an exact record match before partial matches", () => {
@@ -82,5 +82,33 @@ describe("global search providers", () => {
       paged.mockRestore();
       search.mockRestore();
     }
+  });
+
+  it("keeps server substring matches such as fence within Repair north fence", async () => {
+    const ensure = vi.spyOn(productionDataPlatform, "ensureOwner").mockResolvedValue();
+    const state = vi.spyOn(productionDataPlatform, "state", "get").mockReturnValue("authoritative");
+    const paged = vi.spyOn(productionDataPlatform, "usesPagedWork", "get").mockReturnValue(true);
+    const search = vi.spyOn(productionDataPlatform, "searchRecords").mockImplementation(async ({ owner }) => ({
+      items: owner === "tasks"
+        ? [{ id: "task-fence", owner: "tasks", sourceRecordId: "task-fence", payload: { id: "task-fence", title: "Repair north fence", dueDate: "2026-07-26", detail: "North paddock", done: false, categoryId: "repair", source: "manual", assigneeIds: ["participant:owner"] } }]
+        : [],
+      nextCursor: null,
+      limit: 30,
+      coverage: "filtered",
+    } as DataPage));
+    try {
+      await expect(searchGlobalRecordsWhenReady("fence", owner)).resolves.toMatchObject({ results: [{ id: "task-fence", label: "Repair north fence" }] });
+    } finally {
+      ensure.mockRestore();
+      state.mockRestore();
+      paged.mockRestore();
+      search.mockRestore();
+    }
+  });
+
+  it("rejects search queries longer than the server 80-character cap", async () => {
+    expect(searchQueryIssue("fence")).toBe("");
+    expect(searchQueryIssue("x".repeat(81))).toBe("Search is limited to 80 characters.");
+    await expect(searchGlobalRecordsWhenReady("x".repeat(81), owner)).resolves.toMatchObject({ results: [], reason: "empty" });
   });
 });

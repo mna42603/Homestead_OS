@@ -59,7 +59,13 @@ function score(item: GlobalSearchResult, query: string) {
   if (label.startsWith(normalized)) return 2;
   if (item.keywords.some((keyword) => lower(keyword).startsWith(normalized))) return 3;
   if (words.every((word) => lower(item.keywords.join(" ")).includes(word))) return 4;
+  if (lower(item.label).includes(normalized) || lower(item.summary).includes(normalized) || item.keywords.some((keyword) => lower(keyword).includes(normalized))) return 5;
   return Number.POSITIVE_INFINITY;
+}
+
+export const SEARCH_QUERY_MAX = 80;
+export function searchQueryIssue(query: string) {
+  return query.trim().length > SEARCH_QUERY_MAX ? `Search is limited to ${SEARCH_QUERY_MAX} characters.` : "";
 }
 
 export const globalSearchOwners: readonly DataOwner[] = ["identity", "tasks", "calendar", "scheduling", "livestock", "garden", "property", "accounting"];
@@ -110,6 +116,7 @@ async function readSearchAfterHydration(query: string, account: UserAccount | nu
 
 export async function searchGlobalRecordsWhenReady(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): Promise<GlobalSearchState> {
   await ensureGlobalSearchReady();
+  if (searchQueryIssue(query)) return { results: [], freshness: "current", reason: "empty" };
   if (!productionDataPlatform.usesPagedWork || !query.trim()) return readSearchAfterHydration(query, account, filter, recentIds);
   const local = await readSearchAfterHydration(query, account, filter, recentIds);
   if (local.reason === "unauthorized") return local;
@@ -117,7 +124,11 @@ export async function searchGlobalRecordsWhenReady(query: string, account: UserA
   if (filter === "all" || filter === "module.tasks") work.push(...(await searchOwnerPages("tasks", query.trim())).map(taskResult));
   if (filter === "all" || filter === "module.calendar") work.push(...(await searchOwnerPages("calendar", query.trim())).map(eventResult));
   const others = local.results.filter((item) => item.recordType !== "task" && item.recordType !== "calendar-event");
-  const results = [...work, ...others].map((item) => ({ item, score: score(item, query) })).filter((item) => Number.isFinite(item.score)).sort((left, right) => left.score - right.score || left.item.label.localeCompare(right.item.label) || left.item.id.localeCompare(right.item.id)).map((item) => item.item).slice(0, 30);
+  const ranked = (item: GlobalSearchResult, fallback: number) => {
+    const value = score(item, query);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const results = [...work.map((item) => ({ item, score: ranked(item, 5) })), ...others.map((item) => ({ item, score: score(item, query) })).filter((item) => Number.isFinite(item.score))].sort((left, right) => left.score - right.score || left.item.label.localeCompare(right.item.label) || left.item.id.localeCompare(right.item.id)).map((item) => item.item).slice(0, 30);
   return { results, freshness: "current", reason: results.length ? "ready" : "empty" };
 }
 

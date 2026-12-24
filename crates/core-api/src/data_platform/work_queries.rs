@@ -175,12 +175,9 @@ pub(super) fn append_filters(query: &RecordQuery, sql: &mut sqlx::QueryBuilder<'
     }
 }
 
-pub(super) fn append_search(
-    query: &RecordQuery,
-    sql: &mut sqlx::QueryBuilder<'_, Sqlite>,
-) -> ApiResult<()> {
+pub(super) fn search_term(query: &RecordQuery) -> ApiResult<Option<String>> {
     let Some(raw) = query.search.as_deref() else {
-        return Ok(());
+        return Ok(None);
     };
     let term = raw.trim();
     if term.is_empty() || term.len() > 80 || query.owner.is_none() {
@@ -189,6 +186,16 @@ pub(super) fn append_search(
             "Search needs one authorized owner and 1 to 80 characters.",
         ));
     }
+    Ok(Some(term.to_owned()))
+}
+
+pub(super) fn append_search(
+    query: &RecordQuery,
+    sql: &mut sqlx::QueryBuilder<'_, Sqlite>,
+) -> ApiResult<()> {
+    let Some(term) = search_term(query)? else {
+        return Ok(());
+    };
     let escaped = term
         .replace('\\', "\\\\")
         .replace('%', "\\%")
@@ -197,6 +204,13 @@ pub(super) fn append_search(
         .push_bind(format!("%{escaped}%"))
         .push(") ESCAPE '\\'");
     Ok(())
+}
+
+pub(super) fn projected_payload_matches(payload: &Value, term: &str) -> bool {
+    payload
+        .to_string()
+        .to_lowercase()
+        .contains(&term.to_lowercase())
 }
 
 #[cfg(test)]
@@ -725,6 +739,123 @@ mod tests {
         )
         .await;
         assert_eq!(denied.err(), Some(StatusCode::FORBIDDEN));
+    }
+
+    #[tokio::test]
+    async fn worker_search_cannot_oracle_manager_notes_and_keeps_visible_pages_exact() {
+        let (state, actor, farm) = super::super::tests::fixture().await;
+        sqlx::query("INSERT INTO users (id, username, display_name, role, password_hash, permissions_json) VALUES ('user:worker', 'worker', 'Worker', 'employee', 'unused', '{\"tasks\":\"participate\",\"calendar\":\"participate\"}')")
+            .execute(&state.database)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO data_records (id, farm_context_id, owner, record_type, schema_version, payload_json, updated_by_user_id) VALUES ('identity', ?, 'identity', 'identity-document', 6, ?, ?)")
+            .bind(&farm)
+            .bind(json!({"participants":{"worker":{"id":"participant:worker","accountId":"user:worker","status":"active"}}}).to_string())
+            .bind(&actor.id)
+            .execute(&state.database)
+            .await
+            .unwrap();
+        insert_task(
+            &state,
+            &farm,
+            &actor.id,
+            "a-notes-only",
+            json!({"title":"Visible latch repair","done":false,"assigneeIds":["participant:worker"],"managerNotes":"secret-oracle-phrase"}),
+        )
+        .await;
+        insert_task(
+            &state,
+            &farm,
+            &actor.id,
+            "b-fence",
+            json!({"title":"Repair north fence","done":false,"assigneeIds":["participant:worker"],"managerNotes":"unrelated"}),
+        )
+        .await;
+        insert_task(
+            &state,
+            &farm,
+            &actor.id,
+            "c-fence",
+            json!({"title":"Paint south fence","done":false,"assigneeIds":["participant:worker"]}),
+        )
+        .await;
+        let worker = session_headers(&state, "user:worker", "worker-search-token").await;
+        let owner = session_headers(&state, &actor.id, "owner-search-token").await;
+
+        let (hidden, _) = get_page(
+            &state,
+            &worker,
+            record_query(
+                json!({"farmContextId": farm, "owner": "tasks", "search": "secret-oracle-phrase", "limit": 10}),
+            ),
+        )
+        .await
+        .unwrap();
+        assert!(hidden.items.is_empty());
+        assert!(hidden.next_cursor.is_none());
+
+        let (manager_hit, _) = get_page(
+            &state,
+            &owner,
+            record_query(
+                json!({"farmContextId": farm, "owner": "tasks", "search": "secret-oracle-phrase", "limit": 10}),
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            manager_hit
+                .items
+                .iter()
+                .map(|item| item.id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["a-notes-only"]
+        );
+
+        let (visible, _) = get_page(
+            &state,
+            &worker,
+            record_query(
+                json!({"farmContextId": farm, "owner": "tasks", "search": "Visible latch repair", "limit": 10}),
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(visible.items.len(), 1);
+        assert_eq!(visible.items[0].id, "a-notes-only");
+        assert!(visible.items[0].payload.get("managerNotes").is_none());
+
+        let (first, _) = get_page(
+            &state,
+            &worker,
+            record_query(
+                json!({"farmContextId": farm, "owner": "tasks", "search": "fence", "limit": 1}),
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(first.items.len(), 1);
+        assert_eq!(first.items[0].id, "b-fence");
+        assert_eq!(first.next_cursor.as_deref(), Some("b-fence"));
+        let (second, _) = get_page(
+            &state,
+            &worker,
+            record_query(json!({"farmContextId": farm, "owner": "tasks", "search": "fence", "limit": 1, "afterId": "b-fence"})),
+        )
+        .await
+        .unwrap();
+        assert_eq!(second.items.len(), 1);
+        assert_eq!(second.items[0].id, "c-fence");
+        assert_eq!(second.next_cursor.as_deref(), Some("c-fence"));
+        let (empty, _) = get_page(
+            &state,
+            &worker,
+            record_query(json!({"farmContextId": farm, "owner": "tasks", "search": "fence", "limit": 1, "afterId": "c-fence"})),
+        )
+        .await
+        .unwrap();
+        assert!(empty.items.is_empty());
+        assert!(empty.next_cursor.is_none());
     }
 
     #[tokio::test]

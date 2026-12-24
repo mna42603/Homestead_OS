@@ -86,9 +86,12 @@ export class DataPlatformRuntime {
   }
   async searchRecords(input: Omit<SearchQuery, "farmContextId">, signal?: AbortSignal): Promise<DataPage> {
     const context = this.contextValue;
+    if (this.discarded) throw new Error("Account records were cleared. Reload before reading.");
     if (!context || !this.client.searchRecords) throw new Error("The work service is not ready.");
     if (!this.canReadOwner(input.owner)) return { items: [], nextCursor: null, limit: input.limit ?? 100, coverage: "filtered" };
+    const generation = this.sessionGeneration;
     const page = await this.client.searchRecords({ ...input, farmContextId: context.farmContextId }, signal);
+    if (this.discarded || generation !== this.sessionGeneration) throw new Error("Account records were cleared. Reload before reading.");
     if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
     if (page.coverage !== "filtered" || page.items.some(record => record.owner !== input.owner || record.farmContextId !== context.farmContextId)) throw new Error("The search response did not match the requested scope.");
     this.acceptReadRecords(page.items);
