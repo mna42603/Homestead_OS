@@ -1,0 +1,47 @@
+.property-page {
+  max-width: none;
+}
+
+.property-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  border-bottom: 0.0625rem solid var(--line, #d8c8ab);
+}
+
+.property-tabs button {
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-bottom: 0.1875rem solid transparent;
+  background: transparent;
+  font-weight: 700;
+}
+
+.property-tabs button[aria-selected="true"] {
+  border-bottom-color: #9a4320;
+  background: #efe6d3;
+}
+
+.property-land-list {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.property-land-list article {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+  border: 0.0625rem solid var(--line, #d8c8ab);
+  border-radius: 0.75rem;
+  background: var(--site-surface, #fffaf0);
+}
+
+.asset-workspace.is-embedded > header {
+  display: none;
+}
+
+.property-page .equipment-panel {
+  display: none;
+}

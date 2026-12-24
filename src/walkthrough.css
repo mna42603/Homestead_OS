@@ -2,3 +2,4 @@
 .whats-new-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 10px;border:1px solid #cbd5cc;border-radius:10px;background:#fff;color:#405b49;font-weight:700}.whats-new-button svg{width:17px;height:17px}@media(max-width:620px){.whats-new-button span{display:none}.whats-new-button{width:44px;padding:0}}
 
 @media(min-width:901px) and (max-width:1100px){.app-shell-header{min-width:0}.search{min-width:0}.whats-new-button span{display:none}.whats-new-button{width:44px;flex:0 0 44px;padding:0}}
+.app-shell-header{min-width:0;max-width:100%;flex-wrap:wrap;height:auto;min-height:72px}.app-shell-header .search{min-width:0;flex:1 1 12rem}.whats-new-button{max-width:100%}.whats-new-button span{overflow-wrap:anywhere}

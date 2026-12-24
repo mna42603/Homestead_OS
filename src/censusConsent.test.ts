@@ -8,14 +8,22 @@ afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); sessionStorage.cle
 
 describe("Census consent and transport", () => {
   it("treats missing saved consent as unapproved and preserves optimistic versions", async () => {
-    const client = { context: vi.fn().mockResolvedValue({ farmContextId: "farm:test" }), get: vi.fn().mockRejectedValue(new LocalApiError("missing",404)), transact: vi.fn().mockResolvedValue({ records: [{ recordVersion: 2 }] }) };
+    const client = { context: vi.fn().mockResolvedValue({ farmContextId: "farm:test" }), list: vi.fn().mockResolvedValue({ items: [], nextCursor: null, limit: 500 }), get: vi.fn(), transact: vi.fn().mockResolvedValue({ records: [{ recordVersion: 2 }] }) };
     const missing = await loadCensusConsent(client as never);
     expect(missing.approved).toBe(false);
+    expect(client.list).toHaveBeenCalledWith({ farmContextId: "farm:test", owner: "settings", recordType: "external-provider-consent", status: "active", afterId: undefined, limit: 500 });
+    expect(client.get).not.toHaveBeenCalled();
     await saveCensusConsent({ ...missing, record: { recordVersion: 1 } as never }, false, client as never);
     expect(client.transact).toHaveBeenCalledWith(expect.any(String), "farm:test", [expect.objectContaining({ id: censusConsentId("farm:test"), expectedVersion: 1, payload: { providerId: "census_geocoder", disclosureVersion: "map-climate.v1", approved: false } })]);
   });
+  it("reads an approved consent record from the settings list without a missing-record lookup", async () => {
+    const record = { id: censusConsentId("farm:test"), status: "active", recordVersion: 3, payload: { providerId: "census_geocoder", disclosureVersion: "map-climate.v1", approved: true } };
+    const client = { context: vi.fn().mockResolvedValue({ farmContextId: "farm:test" }), list: vi.fn().mockResolvedValue({ items: [record], nextCursor: null, limit: 500 }), get: vi.fn() };
+    await expect(loadCensusConsent(client as never)).resolves.toMatchObject({ approved: true, record });
+    expect(client.get).not.toHaveBeenCalled();
+  });
   it("does not mistake a service failure for permission to overwrite consent", async () => {
-    const client = { context: vi.fn().mockResolvedValue({ farmContextId:"farm:test" }), get: vi.fn().mockRejectedValue(new LocalApiError("offline",503)) };
+    const client = { context: vi.fn().mockResolvedValue({ farmContextId:"farm:test" }), list: vi.fn().mockRejectedValue(new LocalApiError("offline",503)) };
     await expect(loadCensusConsent(client as never)).rejects.toThrow("offline");
   });
   it("sends the address only in an authenticated local POST after client consent", async () => {

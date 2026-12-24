@@ -50,13 +50,17 @@ import { WeatherCard } from "./WeatherCard";
 const WeatherHistoryPage = lazy(() => import("./WeatherHistoryPage").then(module => ({ default: module.WeatherHistoryPage })));
 const HomeschoolPage = lazy(() => import("./HomeschoolPage").then(module => ({ default: module.HomeschoolPage })));
 const PropertyPage = lazy(() => import("./PropertyPage").then(module => ({ default: module.PropertyPage })));
-const AssetWorkspace = lazy(() => import("./AssetWorkspace").then(module => ({ default: module.AssetWorkspace })));
 const GardenPage = lazy(() => import("./GardenPage").then(module => ({ default: module.GardenPage })));
 const InventoryPage = lazy(() => import("./InventoryPage").then(module => ({ default: module.InventoryPage })));
 import type { SetupTab } from "./SetupPage";
 const SetupPage = lazy(() => import("./SetupPage").then(module => ({ default: module.SetupPage })));
 import { SettingsWorkflows, type SettingsWorkflowScope } from "./SettingsWorkflows";
 import { hasHomesteadProfile, loadHomesteadProfile, type HomesteadProfile } from "./homesteadProfile";
+import { hasHavenPalette } from "./havenCreek";
+import "./havenCreek.css";
+import { SuiteRail } from "./suite/SuiteRail";
+import { SuiteCard } from "./suite/SuiteCard";
+import { loadSuiteConfig, type SuiteConfig } from "./suite/suiteConfig";
 import { StartupExperience } from "./StartupExperience";
 import { appRuntime } from "./demo/appMode";
 import { demoRouteFor, normalizeDemoRoute } from "./demo/demoRegistry";
@@ -74,8 +78,8 @@ import { latestWalkthroughRelease, nextWalkthroughRelease, type WalkthroughRelea
 
 export type { Task as Chore } from "./taskDomain";
 
-export function shouldRenderStandaloneAssetWorkspace(account: Pick<UserAccount, "role"> | null) {
-  return !account || account.role === "owner" || account.role === "parent";
+export function isPropertyWorkspaceRoute(route: string) {
+  return route === "property" || route === "property/land" || route === "property/assets" || route === "property/expenses";
 }
 
 const initialChores: Chore[] = [];
@@ -146,6 +150,16 @@ export function shouldFocusRouteContent(previousRoute: string | null, nextRoute:
   return previousScope !== nextScope;
 }
 
+export function deferredPageKey(route: string): string {
+  const scoped = moduleSettingsRoute(route);
+  return scoped ? `${scoped.scope}/settings` : route;
+}
+
+export function shouldScrollRouteToTop(previousRoute: string | null, nextRoute: string): boolean {
+  if (!shouldFocusRouteContent(previousRoute, nextRoute)) return false;
+  return !moduleSettingsRoute(nextRoute)?.section;
+}
+
 export function matchingNavigationDestinations(items: NavigationEligibility[], query: string): NavigationEligibility[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   return normalizedQuery ? items.filter((item) => item.allowed && item.label.toLocaleLowerCase().includes(normalizedQuery)) : [];
@@ -159,13 +173,19 @@ export function App() {
   const overviewEvents = useWorkPage<CalendarEvent>({ owner: "calendar", workView: "calendar", fromDate: dateOnlyFromLocalDate(), throughDate: addDateOnly(dateOnlyFromLocalDate(), 30), limit: 100 }, () => listEvents(), record => migrateEvent(record.payload as CalendarEvent));
   const chores = overviewTasks.items, calendarEvents = overviewEvents.items;
   const [homestead, setHomestead] = useState(loadHomesteadProfile);
+  const haven = hasHavenPalette(homestead);
+  const [suiteConfig, setSuiteConfig] = useState<SuiteConfig | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const mobileNavigationRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const navigation = mobileNavigationRef.current;
     if (!navigation) return;
-    const measure = () => document.documentElement.style.setProperty("--mobile-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    const measure = () => {
+      const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      navigation.toggleAttribute("data-large-text", rootFont >= 24);
+      document.documentElement.style.setProperty("--mobile-navigation-height", `${navigation.getBoundingClientRect().height}px`);
+    };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     observer?.observe(navigation);
@@ -195,6 +215,7 @@ export function App() {
   const overviewSaving = useRef(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [recordSearch, setRecordSearch] = useState<{ query: string; accountId: string; items: GlobalSearchResult[] }>({ query: "", accountId: "", items: [] });
+  const [searchStoreRevision, setSearchStoreRevision] = useState(0);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notificationRevision, setNotificationRevision] = useState(0);
   const [account, setAccount] = useState<UserAccount | null>(() => loadSessionAccount());
@@ -229,6 +250,7 @@ export function App() {
     window.addEventListener("hearthland-homestead-change", refreshHomestead);
     return () => window.removeEventListener("hearthland-homestead-change", refreshHomestead);
   }, []);
+  useEffect(() => { void loadSuiteConfig().then(setSuiteConfig); }, []);
   useEffect(() => {
     const updateBrand = () => setHomestead(loadHomesteadProfile());
     const previewTheme = (event:Event) => setHomestead((current)=>({...current,...(event as CustomEvent<Partial<HomesteadProfile>>).detail}));
@@ -312,7 +334,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", updateRoute);
   }, []);
   useEffect(() => {
-    if (shouldFocusRouteContent(previousRouteRef.current, route)) {
+    if (shouldScrollRouteToTop(previousRouteRef.current, route)) {
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
       contentRef.current?.focus({ preventScroll: true });
     }
@@ -331,17 +353,25 @@ export function App() {
   const notifications = deriveNotifications(account, platformState, overviewTasks.paged ? chores : undefined);
   const unreadNotifications = unreadNotificationCount(notifications);
   useEffect(() => {
+    const refresh = () => setSearchStoreRevision((revision) => revision + 1);
+    const events = ["hearthland-data-owner-change", "hearthland-task-change", "hearthland-calendar-change", "hearthland-schedule-change", "hearthland-garden-records-change", "hearthland-assets-change", "hearthland-land-change", "hearthland-maintenance-change", "hearthland-identity-change"];
+    events.forEach((event) => window.addEventListener(event, refresh));
+    return () => events.forEach((event) => window.removeEventListener(event, refresh));
+  }, []);
+  useEffect(() => {
     let current = true;
     if (searchQuery.trim() && account && platformState === "authoritative") {
-      void import("./globalSearch").then(({ searchGlobalRecords }) => {
-        const items = searchGlobalRecords(searchQuery, account).results;
+      void import("./globalSearch").then(async ({ searchGlobalRecordsWhenReady }) => {
+        const items = (await searchGlobalRecordsWhenReady(searchQuery, account)).results;
         if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items });
       }).catch(() => { if (current) setRecordSearch({ query: searchQuery, accountId: account.id, items: [] }); });
     }
     return () => { current = false; };
-  }, [searchQuery, account, platformState]);
+  }, [searchQuery, account, platformState, searchStoreRevision]);
   const matchingRecords = recordSearch.query === searchQuery && recordSearch.accountId === account?.id ? recordSearch.items : [];
   const matchingSearchDestinations = matchingNavigationDestinations(eligibleModules, searchQuery);
+  const recordsSearchEnabled = Boolean(account && platformState === "authoritative");
+  const recordsSearchSettled = !recordsSearchEnabled || (recordSearch.query === searchQuery && recordSearch.accountId === account?.id);
   const taskCreation = taskCreationPermission();
   void notificationRevision;
 
@@ -417,7 +447,8 @@ export function App() {
   return (
     <>
       {showStartup && <StartupExperience firstStart={firstStart} homestead={homestead} onContinue={() => { window.location.hash = "setup/profile"; setShowStartup(false); }} />}
-    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} style={siteTheme} data-feedback-id="app.shell">
+    {suiteConfig && <SuiteRail config={suiteConfig} />}
+    <div className={appRuntime.isDemo ? "shell demo-shell" : "shell"} data-haven={haven || undefined} data-suite={suiteConfig ? "homestead" : undefined} style={siteTheme} data-feedback-id="app.shell">
       <aside className={menuOpen ? "sidebar open" : "sidebar"}>
         <div className="brand">
           {homestead.logoDataUrl ? <img className="brand-logo" src={homestead.logoDataUrl} alt={(homestead.name || "Homestead") + " logo"} /> : <span className="brand-mark">{(homestead.name.trim() || "H").slice(0, 1).toUpperCase()}</span>}
@@ -482,16 +513,17 @@ export function App() {
             <Menu />
           </button>
           {appRuntime.isDemo ? <div className="topbar-status" data-feedback-id="demo.local-session">Demo data · this browser only</div> : <>
-            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{!matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
+            <label className="search"><Search /><input aria-label="Search" aria-controls="global-search-results" aria-expanded={Boolean(searchQuery.trim())} placeholder="Search your homestead" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />{searchQuery.trim() && <div id="global-search-results" className="search-results" role="region" aria-label="Search results">{matchingSearchDestinations.map((item) => <a href={"#" + item.route} key={item.moduleId} onClick={() => setSearchQuery("")}>{item.label}</a>)}{matchingRecords.map(item => <a href={"#" + item.route} key={`${item.recordType}:${item.id}`} onClick={() => { item.open?.(); setSearchQuery(""); }}><span><b>{item.label}</b><small>{item.recordType.replaceAll("-", " ")} · {item.summary}</small></span></a>)}{recordsSearchSettled && !matchingSearchDestinations.length && !matchingRecords.length && <p className="search-empty" role="status">No available records or pages match “{searchQuery.trim()}”.</p>}</div>}</label>
             <div className="notification-center"><button className="notification-button" aria-label="Notifications" aria-controls="notification-panel" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((open) => !open)}><Bell />{unreadNotifications > 0 && <b>{unreadNotifications}{overviewTasks.hasMore?"+":""}</b>}</button>{notificationsOpen && <section id="notification-panel" className="notification-panel" role="region" aria-label="Notifications and service health"><header><b>Notifications</b><button onClick={() => notifications.filter((item) => !item.read).forEach((item) => setNotificationState(item.id, { read: true }))}>Mark all read</button></header>{notifications.length ? notifications.map((item) => <article key={item.id} className={item.severity}><a href={"#" + item.route} onClick={() => { setNotificationState(item.id, { read: true }); setNotificationsOpen(false); }}><b>{item.title}</b><small>{item.detail}</small></a><button aria-label={`Snooze ${item.title}`} onClick={() => setNotificationState(item.id, { dismissedUntil: new Date(Date.now() + 86400000).toISOString() })}>Snooze</button></article>) : <p role="status">No authorized operational notifications.</p>}<footer>{overviewTasks.hasMore&&<>More work may need attention. <a href="#tasks">Open Tasks</a>. </>}Service health reflects this installation only. Sync, licensing, signing, and updates appear only when their services exist.</footer></section>}</div>
           </>}
           <button type="button" className="whats-new-button" aria-label="Open What’s New" onClick={() => setWalkthroughRelease(latestWalkthroughRelease())}><Sparkles /> <span>What’s New</span></button>
           <a className="avatar" href="#setup/users" aria-label="My account">{avatar}</a>
         </header>
         <div ref={contentRef} className="content" id="overview" tabIndex={-1} data-page-id={routeMetadata?.pageId ?? "page.not-found"} data-feedback-id={routeMetadata ? `${routeMetadata.pageId}.root` : "page.not-found.root"} data-feedback-type="page" data-feedback-label={routeMetadata?.pageTitle ?? "Page not found"}>
+          {!appRuntime.isDemo && productionDataPlatform.compatibilityFallback && <p className="form-error operational-error" role="status">Browser-only compatibility mode: changes stay in this browser and are not saved to the farm database.</p>}
           {!appRuntime.isDemo && pendingSaves && platformState !== "blocked" && <p role="status">Saving changes to this computer… Keep this window open until saving finishes.</p>}
           {!appRuntime.isDemo && platformState === "blocked" && <section className="planning-panel" role="alert"><h2>Saving is paused</h2><p>{productionDataPlatform.error}</p><p>Keep this window open. Pending changes remain here until the local service confirms them.</p><button onClick={() => void productionDataPlatform.retryWrites().catch(() => {})}>Retry pending saves</button><a href="#setup/users">Sign in again</a></section>}
-          <DeferredPage key={route} owners={pageDataOwners(route)}>
+          <DeferredPage key={deferredPageKey(route)} owners={pageDataOwners(route)}>
           {blockedModule ? (
             <section className="empty-state" role="status"><span className="eyebrow">Module unavailable</span><h1>{blockedModule.label} is not currently available</h1><p>{blockedModule.reason === "unauthorized" ? "Your current participant permissions do not include this module." : "This module is disabled in Homestead Settings. Historical records remain preserved and will return when it is reenabled."}</p><a className="primary" href="#setup/profile">Open Homestead Settings</a></section>
           ) : isSetupRoute(route) ? (
@@ -510,8 +542,8 @@ export function App() {
             <AnimalProfile />
           ) : route === "sales-ad" ? (
             <SalesAdBuilder />
-          ) : route === "property" ? (
-            <>{shouldRenderStandaloneAssetWorkspace(account) && <AssetWorkspace />}<PropertyPage /></>
+          ) : isPropertyWorkspaceRoute(route) ? (
+            <PropertyPage />
           ) : route === "garden" ? (
             <GardenPage />          ) : route === "inventory" ? (
             <InventoryPage />          ) : route === "homeschool" ? (
@@ -540,6 +572,7 @@ export function App() {
                 </button>}
               </section>
               {appRuntime.isDemo ? <DemoStoryPanel remaining={remaining} /> : <WeatherCard />}
+              <SuiteCard config={suiteConfig} />
 
               {overviewError&&<p className="form-error operational-error">{overviewError}</p>}
               {!taskCreation.ok && taskCreation.code === "actor-unavailable" && <OperationalState kind="restricted" title="Sign in to manage your work" detail={taskCreation.message} action={{label:"Open sign in",href:"#setup/users"}} />}

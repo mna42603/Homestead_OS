@@ -51,7 +51,7 @@ const read = file => JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/,
     await expect(page.getByRole('heading', { name: 'This page could not open', exact: true })).toBeVisible({ timeout: 15000 });
     paused = false; release();
     await page.getByRole('button', { name: 'Retry page', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Growing areas', exact: true })).toBeVisible({ timeout: 120000 });
+    await expect(page.getByRole('heading', { name: 'Garden', exact: true })).toBeVisible({ timeout: 120000 });
     const unexpectedErrors = errors.filter(message => !message.startsWith('LocalApiError: The local service did not respond.') && !message.includes('net::ERR_ABORTED'));
     expect(unexpectedErrors).toEqual([]);
     expect(loadedCatalogs).toEqual([]);

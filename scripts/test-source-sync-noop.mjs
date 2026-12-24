@@ -32,12 +32,12 @@ try { for (const viewport of [{width:1366,height:900}]) {
   const snapshot=async()=>{const out={};for(const ownerName of ['tasks','calendar','scheduling']){const response=await api(owner.token,'/api/data/records?owner='+ownerName+'&limit=500');assert.ok(!response.nextCursor,'Demo snapshot requires all rows');out[ownerName]=response.items.map(r=>[r.id,r.recordVersion]);}return out;};
   const before=await snapshot(),start=performance.now();
   await page.goto(fixture.url+'/#livestock');
-  await expect(page.getByRole('heading',{name:'Your animals',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Animals',exact:true})).toBeVisible();
   await expect(page.getByText('Saving changes to this computer… Keep this window open until saving finishes.',{exact:true})).toHaveCount(0,{timeout:30000});
   await page.goto(fixture.url+'/#overview');
   await expect(page.getByRole('heading',{name:/Welcome to/})).toBeVisible();
   await page.goto(fixture.url+'/#livestock');
-  await expect(page.getByRole('heading',{name:'Your animals',exact:true})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Animals',exact:true})).toBeVisible();
   await expect(page.getByText('Saving changes to this computer… Keep this window open until saving finishes.',{exact:true})).toHaveCount(0,{timeout:30000});
   assert.deepEqual(await snapshot(),before);assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
   const report={twoLivestockVisits:true,elapsedMs:Math.round(performance.now()-start),unchangedWorkVersions:true,workWrites:writes.length,pageErrors:errors};

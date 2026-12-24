@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it } from 'vitest';
-import { countRemaining, isPrimaryNavigationRouteActive, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldRenderStandaloneAssetWorkspace, shouldShowStartup } from './App';
+import { countRemaining, deferredPageKey, isPrimaryNavigationRouteActive, isPropertyWorkspaceRoute, matchingNavigationDestinations, moduleSettingsRoute, notificationPanelOpenForRouteChange, searchQueryAfterKey, shouldCloseTransientDialogForKey, shouldFocusRouteContent, shouldScrollRouteToTop, shouldShowStartup } from './App';
 import type { NavigationEligibility } from './navigationEligibility';
 import { parseChores } from './choreStorage';
 
@@ -109,13 +109,24 @@ describe('route focus synchronization', () => {
     expect(shouldFocusRouteContent('overview', 'garden')).toBe(true);
     expect(shouldFocusRouteContent('livestock/settings', 'livestock/settings/species')).toBe(false);
   });
+  it('keeps module Settings mounted across section hashes and leaves editor focus in charge of section deep links', () => {
+    expect(deferredPageKey('livestock/settings/species')).toBe('livestock/settings');
+    expect(deferredPageKey('livestock/settings/tracking')).toBe('livestock/settings');
+    expect(deferredPageKey('garden/settings/areas')).toBe('garden/settings');
+    expect(deferredPageKey('property/settings/locations')).toBe('property/settings');
+    expect(deferredPageKey('livestock')).toBe('livestock');
+    expect(shouldScrollRouteToTop(null, 'livestock/settings/species')).toBe(false);
+    expect(shouldScrollRouteToTop('livestock', 'livestock/settings/species')).toBe(false);
+    expect(shouldScrollRouteToTop('overview', 'garden/settings')).toBe(true);
+    expect(shouldScrollRouteToTop('livestock/settings', 'livestock/settings/species')).toBe(false);
+  });
 });
 
 describe('Property workspace rendering', () => {
-  it('keeps one asset workspace for restricted visitors while preserving manager access', () => {
-    expect(shouldRenderStandaloneAssetWorkspace(null)).toBe(true);
-    expect(shouldRenderStandaloneAssetWorkspace({ role: 'owner' })).toBe(true);
-    expect(shouldRenderStandaloneAssetWorkspace({ role: 'parent' })).toBe(true);
-    expect(shouldRenderStandaloneAssetWorkspace({ role: 'employee' })).toBe(false);
+  it('treats property tab hashes as the unified property workspace', () => {
+    expect(isPropertyWorkspaceRoute('property')).toBe(true);
+    expect(isPropertyWorkspaceRoute('property/assets')).toBe(true);
+    expect(isPropertyWorkspaceRoute('property/expenses')).toBe(true);
+    expect(isPropertyWorkspaceRoute('property/settings')).toBe(false);
   });
 });
