@@ -1,6 +1,6 @@
 # Local authentication and recovery — V1
 
-Homestead OS has no cloud identity service. The Rust host binds its API to loopback; an approved LAN or remote browser reaches it only through the separately configured private network or HTTPS proxy described in the network setup guidance.
+Homestead OS has no cloud identity service. The Rust host binds its API to loopback by default; `HOMESTEAD_BIND` can select another validated IP address when an operator explicitly opts in. An approved LAN or remote browser reaches it only through the separately configured private network or HTTPS proxy described in the network setup guidance. Creating the first owner account requires the host bootstrap token and is committed in one SQLite `BEGIN IMMEDIATE` transaction so concurrent requests cannot create two owners.
 
 ## Sessions
 

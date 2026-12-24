@@ -158,6 +158,7 @@ mod tests {
                 .unwrap(),
             client: reqwest::Client::new(),
             data_directory: String::new(),
+            bootstrap_token: None,
         };
         let response = routes()
             .with_state(state)

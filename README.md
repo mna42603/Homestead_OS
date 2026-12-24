@@ -33,7 +33,7 @@ to compile the API, reports when a healthy API is already running, and keeps
 the API in the foreground. `cargo run -p core-api` remains available from a
 Visual Studio developer shell.
 
-The API binds only to `127.0.0.1:4173` by default. Verify it at `http://127.0.0.1:4173/api/health`.
+The API binds to `127.0.0.1:4173` by default. Set `HOMESTEAD_BIND` to another IP address, such as `0.0.0.0` inside a container, when an explicit non-loopback listener is required. Invalid bind values fail startup. Verify health at `http://127.0.0.1:4173/api/health`. First-owner creation requires `HOMESTEAD_BOOTSTRAP_TOKEN` or `HOMESTEAD_BOOTSTRAP_TOKEN_FILE`.
 
 ## Verify
 
@@ -65,9 +65,13 @@ DataDirectory parameter. Change it later by rerunning configure-storage.ps1,
 then restart the local API. DATABASE_URL remains an advanced SQLite override.
 
 Production startup migrates supported browser records to the authenticated
-SQLite data platform after sign-in. Browser snapshots remain compatibility or
-migration inputs, not a second production database. Inventory uses the local API
-directly. The demo remains browser-local and is not a production backup.
+SQLite data platform after sign-in. Garden, Livestock, Property, settings, and
+provider consents use `/api/data/*` when that backend is available. If the local
+service is restarting, the signed-in app shows a reconnecting/retry state and
+does not replace saved settings with browser defaults. Browser snapshots remain
+compatibility or migration inputs, not a second production database. Inventory
+uses the local API directly. The demo remains browser-local and is not a
+production backup.
 
 The accepted V1 host/client roles and trust boundaries are documented in
 [ADR-0001](docs/architecture/ADR-0001-runtime-topology.md).

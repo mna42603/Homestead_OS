@@ -3,6 +3,7 @@ import { assertCanManageSettings } from "./settingsAuthorization";
 import { loadSessionAccount, type UserAccount } from "./userAccounts";
 import { productionDataPlatform } from "./dataPlatformRuntime";
 import { rememberBootstrapDefault } from "./bootstrapDefaults";
+import { appRuntime } from "./demo/appMode";
 import { purposeIds, speciesIds } from "./livestockCatalog";
 
 export const SETTINGS_SCHEMA_VERSION = 1 as const;
@@ -186,6 +187,16 @@ function changed(document: SettingsDocument, before: string, storage: Pick<Stora
 }
 
 export function initializeSettingsAuthority(storage: Pick<Storage, "getItem" | "setItem"> = localStorage): SettingsDocument {
+  if (
+    typeof localStorage !== "undefined"
+    && storage === localStorage
+    && !appRuntime.isDemo
+    && loadSessionAccount()
+    && (productionDataPlatform.state === "starting" || productionDataPlatform.state === "blocked")
+    && !productionDataPlatform.compatibilityFallback
+  ) {
+    throw new Error("Saved settings are still loading from the local service.");
+  }
   const farmContextId = activeFarmContextId(storage);
   const authoritative = typeof localStorage !== "undefined" && storage === localStorage
     ? productionDataPlatform.readDocument<SettingsDocument>("settings", SETTINGS_STORAGE_KEY)

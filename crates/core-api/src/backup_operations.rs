@@ -960,6 +960,7 @@ mod tests {
             database: sqlx::SqlitePool::connect_lazy("sqlite::memory:").unwrap(),
             client: reqwest::Client::new(),
             data_directory: root.to_string_lossy().into_owned(),
+            bootstrap_token: None,
         };
         assert_eq!(collect_files(&root).len(), 1);
         assert!(safe_data_relative(&state, "cache/safe.tmp", &["cache"]).is_ok());
@@ -1002,6 +1003,7 @@ mod tests {
             database,
             client: reqwest::Client::new(),
             data_directory: root.path().to_string_lossy().into_owned(),
+            bootstrap_token: None,
         };
         sqlx::query(
             "INSERT INTO data_diagnostics

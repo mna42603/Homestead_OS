@@ -1,0 +1,58 @@
+name: Container image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-amd64:
+    name: Build linux/amd64 image
+    # linux/amd64 Docker builds need a Linux runner. This job builds and
+    # verifies the image only; it does not publish to a registry.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v4.2.2 (same pin as secret-scan.yml)
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Build linux/amd64 image
+        run: docker build --platform linux/amd64 -t homestead-os:ci .
+      - name: Verify image platform and runtime user
+        run: |
+          platform="$(docker image inspect homestead-os:ci --format '{{.Os}}/{{.Architecture}}')"
+          user="$(docker image inspect homestead-os:ci --format '{{.Config.User}}')"
+          test "$platform" = "linux/amd64"
+          test "$user" = "65532:65532"
+      - name: Start container and verify healthcheck plus UI headers
+        run: |
+          docker run -d --name homestead-os-ci \
+            -e HOMESTEAD_BIND=0.0.0.0 \
+            -e HOMESTEAD_BOOTSTRAP_TOKEN=ci-bootstrap-token \
+            -p 4173:4173 \
+            homestead-os:ci
+          for attempt in $(seq 1 30); do
+            if docker exec homestead-os-ci /opt/homestead/core-api --healthcheck; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then
+              docker logs homestead-os-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          curl -fsS -D /tmp/homestead-ui.headers -o /tmp/homestead-ui.html http://127.0.0.1:4173/
+          # Axum emits lowercase header names; match them without depending on case.
+          grep -Fi "content-security-policy:" /tmp/homestead-ui.headers
+          grep -F "frame-ancestors 'none'" /tmp/homestead-ui.headers
+          grep -Fi "x-frame-options: DENY" /tmp/homestead-ui.headers
+          grep -Fi "x-content-type-options: nosniff" /tmp/homestead-ui.headers
+          grep -Fi "referrer-policy: no-referrer" /tmp/homestead-ui.headers
+          docker stop homestead-os-ci

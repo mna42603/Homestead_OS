@@ -1,0 +1,279 @@
+/* Keep these selectors scoped so other farm profiles retain their own theme. */
+.shell[data-haven] {
+  --hc-evergreen: #203b2d;
+  --hc-deep: #123333;
+  --hc-ivory: #faf5eb;
+  --hc-paper: #fffaf0;
+  --hc-rail: #efe6d3;
+  --hc-sage: #dce1ce;
+  --hc-copper: #b29a70;
+  --hc-clay: #9a4320;
+  --hc-text: #342c24;
+  --hc-muted: #574c3f;
+  --hc-line: #d8c8ab;
+  --hc-control-border: #8a7a5c;
+  --line: var(--hc-line);
+  --green: var(--hc-evergreen);
+  --sage: var(--hc-sage);
+  --cream: var(--hc-ivory);
+  --site-bg: var(--hc-ivory);
+  --site-surface: var(--hc-paper);
+  --site-text: var(--hc-text);
+  --site-accent: var(--hc-clay);
+  color: var(--hc-text);
+  background: var(--hc-ivory);
+  font-size: 1rem;
+}
+
+.shell[data-haven] .sidebar,
+.shell[data-haven] :is(.mobile-navigation, .search-results, .local-card) {
+  background: var(--hc-paper);
+  border-color: var(--hc-line);
+}
+
+.shell[data-haven] .sidebar {
+  overflow-y: auto;
+  top: var(--suite-rail-h, 0px);
+  height: calc(100vh - var(--suite-rail-h, 0px));
+}
+
+.shell[data-haven] .sidebar .brand {
+  background: var(--hc-evergreen);
+  color: var(--hc-ivory);
+  padding: 1rem 0.85rem;
+  margin: -1.75rem -1.25rem 1rem;
+  border-bottom: 0.1875rem solid var(--hc-sage);
+}
+
+.shell[data-haven] .brand .brand-logo {
+  width: 4.75rem;
+  height: 4.25rem;
+  object-fit: contain;
+  background: transparent;
+  border: 0;
+  flex: none;
+}
+
+.shell[data-haven] .brand strong {
+  font-style: italic;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.shell[data-haven] .brand small,
+.shell[data-haven] .nav-label {
+  color: var(--hc-muted);
+}
+
+.shell[data-haven] .sidebar .brand small {
+  color: #f0e5ce;
+}
+
+.shell[data-haven] :is(.sidebar nav, .mobile-navigation) a.active {
+  color: var(--hc-evergreen);
+  background: var(--hc-sage);
+  box-shadow: inset 0 -0.1875rem var(--hc-evergreen);
+}
+
+.shell[data-haven] .app-shell-header {
+  background: var(--hc-evergreen);
+  color: var(--hc-ivory);
+  border-bottom: 0.125rem solid var(--hc-sage);
+  top: var(--suite-rail-h, 0px);
+  height: auto;
+  min-height: 4.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.shell[data-haven] .app-shell-header :is(.topbar-status, .menu-button, .whats-new-button) {
+  color: var(--hc-ivory);
+  background: transparent;
+}
+
+.shell[data-haven] .whats-new-button {
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+}
+
+.shell[data-haven] .whats-new-button svg {
+  flex: 0 0 auto;
+}
+
+.shell[data-haven] .whats-new-button span {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.shell[data-haven] .avatar {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 45rem) {
+  .shell[data-haven] .whats-new-button span {
+    display: none;
+  }
+  .shell[data-haven] .whats-new-button {
+    width: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0;
+    flex: 0 0 2.75rem;
+  }
+}
+
+.shell[data-haven] :is(.welcome p, .section-head p, .module-card p, .chore.done h3, .history-stats small, .planning-head p, .animal-facts small) {
+  color: var(--hc-muted);
+}
+
+.shell[data-haven] .search {
+  color: var(--hc-text);
+  background: var(--hc-paper);
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.shell[data-haven] .search-results {
+  color: var(--hc-text);
+}
+
+.shell[data-haven] :is(h1, h2, h3) {
+  color: var(--hc-evergreen);
+}
+
+.shell[data-haven] :is(.panel, .module-card, .settings-card, .modal, .setup-card, .records-panel, .garden-workspace) {
+  background-color: var(--hc-paper);
+  border-color: var(--hc-line);
+}
+
+.shell[data-haven] button.primary,
+.shell[data-haven] .control-primary {
+  background: var(--hc-clay);
+  color: var(--hc-paper);
+  border-color: var(--hc-clay);
+}
+
+.shell[data-haven] :is(input, select, textarea, button, a) {
+  border-color: var(--hc-control-border);
+}
+
+.shell[data-haven] :focus-visible {
+  outline: 0.1875rem solid var(--hc-clay);
+  outline-offset: 0.125rem;
+  box-shadow: 0 0 0 0.125rem var(--hc-paper);
+}
+
+.shell[data-haven] .app-shell-header :focus-visible,
+.shell[data-haven] .sidebar .brand :focus-visible {
+  outline-color: var(--hc-ivory);
+  box-shadow: 0 0 0 0.125rem var(--hc-clay);
+}
+
+.shell[data-haven] :is(button, a, input, select, textarea, summary) {
+  min-height: 2.75rem;
+}
+
+.shell[data-haven] :is(input[type="checkbox"], input[type="radio"]) {
+  min-height: 1.25rem;
+  min-width: 1.25rem;
+}
+
+.haven-mobile-logo {
+  display: none;
+}
+
+@media (max-width: 56.25rem) {
+  .shell[data-haven] .haven-mobile-logo {
+    display: block;
+    width: 2.75rem;
+    height: 2.75rem;
+    object-fit: contain;
+  }
+  .shell[data-haven] .sidebar .brand {
+    padding-right: 2.75rem;
+  }
+  .shell[data-haven] .sidebar .close-menu {
+    color: var(--hc-paper);
+    background: var(--hc-evergreen);
+  }
+}
+
+@media (max-width: 38.75rem) {
+  .shell[data-haven] .app-shell-header {
+    height: auto;
+    min-height: 4.5rem;
+    flex-wrap: wrap;
+    padding-block: 0.4rem;
+  }
+  .shell[data-haven] .topbar-status {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .shell[data-haven] .mobile-navigation {
+    max-height: none;
+    overflow-x: hidden;
+    grid-auto-rows: minmax(2.75rem, auto);
+  }
+  .shell[data-haven] .mobile-navigation a,
+  .shell[data-haven] .mobile-navigation button {
+    min-height: 2.75rem;
+    min-width: 0;
+  }
+  .shell[data-haven] .mobile-navigation span {
+    font-size: 0.9375rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
+    text-align: center;
+    max-width: 100%;
+  }
+  .shell[data-haven] :is(.primary, .menu-button, .close-menu, .sidebar a) {
+    min-height: 2.75rem;
+  }
+  .shell[data-haven] :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+    font-size: max(1rem, 16px);
+  }
+  .shell[data-haven] .welcome {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+  .shell[data-haven] .welcome .primary {
+    width: auto;
+    flex: 0 0 auto;
+    height: auto;
+    padding: 0.65rem 0.9rem;
+    font-size: max(0.9375rem, 15px);
+  }
+}
+
+@media (max-width: 20rem) {
+  .shell[data-haven] .mobile-navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.shell[data-haven] .mobile-navigation[data-large-text] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (any-pointer: coarse) and (min-width: 38.8125rem) {
+  .shell[data-haven] :is(.primary, .menu-button, .sidebar nav a) {
+    min-height: 3rem;
+  }
+}
+
+.demo-shell[data-haven] .app-shell-header {
+  top: calc(var(--demo-banner-height, 0px) + var(--suite-rail-h, 0px));
+}
+
+.shell[data-haven],
+.shell[data-haven] .content,
+.shell[data-haven] .garden-page,
+.shell[data-haven] .livestock-page,
+.shell[data-haven] .property-page {
+  max-width: 100%;
+  overflow-x: clip;
+}

@@ -65,6 +65,13 @@ export function LivestockHealthPanel() {
   const targetComposition = targetGroup ? currentGroupComposition(targetGroup.id, adjustments)[0] : null;
   const selectedRecords = useMemo(() => records.slice().sort((left, right) => right.occurredAt.localeCompare(left.occurredAt)), [records]);
   const medicationKind = kind === "medication" || kind === "treatment";
+  const symptomsRecord = kind === "symptoms";
+  const clinicalReady = symptomsRecord ? Boolean(symptoms.trim() || details.trim()) : Boolean(details.trim());
+  const saveBlockedReason = !clinicalReady
+    ? symptomsRecord
+      ? "Enter symptoms or clinical details to save this record."
+      : "Enter clinical details to save this record."
+    : "";
 
   function chooseTargetType(next: HealthTarget["type"]) {
     setTargetType(next);
@@ -94,7 +101,7 @@ export function LivestockHealthPanel() {
         occurredAt: occurredDate + "T12:00:00.000Z",
         symptoms: symptoms.trim(),
         diagnosis: diagnosis.trim(),
-        details: details.trim(),
+        details: details.trim() || (kind === "symptoms" ? symptoms.trim() : ""),
         medication: medicationKind ? {
           name: medicationName.trim(), dosage: dosage.trim(), route: route.trim(), frequency: frequency.trim(),
           startDate: medicationStart, endDate: medicationEnd, lastDoseDate,
@@ -140,16 +147,17 @@ export function LivestockHealthPanel() {
         {targetType === "housing-group" && <label className="wide">Housing group ID<input value={housingGroupId} onChange={(event) => setHousingGroupId(event.target.value)} placeholder="e.g. south-barn-pen-2" /></label>}
         <label>Date<input type="date" value={occurredDate} onChange={(event) => setOccurredDate(event.target.value)} /></label>
         <label>Veterinarian / consultant<input value={veterinarian} onChange={(event) => setVeterinarian(event.target.value)} /></label>
-        <label className="wide">Symptoms<textarea value={symptoms} onChange={(event) => setSymptoms(event.target.value)} /></label>
+        <label className="wide">Symptoms{symptomsRecord ? " (required if clinical details are empty)" : ""}<textarea value={symptoms} onChange={(event) => setSymptoms(event.target.value)} /></label>
         <label className="wide">Diagnosis<textarea value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} /></label>
-        <label className="wide">Clinical details<textarea value={details} onChange={(event) => setDetails(event.target.value)} /></label>
+        <label className="wide">Clinical details{symptomsRecord ? " (required if symptoms are empty)" : " (required)"}<textarea value={details} onChange={(event) => setDetails(event.target.value)} required={!symptomsRecord} /></label>
         {(kind === "isolation" || kind === "quarantine") && <label className="wide">Isolation / quarantine location<input value={isolationLocation} onChange={(event) => setIsolationLocation(event.target.value)} /></label>}
         {medicationKind && <><label>Medication<input value={medicationName} onChange={(event) => setMedicationName(event.target.value)} /></label><label>Dosage<input value={dosage} onChange={(event) => setDosage(event.target.value)} /></label><label>Route<input value={route} onChange={(event) => setRoute(event.target.value)} /></label><label>Frequency<input value={frequency} onChange={(event) => setFrequency(event.target.value)} /></label><label>Start<input type="date" value={medicationStart} onChange={(event) => setMedicationStart(event.target.value)} /></label><label>End<input type="date" value={medicationEnd} onChange={(event) => setMedicationEnd(event.target.value)} /></label><label>Last dose<input type="date" value={lastDoseDate} onChange={(event) => setLastDoseDate(event.target.value)} /></label><label>Meat withdrawal days<input type="number" min="0" value={meatDays} onChange={(event) => setMeatDays(event.target.value)} /></label><label>Milk withdrawal days<input type="number" min="0" value={milkDays} onChange={(event) => setMilkDays(event.target.value)} /></label><label>Egg withdrawal days<input type="number" min="0" value={eggDays} onChange={(event) => setEggDays(event.target.value)} /></label></>}
         {kind === "mortality" && <label>Mortality quantity<input type="number" min="1" value={mortalityQuantity} onChange={(event) => setMortalityQuantity(event.target.value)} /></label>}
         <label>Follow-up title<input value={followUpTitle} onChange={(event) => setFollowUpTitle(event.target.value)} /></label><label>Follow-up date<input type="date" value={followUpDate} onChange={(event) => setFollowUpDate(event.target.value)} /></label>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" onClick={() => setAdding(false)}>Cancel</button><button data-process-action className="primary" disabled={!details.trim()} onClick={save}>Save private record</button></div>
+      {saveBlockedReason && <p className="form-error" role="status">{saveBlockedReason}</p>}
+      <div className="modal-actions"><button type="button" onClick={() => setAdding(false)}>Cancel</button><button data-process-action className="primary" disabled={!clinicalReady} onClick={save}>Save private record</button></div>
     </AccessibleDialog>}
   </section>;
 }

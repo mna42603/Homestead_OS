@@ -30,7 +30,7 @@ export function AccountEntry() {
     setBusy(true); setMessage("");
     try {
       const username = String(data.get("username") ?? ""), password = String(data.get("password") ?? "");
-      if (mode === "bootstrap") await bootstrapOwner({ username, password, display_name: String(data.get("displayName") ?? ""), role: "owner", permissions: { "*": "manage" } });
+      if (mode === "bootstrap") await bootstrapOwner({ username, password, display_name: String(data.get("displayName") ?? ""), role: "owner", permissions: { "*": "manage" } }, String(data.get("bootstrapToken") ?? ""));
       else await login(username, password);
       // A new JS context preserves the established account-cache isolation boundary.
       window.location.hash = signedInDestination(window.location.hash, mode === "bootstrap");
@@ -44,9 +44,10 @@ export function AccountEntry() {
     <header><span>Welcome to</span><h1>Homestead OS</h1></header>
     <form onSubmit={event => void submit(event)}>
       <h2>{mode === "bootstrap" ? "Create the homestead owner" : "Sign in"}</h2>
-      {mode === "bootstrap" && <p>This account manages your homestead. Use a unique password with at least 10 characters.</p>}
+      {mode === "bootstrap" && <p>This account manages your homestead. Use a unique password with at least 10 characters. Enter the one-time bootstrap token configured on the host.</p>}
       <fieldset disabled={busy}>
         {mode === "bootstrap" && <label>Your name<input name="displayName" autoComplete="name" required /></label>}
+        {mode === "bootstrap" && <label>Bootstrap token<input name="bootstrapToken" type="password" autoComplete="off" required /></label>}
         <label>Username<input name="username" autoComplete="username" required /></label>
         <label>Password<input name="password" type="password" autoComplete={mode === "bootstrap" ? "new-password" : "current-password"} minLength={mode === "bootstrap" ? 10 : undefined} required /></label>
         <button disabled={mode === "checking" || mode === "offline"} type="submit">{busy ? "Opening your homestead…" : mode === "bootstrap" ? "Create owner account" : "Sign in"}</button>

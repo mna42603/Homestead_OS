@@ -157,4 +157,9 @@ describe("configurable livestock care routine lifecycle", () => {
     updateLivestockCareRoutine({ type: "animal", id: animal.id }, "disabled-care", { enabled: false }, "Season ended", localStorage);
     expect(getTask(future.id)).toMatchObject({ archived: true, sourceEnabled: false, syncStatus: "disabled" });
   });
+
+  it("asks for the visible title instead of an internal stable ID", () => {
+    const result = createLivestockCareRoutine({ type: "animal", id: animal.id }, { ...baseRoutine("missing-title"), title: "" }, localStorage);
+    expect(result).toEqual({ ok: false, error: "Enter a title." });
+  });
 });

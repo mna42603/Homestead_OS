@@ -27,7 +27,7 @@ describe("scoped Settings readiness", () => {
     expect(onSectionChange).toHaveBeenCalledWith("species");
     expect(host.textContent).toContain("Enabled species");
     expect(host.querySelectorAll(".control-primary")).toHaveLength(1);
-    expect(document.activeElement?.id).toBe("livestock-tab-species");
+    expect(document.activeElement?.id).toBe("livestock-settings-editor-heading");
   });
   it("makes an enabled poultry preference actionable without blocking other livestock records", async () => {
     updateSettingsConfiguration({ capabilities: { "capability.enabled-species": { enabled: true, value: ["goats"] }, "capability.poultry-records": { enabled: true, value: true } } }, localStorage);
@@ -108,6 +108,40 @@ describe("scoped Settings readiness", () => {
     await act(async () => receipts.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })));
     expect(onSectionChange).toHaveBeenLastCalledWith("getting-started");
     expect(document.activeElement?.id).toBe("property-tab-getting-started");
+  });
+  it("places the open editor above the readiness overview and labels each row Configure", async () => {
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" section="species" />));
+    const configuration = host.querySelector(".module-settings-configuration");
+    const readiness = host.querySelector(".settings-readiness");
+    expect(configuration).not.toBeNull();
+    expect(readiness).not.toBeNull();
+    expect(configuration!.compareDocumentPosition(readiness!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.querySelector("#livestock-settings-editor-heading")?.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement?.id).toBe("livestock-settings-editor-heading");
+    expect([...host.querySelectorAll(".settings-readiness-cue")].every((cue) => cue.textContent === "Configure ›")).toBe(true);
+    expect(host.querySelectorAll(".settings-readiness-open")).toHaveLength(4);
+    expect(host.textContent).toContain("Save settings");
+  });
+  it("refocuses the open editor when the already-open readiness row is clicked again", async () => {
+    const onSectionChange = vi.fn();
+    await act(async () => root.render(<SettingsWorkflows scope="livestock" section="species" onSectionChange={onSectionChange} />));
+    const heading = host.querySelector<HTMLHeadingElement>("#livestock-settings-editor-heading")!;
+    heading.blur();
+    expect(document.activeElement?.id).not.toBe("livestock-settings-editor-heading");
+    const row = [...host.querySelectorAll<HTMLButtonElement>(".settings-readiness-open")].find((button) => button.textContent?.includes("Species & breeds"))!;
+    await act(async () => row.click());
+    expect(onSectionChange).toHaveBeenCalledWith("species");
+    expect(document.activeElement?.id).toBe("livestock-settings-editor-heading");
+  });
+  it("opens Garden and Property section editors above readiness with a Configure cue", async () => {
+    await act(async () => root.render(<SettingsWorkflows scope="garden" section="areas" />));
+    expect(host.querySelector(".module-settings-configuration")!.compareDocumentPosition(host.querySelector(".settings-readiness")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.textContent).toContain("Growing environments");
+    expect(host.querySelector(".settings-readiness-cue")?.textContent).toBe("Configure ›");
+    await act(async () => root.render(<SettingsWorkflows scope="property" section="locations" />));
+    expect(host.querySelector(".module-settings-configuration")!.compareDocumentPosition(host.querySelector(".settings-readiness")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(host.textContent).toContain("Basemap provider");
+    expect([...host.querySelectorAll(".settings-readiness-cue")].every((cue) => cue.textContent === "Configure ›")).toBe(true);
   });
   it("returns to the readiness overview when browser navigation removes the deep-linked section", async () => {
     await act(async () => root.render(<SettingsWorkflows scope="property" section="assets" />));

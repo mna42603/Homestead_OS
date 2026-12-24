@@ -1,0 +1,216 @@
+:root {
+  --suite-rail-h: 0rem;
+}
+
+html:has(.suite-rail) {
+  --suite-rail-h: 3.75rem;
+}
+
+.suite-skip {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.75rem;
+  z-index: 40;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  background: #faf5eb;
+  color: #123333;
+  border: 0.125rem solid #9a4320;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.suite-skip:focus,
+.suite-skip:focus-visible {
+  transform: none;
+}
+
+.suite-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-height: var(--suite-rail-h);
+  padding: 0.35rem 0.85rem;
+  background: #efe6d3;
+  border-bottom: 0.0625rem solid #d8c8ab;
+  color: #123333;
+  box-sizing: border-box;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+
+.suite-rail-start,
+.suite-rail-apps,
+.suite-app-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.suite-home,
+.suite-current-app,
+.suite-apps summary {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.suite-home,
+.suite-app-links a,
+.suite-apps summary,
+.suite-apps a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.35rem 0.7rem;
+  color: #123333;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+
+.suite-home-mark {
+  margin-right: 0.35rem;
+}
+
+.suite-crumb-sep {
+  color: #574c3f;
+  padding: 0 0.15rem;
+}
+
+.suite-current-app {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: #9a4320;
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+}
+
+.suite-app-links a[aria-current="page"] {
+  background: #203b2d;
+  color: #faf5eb;
+  border-radius: 62.5rem;
+}
+
+.suite-apps {
+  position: relative;
+}
+
+.suite-apps summary {
+  list-style: none;
+  cursor: pointer;
+  border: 0.0625rem solid #8a7a5c;
+  border-radius: 62.5rem;
+  background: #faf5eb;
+  color: #123333;
+  font: inherit;
+}
+
+.suite-apps summary::-webkit-details-marker {
+  display: none;
+}
+
+.suite-apps:not([open]) ul {
+  display: none;
+}
+
+.suite-apps ul {
+  position: absolute;
+  right: 0;
+  z-index: 26;
+  margin: 0.25rem 0 0;
+  padding: 0.35rem;
+  min-width: min(12rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+  list-style: none;
+  background: #fffaf0;
+  border: 0.0625rem solid #d8c8ab;
+  box-sizing: border-box;
+}
+
+.suite-rail[data-compact] .suite-apps ul {
+  left: 0;
+  right: auto;
+  max-width: calc(100vw - 1.5rem);
+}
+
+.suite-apps a {
+  width: 100%;
+  gap: 0.4rem;
+}
+
+.suite-apps a[aria-current="page"] {
+  font-weight: 700;
+}
+
+.suite-check {
+  color: #203b2d;
+}
+
+.suite-rail :focus-visible,
+.suite-skip:focus-visible {
+  outline: 0.1875rem solid #9a4320;
+  outline-offset: 0.125rem;
+  box-shadow: 0 0 0 0.125rem #fff9ed;
+}
+
+.shell[data-suite] .sidebar {
+  top: var(--suite-rail-h);
+  height: calc(100vh - var(--suite-rail-h));
+}
+
+.shell[data-suite] .app-shell-header {
+  top: var(--suite-rail-h);
+}
+
+@media (min-width: 64rem) {
+  .suite-apps { display: none; }
+}
+
+@media (max-width: 63.99rem) {
+  .suite-app-links { display: none; }
+}
+
+.suite-rail[data-compact] .suite-app-links { display: none; }
+.suite-rail[data-compact] .suite-apps { display: block; }
+
+.suite-rail[data-compact]:not([data-large-text]) {
+  flex-wrap: nowrap;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-start,
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-apps {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-rail-start {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.suite-rail[data-compact]:not([data-large-text]) .suite-home,
+.suite-rail[data-compact]:not([data-large-text]) .suite-current-app {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suite-rail[data-compact][data-large-text] {
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .suite-skip,
+  .suite-rail,
+  .suite-apps ul {
+    transition: none;
+    animation: none;
+  }
+}
