@@ -21,3 +21,12 @@ it("sends the inclusive Calendar window and rejects an older host that ignores f
   expect(url.searchParams.get("fromDate")).toBe("2026-09-19");
   expect(url.searchParams.get("throughDate")).toBe("2026-09-25");
 });
+
+it("requests one bounded search page and rejects an older host that ignores search", async () => {
+  const page = { items: [], nextCursor: null, limit: 30, coverage: "filtered" };
+  vi.mocked(localApiRequest).mockResolvedValueOnce(page).mockResolvedValueOnce({ items: [], nextCursor: null, limit: 30 });
+  expect(await new DataPlatformClient().searchRecords({ farmContextId: "farm:home", owner: "tasks", search: "fence", limit: 30 })).toEqual(page);
+  const url = new URL(String(vi.mocked(localApiRequest).mock.calls[0][0]), "http://localhost");
+  expect(Object.fromEntries(url.searchParams)).toEqual({ farmContextId: "farm:home", owner: "tasks", search: "fence", limit: "30" });
+  await expect(new DataPlatformClient().searchRecords({ farmContextId: "farm:home", owner: "calendar", search: "fence" })).rejects.toThrow("Update the local service");
+});
