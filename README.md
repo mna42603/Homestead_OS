@@ -73,6 +73,9 @@ compatibility or migration inputs, not a second production database. Inventory
 uses the local API directly. The demo remains browser-local and is not a
 production backup.
 
+Isolated synthetic ten-year farm fixtures for capacity work are documented in
+[SCALE fixtures](docs/development/SCALE_FIXTURES.md).
+
 The accepted V1 host/client roles and trust boundaries are documented in
 [ADR-0001](docs/architecture/ADR-0001-runtime-topology.md).
 

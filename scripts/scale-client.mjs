@@ -3,7 +3,7 @@ import { readFile, realpath } from 'node:fs/promises';
 import { dirname, basename, join } from 'node:path';
 
 export async function scaleClient(profile = 'smoke') {
-  assert.ok(['smoke', 'large', 'stress'].includes(profile));
+  assert.ok(['smoke', '100k', '1m', 'large', 'stress'].includes(profile));
   const repo = await realpath(process.cwd());
   const read = async file => JSON.parse((await readFile(file, 'utf8')).replace(/^\uFEFF/, ''));
   const current = process.env.HOMESTEAD_SCALE_ROOT ? { run: process.env.HOMESTEAD_SCALE_ROOT } : await read(join(repo, `artifacts/current-scale-${profile}.json`));

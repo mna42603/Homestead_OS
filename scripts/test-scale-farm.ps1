@@ -1,5 +1,5 @@
 param(
- [ValidateSet('smoke','large','stress')][string]$Profile='smoke',
+ [ValidateSet('smoke','100k','1m','large','stress')][string]$Profile='smoke',
  [string]$CoreApiPath = (Join-Path $PSScriptRoot '../artifacts/nightly-cargo/release/core-api.exe')
 )
 $ErrorActionPreference='Stop'
