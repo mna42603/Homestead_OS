@@ -63,8 +63,8 @@ export async function bootstrapStatus() {
 
 export const confirmAccountPassword = (password: string) => localApiRequest<{ elevated_until: string }>("/api/auth/elevate", { method: "POST", body: JSON.stringify({ password }) });
 
-export async function bootstrapOwner(account: CreateAccount) {
-  return saveSession(await localApiRequest<SessionResponse>("/api/auth/bootstrap", { method: "POST", body: JSON.stringify(account) }));
+export async function bootstrapOwner(account: CreateAccount, bootstrapToken: string) {
+  return saveSession(await localApiRequest<SessionResponse>("/api/auth/bootstrap", { method: "POST", body: JSON.stringify({ ...account, bootstrap_token: bootstrapToken }) }));
 }
 
 export async function login(username: string, password: string) {

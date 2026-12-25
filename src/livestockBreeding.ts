@@ -94,7 +94,9 @@ export const loadIncubationBatches = (storage: Pick<Storage, "getItem"> = livest
 export const loadOffspringGenerations = (storage: Pick<Storage, "getItem"> = livestockStorage) => read<OffspringGeneration>(storage, LIVESTOCK_OFFSPRING_KEY);
 
 export function calculateExpectedWindow(basisDate: string, durationDays: number, toleranceDays: number) {
-  if (!basisDate || !Number.isInteger(durationDays) || durationDays <= 0 || !Number.isInteger(toleranceDays) || toleranceDays < 0) throw new Error("A basis date, positive duration, and non-negative tolerance are required.");
+  if (!basisDate) throw new Error("Enter the exposure / service date.");
+  if (!Number.isInteger(durationDays) || durationDays <= 0) throw new Error("Enter the expected duration in days.");
+  if (!Number.isInteger(toleranceDays) || toleranceDays < 0) throw new Error("Enter the window tolerance in days.");
   return {
     start: addDays(basisDate, durationDays - toleranceDays),
     end: addDays(basisDate, durationDays + toleranceDays),

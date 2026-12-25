@@ -10,6 +10,9 @@ import { navigationEligibility } from "./navigationEligibility";
 import { listTasks } from "./taskRepository";
 import { listAssets } from "./assetStorage";
 import type { UserAccount } from "./userAccounts";
+import type { DataOwner, DataRecord } from "./dataPlatform";
+import { productionDataPlatform } from "./dataPlatformRuntime";
+import { migrateTask, type LegacyTask } from "./taskDomain";
 
 export type GlobalSearchModule = "module.tasks" | "module.calendar" | "module.setup" | "module.livestock" | "module.garden" | "module.property";
 export type GlobalSearchRecordType = "task" | "calendar-event" | "participant" | "animal" | "livestock-group" | "livestock-record" | "growing-area" | "garden-plan" | "placement" | "garden-observation" | "property-location" | "asset" | "maintenance-plan" | "maintenance-history";
@@ -56,21 +59,92 @@ function score(item: GlobalSearchResult, query: string) {
   if (label.startsWith(normalized)) return 2;
   if (item.keywords.some((keyword) => lower(keyword).startsWith(normalized))) return 3;
   if (words.every((word) => lower(item.keywords.join(" ")).includes(word))) return 4;
+  if (lower(item.label).includes(normalized) || lower(item.summary).includes(normalized) || item.keywords.some((keyword) => lower(keyword).includes(normalized))) return 5;
   return Number.POSITIVE_INFINITY;
+}
+
+export const SEARCH_QUERY_MAX = 80;
+export function searchQueryIssue(query: string) {
+  return query.trim().length > SEARCH_QUERY_MAX ? `Search is limited to ${SEARCH_QUERY_MAX} characters.` : "";
+}
+
+export const globalSearchOwners: readonly DataOwner[] = ["identity", "tasks", "calendar", "scheduling", "livestock", "garden", "property", "accounting"];
+export const boundedSearchOwners: readonly DataOwner[] = ["identity", "livestock", "garden", "property", "accounting"];
+export const globalSearchStoreEvents = ["hearthland-data-owner-change", "hearthland-task-change", "hearthland-calendar-change", "hearthland-schedule-change", "hearthland-garden-records-change", "hearthland-assets-change", "hearthland-land-change", "hearthland-maintenance-change", "hearthland-identity-change"] as const;
+const SEARCH_PAGE_LIMIT = 30;
+const SEARCH_PAGE_CAP = 4;
+
+export async function ensureGlobalSearchReady() {
+  if (productionDataPlatform.state !== "authoritative" && productionDataPlatform.state !== "blocked") return;
+  const owners = productionDataPlatform.usesPagedWork ? boundedSearchOwners : globalSearchOwners;
+  await Promise.all(owners.map((owner) => productionDataPlatform.ensureOwner(owner)));
+}
+
+async function searchOwnerPages(owner: "tasks" | "calendar", term: string) {
+  const records: DataRecord[] = [];
+  let afterId: string | undefined;
+  for (let page = 0; page < SEARCH_PAGE_CAP; page++) {
+    const result = await productionDataPlatform.searchRecords({ owner, search: term, limit: SEARCH_PAGE_LIMIT, ...(afterId ? { afterId } : {}) });
+    records.push(...result.items);
+    if (!result.nextCursor) break;
+    afterId = result.nextCursor;
+  }
+  return records;
+}
+
+function taskResult(record: DataRecord): GlobalSearchResult {
+  const task = migrateTask(record.payload as LegacyTask);
+  return result({ id: task.id, moduleId: "module.tasks", recordType: "task", route: "tasks", label: task.title, summary: safe(task.dueDate, task.detail).join(" · "), keywords: safe(task.categoryId, task.source, ...task.assigneeIds), updatedAt: task.updatedAt, open: () => { sessionStorage.setItem("hearthland.open-task", task.id); window.dispatchEvent(new Event("hearthland-open-task")); } });
+}
+
+function eventResult(record: DataRecord): GlobalSearchResult {
+  const event = record.payload as { id?: string; title?: string; startDate?: string; location?: string; description?: string; categoryId?: string; source?: string; participantIds?: string[]; updatedAt?: string };
+  return result({ id: String(event.id ?? record.sourceRecordId ?? record.id), moduleId: "module.calendar", recordType: "calendar-event", route: "calendar", label: event.title ?? "Calendar event", summary: safe(event.startDate, event.location, event.description).join(" · "), keywords: safe(event.categoryId, event.source, ...(event.participantIds ?? [])), updatedAt: event.updatedAt });
+}
+
+async function readSearchAfterHydration(query: string, account: UserAccount | null, filter: GlobalSearchFilter, recentIds: readonly string[]) {
+  try {
+    return searchGlobalRecords(query, account, filter, recentIds);
+  } catch (reason) {
+    if (reason instanceof Promise) {
+      await reason;
+      return searchGlobalRecords(query, account, filter, recentIds);
+    }
+    throw reason;
+  }
+}
+
+export async function searchGlobalRecordsWhenReady(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): Promise<GlobalSearchState> {
+  await ensureGlobalSearchReady();
+  if (searchQueryIssue(query)) return { results: [], freshness: "current", reason: "empty" };
+  if (!productionDataPlatform.usesPagedWork || !query.trim()) return readSearchAfterHydration(query, account, filter, recentIds);
+  const local = await readSearchAfterHydration(query, account, filter, recentIds);
+  if (local.reason === "unauthorized") return local;
+  const work: GlobalSearchResult[] = [];
+  if (filter === "all" || filter === "module.tasks") work.push(...(await searchOwnerPages("tasks", query.trim())).map(taskResult));
+  if (filter === "all" || filter === "module.calendar") work.push(...(await searchOwnerPages("calendar", query.trim())).map(eventResult));
+  const others = local.results.filter((item) => item.recordType !== "task" && item.recordType !== "calendar-event");
+  const ranked = (item: GlobalSearchResult, fallback: number) => {
+    const value = score(item, query);
+    return Number.isFinite(value) ? value : fallback;
+  };
+  const results = [...work.map((item) => ({ item, score: ranked(item, 5) })), ...others.map((item) => ({ item, score: score(item, query) })).filter((item) => Number.isFinite(item.score))].sort((left, right) => left.score - right.score || left.item.label.localeCompare(right.item.label) || left.item.id.localeCompare(right.item.id)).map((item) => item.item).slice(0, 30);
+  return { results, freshness: "current", reason: results.length ? "ready" : "empty" };
 }
 
 export function searchGlobalRecords(query: string, account: UserAccount | null, filter: GlobalSearchFilter = "all", recentIds: readonly string[] = []): GlobalSearchState {
   const eligible = new Set(navigationEligibility(account).filter((item) => item.allowed).map((item) => item.moduleId));
   const manager = account?.role === "owner" || account?.role === "parent";
   if (!account) return { results: [], freshness: "current", reason: "unauthorized" };
-  const allowedProviders = globalSearchProviders.filter((provider) => (manager || ["module.tasks", "module.calendar"].includes(provider.moduleId)) && eligible.has(provider.moduleId) && (filter === "all" || provider.moduleId === filter));
-  if (!allowedProviders.length) return { results: [], freshness: "current", reason: "unauthorized" };
+  const pagedWork = productionDataPlatform.usesPagedWork;
+  const allowedProviders = globalSearchProviders.filter((provider) => (manager || ["module.tasks", "module.calendar"].includes(provider.moduleId)) && eligible.has(provider.moduleId) && (filter === "all" || provider.moduleId === filter) && !(pagedWork && ["tasks-v1", "calendar-v1"].includes(provider.id)));
+  if (!allowedProviders.length && !(pagedWork && (filter === "all" || filter === "module.tasks" || filter === "module.calendar") && (manager || eligible.has("module.tasks") || eligible.has("module.calendar")))) return { results: [], freshness: "current", reason: "unauthorized" };
   const own = listIdentityParticipants().find(participant => participant.accountId === account.id);
   if (!manager && own?.status !== "active") return { results: [], freshness: "current", reason: "unauthorized" };
   const participantId = own?.id ?? account.id;
-  const taskIds = new Set(manager ? [] : listTasks({ archived: false }).filter(task => task.assigneeIds.includes(participantId) || task.creatorId === participantId || (account.role === "child" && task.visibility === "household")).map(task => task.id));
-  const eventIds = new Set(manager ? [] : listEvents(false).filter(event => event.participantIds.includes(participantId) || (account.role === "child" && event.visibility === "household")).map(event => event.id));
-  const records = allowedProviders.flatMap((provider) => provider.search()).filter(item => manager || (item.recordType === "task" && taskIds.has(item.id)) || (item.recordType === "calendar-event" && eventIds.has(item.id)));
+  const taskIds = new Set(manager || pagedWork ? [] : listTasks({ archived: false }).filter(task => task.assigneeIds.includes(participantId) || task.creatorId === participantId || (account.role === "child" && task.visibility === "household")).map(task => task.id));
+  const eventIds = new Set(manager || pagedWork ? [] : listEvents(false).filter(event => event.participantIds.includes(participantId) || (account.role === "child" && event.visibility === "household")).map(event => event.id));
+  const records = allowedProviders.flatMap((provider) => provider.search()).filter(item => manager || pagedWork || (item.recordType === "task" && taskIds.has(item.id)) || (item.recordType === "calendar-event" && eventIds.has(item.id)));
   if (!query.trim()) {
     const recent = records.filter((item) => recentIds.includes(item.id)).sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id)).slice(0, 8);
     return { results: recent, freshness: "current", reason: recent.length ? "ready" : "empty" };

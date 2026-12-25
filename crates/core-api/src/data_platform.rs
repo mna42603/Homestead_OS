@@ -95,6 +95,7 @@ struct RecordQuery {
     asset_id: Option<String>,
     location_id: Option<String>,
     maintenance_only: Option<bool>,
+    search: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -535,14 +536,15 @@ fn level(user: &auth::UserRecord, owner: &str) -> i8 {
     }
 }
 
-fn validate_write(user: &auth::UserRecord, value: &WriteRecord) -> ApiResult<()> {
-    validate_write_scope(user, value, false)
+fn validate_write(user: &auth::UserRecord, value: &WriteRecord, farm: &str) -> ApiResult<()> {
+    validate_write_scope(user, value, false, farm)
 }
 
 fn validate_write_scope(
     user: &auth::UserRecord,
     value: &WriteRecord,
     task_command: bool,
+    farm: &str,
 ) -> ApiResult<()> {
     if !task_command
         && !matches!(user.role.as_str(), "owner" | "parent")
@@ -553,7 +555,7 @@ fn validate_write_scope(
             "Use an authorized work action; direct coordination record changes require a manager.",
         ));
     }
-    crate::location::validate_consent_write(user, value)?;
+    crate::location::validate_consent_write(user, value, farm)?;
     if value.id.trim().is_empty()
         || value.owner.trim().is_empty()
         || value.record_type.trim().is_empty()
@@ -664,16 +666,49 @@ async fn list_records(
     let status = query.status.clone().unwrap_or_else(|| "active".to_owned());
     let after = query.after_id.clone().unwrap_or_default();
     let limit = query.limit.unwrap_or(100).clamp(1, 500);
-    let mut sql = sqlx::QueryBuilder::<Sqlite>::new("SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at FROM data_records WHERE farm_context_id = ");
-    sql.push_bind(&farm);
-    if let Some(owner) = owner {
-        sql.push(" AND owner = ").push_bind(owner);
+    let search_term = work_queries::search_term(&query)?;
+    let manager = matches!(actor.role.as_str(), "owner" | "parent");
+    let coverage =
+        if query.work_view.is_some() || query.record_type.is_some() || search_term.is_some() {
+            "filtered"
+        } else {
+            "owner"
+        };
+    if let Some(term) = search_term.as_deref().filter(|_| !manager) {
+        let items = list_projected_search_page(
+            &state,
+            &actor,
+            &farm,
+            ProjectedSearch {
+                query: &query,
+                work_filter: &work_filter,
+                status: &status,
+                after: &after,
+                limit,
+                term,
+            },
+        )
+        .await?;
+        let next_cursor = if items.len() == limit as usize {
+            items.last().map(|item| item.id.clone())
+        } else {
+            None
+        };
+        return Ok(Json(RecordPage {
+            items,
+            next_cursor,
+            limit,
+            coverage,
+        }));
     }
-    if let Some(record_type) = record_type {
-        sql.push(" AND record_type = ").push_bind(record_type);
-    }
-    work_filter.append(&mut sql);
-    work_queries::append_filters(&query, &mut sql);
+    let mut sql = record_list_sql(
+        &farm,
+        owner.as_deref(),
+        record_type.as_deref(),
+        &work_filter,
+        &query,
+        manager,
+    )?;
     work_scope::append_visibility(&state, &actor, &farm, query.owner.as_deref(), &mut sql).await?;
     sql.push(" AND status = ")
         .push_bind(status)
@@ -701,12 +736,97 @@ async fn list_records(
         items,
         next_cursor,
         limit,
-        coverage: if query.work_view.is_some() || query.record_type.is_some() {
-            "filtered"
-        } else {
-            "owner"
-        },
+        coverage,
     }))
+}
+
+fn record_list_sql<'a>(
+    farm: &'a str,
+    owner: Option<&'a str>,
+    record_type: Option<&'a str>,
+    work_filter: &work_queries::WorkFilter,
+    query: &'a RecordQuery,
+    include_raw_search: bool,
+) -> ApiResult<sqlx::QueryBuilder<'a, Sqlite>> {
+    let mut sql = sqlx::QueryBuilder::<Sqlite>::new("SELECT id, farm_context_id, owner, record_type, schema_version, record_version, status, payload_json, source_owner, source_record_id, source_routine_id, created_at, updated_at, deleted_at FROM data_records WHERE farm_context_id = ");
+    sql.push_bind(farm);
+    if let Some(owner) = owner {
+        sql.push(" AND owner = ").push_bind(owner);
+    }
+    if let Some(record_type) = record_type {
+        sql.push(" AND record_type = ").push_bind(record_type);
+    }
+    work_filter.append(&mut sql);
+    work_queries::append_filters(query, &mut sql);
+    if include_raw_search {
+        work_queries::append_search(query, &mut sql)?;
+    } else {
+        work_queries::search_term(query)?;
+    }
+    Ok(sql)
+}
+
+struct ProjectedSearch<'a> {
+    query: &'a RecordQuery,
+    work_filter: &'a work_queries::WorkFilter,
+    status: &'a str,
+    after: &'a str,
+    limit: i64,
+    term: &'a str,
+}
+
+async fn list_projected_search_page(
+    state: &AppState,
+    actor: &auth::UserRecord,
+    farm: &str,
+    search: ProjectedSearch<'_>,
+) -> ApiResult<Vec<RecordView>> {
+    let query = search.query;
+    let work_filter = search.work_filter;
+    let status = search.status;
+    let limit = search.limit;
+    let term = search.term;
+    let owner = query.owner.as_deref();
+    let record_type = query.record_type.as_deref();
+    let mut matched = Vec::new();
+    let mut scan_after = search.after.to_owned();
+    loop {
+        let mut sql = record_list_sql(farm, owner, record_type, work_filter, query, false)?;
+        work_scope::append_visibility(state, actor, farm, owner, &mut sql).await?;
+        sql.push(" AND status = ")
+            .push_bind(status)
+            .push(" AND id > ")
+            .push_bind(scan_after.clone())
+            .push(" ORDER BY id LIMIT 500");
+        let rows = sql
+            .build_query_as::<RecordRow>()
+            .fetch_all(&state.database)
+            .await
+            .map_err(auth::internal_error)?;
+        if rows.is_empty() {
+            break;
+        }
+        scan_after = rows.last().map(|row| row.id.clone()).unwrap_or(scan_after);
+        let projected = work_scope::project(
+            state,
+            actor,
+            farm,
+            rows.into_iter()
+                .map(RecordView::try_from)
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(auth::internal_error)?,
+        )
+        .await?;
+        for item in projected {
+            if work_queries::projected_payload_matches(&item.payload, term) {
+                matched.push(item);
+                if matched.len() == limit as usize {
+                    return Ok(matched);
+                }
+            }
+        }
+    }
+    Ok(matched)
 }
 
 async fn get_record(
@@ -775,7 +895,7 @@ async fn apply_transaction_inner(
         ));
     }
     for write in &request.writes {
-        validate_write_scope(actor, write, task_fingerprint.is_some())?;
+        validate_write_scope(actor, write, task_fingerprint.is_some(), farm)?;
     }
     let correlation_id = request
         .correlation_id
@@ -1014,7 +1134,7 @@ async fn apply_browser_migration(
             ));
         }
         for record in &item.records {
-            validate_write(actor, record)?;
+            validate_write(actor, record, farm)?;
             if record.owner != item.authoritative_owner {
                 return Err(auth::api_error(
                     StatusCode::BAD_REQUEST,
@@ -1404,6 +1524,7 @@ mod tests {
                 database,
                 client: reqwest::Client::new(),
                 data_directory: "memory".to_owned(),
+                bootstrap_token: None,
             },
             actor,
             farm,
@@ -1606,11 +1727,11 @@ mod tests {
 
     #[tokio::test]
     async fn generic_records_reject_secret_payloads_before_history_is_written() {
-        let (_state, actor, _farm) = fixture().await;
+        let (_state, actor, farm) = fixture().await;
         let mut secret = write("record:secret", Some(0), "Private");
         secret.payload = serde_json::json!({ "details": { "api_key": "must-not-be-stored" } });
-        let error =
-            validate_write(&actor, &secret).expect_err("generic records must reject credentials");
+        let error = validate_write(&actor, &secret, &farm)
+            .expect_err("generic records must reject credentials");
         assert_eq!(error.0, StatusCode::BAD_REQUEST);
     }
 
@@ -1719,7 +1840,7 @@ mod tests {
 
     #[tokio::test]
     async fn owner_permissions_are_enforced_for_participant_writes() {
-        let (state, _actor, _farm) = fixture().await;
+        let (state, _actor, farm) = fixture().await;
         sqlx::query(
             "INSERT INTO users
              (id, username, display_name, role, password_hash, permissions_json)
@@ -1736,12 +1857,12 @@ mod tests {
         .fetch_one(&state.database)
         .await
         .expect("worker should be queryable");
-        let error = validate_write(&worker, &write("record:allowed", Some(0), "Allowed"))
+        let error = validate_write(&worker, &write("record:allowed", Some(0), "Allowed"), &farm)
             .expect_err("participation uses typed work actions, never arbitrary task patches");
         assert_eq!(error.0, StatusCode::FORBIDDEN);
         let mut forbidden = write("record:forbidden", Some(0), "Forbidden");
         forbidden.owner = "settings".to_owned();
-        let error = validate_write(&worker, &forbidden)
+        let error = validate_write(&worker, &forbidden, &farm)
             .expect_err("view permission must not allow a write");
         assert_eq!(error.0, StatusCode::FORBIDDEN);
     }
@@ -1912,5 +2033,260 @@ mod tests {
                 .any(|(_, _, _, detail)| detail.contains("INDEX")),
             "the bounded farm query should use an index: {plan:?}"
         );
+    }
+
+    fn consent_write(
+        farm: &str,
+        provider: &str,
+        disclosure: &str,
+        approved: bool,
+        expected: i64,
+    ) -> WriteRecord {
+        WriteRecord {
+            id: format!("external-consent:{provider}:{farm}"),
+            owner: "settings".into(),
+            record_type: "external-provider-consent".into(),
+            schema_version: DATA_SCHEMA_VERSION,
+            expected_version: Some(expected),
+            status: Some("active".into()),
+            payload: serde_json::json!({"providerId": provider, "disclosureVersion": disclosure, "approved": approved}),
+            source_owner: None,
+            source_record_id: None,
+            source_routine_id: None,
+        }
+    }
+
+    fn owned_write(
+        id: &str,
+        owner: &str,
+        record_type: &str,
+        payload: serde_json::Value,
+    ) -> WriteRecord {
+        WriteRecord {
+            id: id.to_owned(),
+            owner: owner.to_owned(),
+            record_type: record_type.to_owned(),
+            schema_version: DATA_SCHEMA_VERSION,
+            expected_version: Some(0),
+            status: Some("active".into()),
+            payload,
+            source_owner: None,
+            source_record_id: None,
+            source_routine_id: None,
+        }
+    }
+
+    async fn snapshot_records(database: &sqlx::SqlitePool) -> Vec<(String, String, i64, String)> {
+        sqlx::query_as(
+            "SELECT id, payload_json, record_version, status FROM data_records ORDER BY id",
+        )
+        .fetch_all(database)
+        .await
+        .expect("saved records should be queryable")
+    }
+
+    #[tokio::test]
+    async fn saved_settings_consents_and_user_records_survive_reopen_and_startup_migrations() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("persist.db");
+        let options = sqlx::sqlite::SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(true);
+        let database = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        let (state, actor, farm) = fixture_on(database).await;
+        let writes = vec![
+            owned_write(
+                "settings:hearthland.settings.v1",
+                "settings",
+                "settings-document",
+                serde_json::json!({"schemaVersion":1,"farmContextId": farm, "revision": 4, "modules":{"module.garden":{"enabled":true}}, "capabilities":{"capability.calendar-week-start":{"enabled":true,"value":"sunday"}}}),
+            ),
+            owned_write(
+                "settings:hearthland.homestead.profile.v1",
+                "settings",
+                "homestead-profile",
+                serde_json::json!({"name":"Sample Homestead","postalCode":"00000"}),
+            ),
+            owned_write(
+                "settings:hearthland.weather.config.v1",
+                "settings",
+                "weather-config",
+                serde_json::json!({"enabled":true,"provider":"nws"}),
+            ),
+            owned_write(
+                "settings:hearthland.land.map-settings.v1",
+                "settings",
+                "map-settings",
+                serde_json::json!({"provider":"usgs","allowOffline":true}),
+            ),
+            consent_write(&farm, "usgs_imagery", "map-climate.v1", true, 0),
+            consent_write(&farm, "census_geocoder", "map-climate.v1", true, 0),
+            consent_write(&farm, "nws", "weather.v1", false, 0),
+            owned_write(
+                "livestock:ewe-1",
+                "livestock",
+                "animal",
+                serde_json::json!({"id":"ewe-1","name":"Sample ewe"}),
+            ),
+            owned_write(
+                "garden:bed-1",
+                "garden",
+                "growing-area",
+                serde_json::json!({"id":"bed-1","name":"Sample bed"}),
+            ),
+            owned_write(
+                "property:coop-1",
+                "property",
+                "land-feature",
+                serde_json::json!({"id":"coop-1","name":"Sample coop"}),
+            ),
+            owned_write(
+                "tasks:feed-1",
+                "tasks",
+                "task",
+                serde_json::json!({"id":"feed-1","title":"Sample chore"}),
+            ),
+            owned_write(
+                "accounting:expense-1",
+                "accounting",
+                "expense",
+                serde_json::json!({"id":"expense-1","description":"Sample feed","totalCents":1250}),
+            ),
+        ];
+        apply_transaction(
+            &state,
+            &actor,
+            &farm,
+            TransactionRequest {
+                operation_id: "operation:persist-seed".into(),
+                correlation_id: None,
+                causation_id: None,
+                source_kind: None,
+                correction_of_operation_id: None,
+                client_id: None,
+                farm_context_id: Some(farm.clone()),
+                writes,
+            },
+            "update",
+        )
+        .await
+        .expect("seed writes should persist");
+        let before = snapshot_records(&state.database).await;
+        assert!(before.len() >= 12);
+        state.database.close().await;
+
+        let reopened = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options.clone())
+            .await
+            .unwrap();
+        crate::migration_compatibility::run(&reopened)
+            .await
+            .expect("startup migrations should re-run safely");
+        crate::migration_compatibility::run(&reopened)
+            .await
+            .expect("repeated startup migrations should stay idempotent");
+        let after = snapshot_records(&reopened).await;
+        assert_eq!(after, before);
+        reopened.close().await;
+
+        let restarted = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(options)
+            .await
+            .unwrap();
+        sqlx::migrate!("../../migrations")
+            .run(&restarted)
+            .await
+            .unwrap();
+        assert_eq!(snapshot_records(&restarted).await, before);
+    }
+
+    #[tokio::test]
+    async fn consent_writes_require_auth_validation_and_never_clobber_with_stale_creates() {
+        let (state, actor, farm) = fixture().await;
+        apply_transaction(
+            &state,
+            &actor,
+            &farm,
+            TransactionRequest {
+                operation_id: "operation:consent-grant".into(),
+                correlation_id: None,
+                causation_id: None,
+                source_kind: None,
+                correction_of_operation_id: None,
+                client_id: None,
+                farm_context_id: Some(farm.clone()),
+                writes: vec![consent_write(
+                    &farm,
+                    "usgs_imagery",
+                    "map-climate.v1",
+                    true,
+                    0,
+                )],
+            },
+            "update",
+        )
+        .await
+        .unwrap();
+        let stale = apply_transaction(
+            &state,
+            &actor,
+            &farm,
+            TransactionRequest {
+                operation_id: "operation:consent-stale".into(),
+                correlation_id: None,
+                causation_id: None,
+                source_kind: None,
+                correction_of_operation_id: None,
+                client_id: None,
+                farm_context_id: Some(farm.clone()),
+                writes: vec![consent_write(
+                    &farm,
+                    "usgs_imagery",
+                    "map-climate.v1",
+                    false,
+                    0,
+                )],
+            },
+            "update",
+        )
+        .await
+        .expect_err("a create against an existing consent must not overwrite it");
+        assert_eq!(stale.0, StatusCode::CONFLICT);
+        let saved: String = sqlx::query_scalar("SELECT payload_json FROM data_records WHERE id=?")
+            .bind(format!("external-consent:usgs_imagery:{farm}"))
+            .fetch_one(&state.database)
+            .await
+            .unwrap();
+        assert!(saved.contains("\"approved\":true"));
+
+        let unauthenticated = write_transaction(
+            State(state.clone()),
+            HeaderMap::new(),
+            Json(TransactionRequest {
+                operation_id: "operation:consent-anon".into(),
+                correlation_id: None,
+                causation_id: None,
+                source_kind: None,
+                correction_of_operation_id: None,
+                client_id: None,
+                farm_context_id: Some(farm.clone()),
+                writes: vec![consent_write(
+                    &farm,
+                    "census_geocoder",
+                    "map-climate.v1",
+                    true,
+                    0,
+                )],
+            }),
+        )
+        .await
+        .expect_err("consent writes require an authenticated session");
+        assert_eq!(unauthenticated.0, StatusCode::UNAUTHORIZED);
     }
 }

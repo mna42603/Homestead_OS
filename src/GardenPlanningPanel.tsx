@@ -5,11 +5,10 @@ import { AlertTriangle, CalendarCheck, ChevronLeft, ChevronRight, CirclePlus, Cl
 import { agricultureRegistry } from "./agricultureConfig";
 import type { ClimateProfile } from "./climateProfile";
 import { commitGardenPlan } from "./gardenCommitment";
-import { addDateOnlyDays, calculateCoverCropTiming, calculateCropTiming, environmentForGrowingArea, type DateWindow, type PlanningSeason, type TimingOperation } from "./gardenTiming";
+import { addDateOnlyDays, calculateCoverCropTiming, environmentForGrowingArea, type DateWindow, type PlanningSeason } from "./gardenTiming";
 import { addSpecimenObservation, areaOccupancy, deleteGardenPlan, listGardenPlans, listGardenRiskObservations, listPlacements, loadGardenRecords, listSpecimens, saveGardenPlan, updateSpecimen, type GardenPlan, type GardenPlanStage, type PerennialSpecimen, type PlacementScope, type SpecimenObservation } from "./gardenRecords";
 import type { GrowingArea } from "./growingAreaStorage";
-import { evaluateCrop } from "./suitabilityEngine";
-import { estimatePlantCapacity, parsePlantSpacingOverride, resolvePlantSpacing } from "./gardenSpacing";
+import { cropDisplayName, planFrom } from "./gardenPlanBuilder";
 import { GardenSuccessionTimeline } from "./GardenSuccessionTimeline";
 import { GardenNextPlanting, type NextPlantingPreview } from "./GardenNextPlanting";
 import { buildCoverCropLifecycle } from "./gardenCoverCrop";
@@ -23,6 +22,7 @@ import "./gardenFollowOn.css";
 import "./gardenOccupancy.css";
 import "./gardenPlannerFixes.css";
 import "./gardenPlannerPlaceholders.css";
+import "./gardenHavenLayout.css";
 
 type Props = { area: GrowingArea; climate: ClimateProfile; season: PlanningSeason; onRecordsChange?: () => void };
 type View = "planner" | "occupancy" | "specimens" | "risks";
@@ -31,73 +31,9 @@ const id = () => crypto.randomUUID();
 const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`)) : "Not recorded";
 const midpoint = (window: DateWindow | null) => window ? addDateOnlyDays(window.start, Math.floor((Date.parse(`${window.end}T00:00:00Z`) - Date.parse(`${window.start}T00:00:00Z`)) / 172800000)) : null;
 const dateNumber = (value: string) => Date.parse(`${value}T00:00:00Z`) / 86400000;
-const shiftDateYears = (value: string, years: number) => {
-  const source = new Date(`${value}T12:00:00Z`), month = source.getUTCMonth();
-  source.setUTCFullYear(source.getUTCFullYear() + years);
-  if (source.getUTCMonth() !== month) source.setUTCDate(0);
-  return source.toISOString().slice(0, 10);
-};
-export function movePlanToNextViableDates(stages: GardenPlanStage[], earliestDate = today()) {
-  const isPlanting = (stage: GardenPlanStage) => ["direct-sow", "transplant"].includes(stage.stageId);
-  const anchor = stages.find((stage) => isPlanting(stage) && stage.selectedDate) ?? stages.find((stage) => stage.selectedDate);
-  if (!anchor?.selectedDate) return stages;
-  const anchorEnd = anchor.recommendedWindow?.end ?? anchor.selectedDate;
-  let years = 0;
-  while (shiftDateYears(anchorEnd, years) < earliestDate) years += 1;
-  let shifted = stages.map((stage) => ({ ...stage, recommendedWindow: stage.recommendedWindow ? { start: shiftDateYears(stage.recommendedWindow.start, years), end: shiftDateYears(stage.recommendedWindow.end, years) } : null, selectedDate: stage.selectedDate ? shiftDateYears(stage.selectedDate, years) : null }));
-  const shiftedAnchor = shifted.find((stage) => isPlanting(stage) && stage.selectedDate) ?? shifted.find((stage) => stage.selectedDate);
-  if (shiftedAnchor?.selectedDate && shiftedAnchor.selectedDate < earliestDate && (shiftedAnchor.recommendedWindow?.end ?? shiftedAnchor.selectedDate) >= earliestDate) {
-    const days = Math.round(dateNumber(earliestDate) - dateNumber(shiftedAnchor.selectedDate));
-    shifted = shifted.map((stage) => ({ ...stage, selectedDate: stage.selectedDate ? addDateOnlyDays(stage.selectedDate, days) : null }));
-  }
-  return shifted;
-}
-const cropName = (cropId: string) => agricultureRegistry.cropById.get(cropId)?.name ?? agricultureRegistry.coverCropById.get(cropId)?.name ?? loadGardenRecords().customPlants?.find((plant) => plant.id === cropId)?.name ?? cropId;
-const simplifyWarning = (value: string) => value === "Photoperiod response is not present in this catalog version." ? "Day-length sensitivity is not listed for this crop, so timing uses climate and maturity data only." : value === "Missing input for soilPh." ? "Soil pH is not set, so pH compatibility was not checked." : value.replace(/^Missing input for ([^.]+)\.$/, "An optional planning input ($1) is not set, so that compatibility check was skipped.");
-const uniqueWarnings = (values: string[]) => [...new Set(values.map(simplifyWarning))];
-
-function planFrom(area: GrowingArea, climate: ClimateProfile, season: PlanningSeason, cropId: string, varietyId: string, propagationMethodId: string, scope: PlacementScope, placementLabel: string, quantity: number, spacing: string, trackIndividualSpecimens: boolean) {
-  const crop = agricultureRegistry.cropById.get(cropId)!;
-  const variety = agricultureRegistry.varietyById.get(varietyId);
-  const methodCrop = { ...crop, propagationMethodIds: [propagationMethodId] };
-  const methodVariety = variety ? { ...variety, propagationMethodIds: [propagationMethodId] } : undefined;
-  const timing = calculateCropTiming({ crop: methodCrop, variety: methodVariety, climate, environment: environmentForGrowingArea(area), season, plantingAreaId: area.id });
-  const recommendation = evaluateCrop(area, crop, climate, season);
-  const spacingGuidance = resolvePlantSpacing({ plant: crop, placementOverride: parsePlantSpacingOverride(spacing) });
-  const capacityGuidance = estimatePlantCapacity(area, spacingGuidance, quantity);
-  const operations = timing.operations.filter((operation) => {
-    if (propagationMethodId === "direct-sow") return !["seed-start", "hardening", "transplant"].includes(operation.id);
-    if (["transplant", "purchased-transplant", "perennial-establishment", "vegetative"].includes(propagationMethodId)) return operation.id !== "direct-sow" && (propagationMethodId === "indoor-seed-start" || !["seed-start", "hardening"].includes(operation.id));
-    return operation.id !== "direct-sow";
-  });
-  let stages: GardenPlanStage[] = operations.map((operation) => ({ id: id(), stageId: operation.id, label: operation.label, recommendedWindow: operation.guidanceWindow, selectedDate: midpoint(operation.effectiveWindow), actualDate: null, enabled: true, outputType: operation.state === "prediction" ? "informational" : "actionable", taskId: null, scheduleId: null, calendarEventId: null }));
-  const rawGermination = variety?.schedulingOverrides.germinationDays ?? crop.germinationDays;
-  const germinationDays = Array.isArray(rawGermination) && rawGermination.length === 2 && rawGermination.every(Number.isFinite) ? [Number(rawGermination[0]), Number(rawGermination[1])] as const : null;
-  const sowingStageIndex = stages.findIndex((stage) => stage.stageId === "direct-sow" || stage.stageId === "seed-start");
-  const sowingWindow = sowingStageIndex >= 0 ? stages[sowingStageIndex].recommendedWindow : null;
-  if (germinationDays && sowingWindow) {
-    const predictedWindow = { start: addDateOnlyDays(sowingWindow.start, germinationDays[0]), end: addDateOnlyDays(sowingWindow.end, germinationDays[1]) };
-    stages.splice(sowingStageIndex + 1, 0, { id: id(), stageId: "germination-check", label: "Check germination / emergence", recommendedWindow: predictedWindow, selectedDate: midpoint(predictedWindow), actualDate: null, enabled: false, outputType: "actionable", taskId: null, scheduleId: null, calendarEventId: null });
-  }
-  if (!["direct-sow", "transplant"].some((stageId) => stages.some((stage) => stage.stageId === stageId))) stages.unshift({ id: id(), stageId: "transplant", label: crop.lifecycle === "perennial" ? "Plant perennial specimen" : "Establish crop", recommendedWindow: null, selectedDate: null, actualDate: null, enabled: true, taskId: null, scheduleId: null, calendarEventId: null });
-  const harvest = stages.find((stage) => stage.stageId === "harvest");
-  if (crop.lifecycle !== "perennial" && harvest?.recommendedWindow) stages.push({ id: id(), stageId: "bed-release", label: "Final harvest / release bed", recommendedWindow: { start: harvest.recommendedWindow.end, end: addDateOnlyDays(harvest.recommendedWindow.end, 14) }, selectedDate: addDateOnlyDays(harvest.recommendedWindow.end, 7), actualDate: null, enabled: true, taskId: null, scheduleId: null, calendarEventId: null });
-  stages = movePlanToNextViableDates(stages);
-  const status = recommendation.hardConstraintsTriggered.length || recommendation.suitabilityTier === "unsuitable" ? "unsuitable" : recommendation.suitabilityTier === "difficult" ? "high-risk" : recommendation.warnings.length || recommendation.suitabilityTier === "conditional" ? "conditional" : "supported";
-  const stamp = new Date().toISOString();
-  return {
-    id: id(), homesteadId: area.homesteadId, growingAreaId: area.id, cropId, varietyId: varietyId || null, propagationMethodId, season,
-    status: "draft", placementId: null, specimenIds: [], trackIndividualSpecimens,
-    placementScope: scope, placementLabel, placementCoordinates: area.location ? { ...area.location, accuracyMeters: null, source: "map", capturedAt: stamp } : null, placementRelationship: "primary", quantity, spacing: spacing.trim() || spacingGuidance.display,
-    spacingSnapshot: { ...spacingGuidance, capturedAt: stamp, userEntered: spacing.trim() || null },
-    recommendationSnapshot: { timing: timing.inputSnapshot, suitability: recommendation.inputSnapshot, spacing: spacingGuidance, capacity: capacityGuidance, calculatedAt: stamp, operations: timing.operations, planningBasis: "next-viable-on-or-after", earliestRecommendedDate: today() },
-    recommendationRuleVersion: timing.ruleVersion, recommendationCatalogVersion: timing.catalogVersion,
-    stages, selectedAnchorStageId: (stages.find((stage) => ["direct-sow", "transplant"].includes(stage.stageId))?.stageId ?? stages[0]?.stageId ?? null), shiftDays: 0,
-    advisoryState: status as GardenPlan["advisoryState"], warnings: uniqueWarnings([...timing.warnings.map((item) => item.message), ...recommendation.warnings, ...capacityGuidance.warnings]),
-    alternatives: ["Move the selected dates into the recommended window.", "Choose a protected or heated growing environment.", "Choose another crop or propagation method."],
-    userProceedWithDates: false, manualOverrideStageIds: [], companionPlanIds: [], predecessorPlanId: null, acceptedAt: null, createdAt: stamp, updatedAt: stamp,
-  } satisfies GardenPlan;
-}
+export { movePlanToNextViableDates } from "./gardenPlanBuilder";
+const cropName = cropDisplayName;
+const uniqueWarnings = (values: string[]) => [...new Set(values)];
 
 function PlanTimeline({ plan, climate, onChange }: { plan: GardenPlan; climate: ClimateProfile; onChange: (plan: GardenPlan) => void }) {
   const [expanded, setExpanded] = useState(true), [zoom, setZoom] = useState("week");
@@ -110,9 +46,10 @@ function PlanTimeline({ plan, climate, onChange }: { plan: GardenPlan; climate: 
   return <section className="plan-timeline" aria-label="Visual crop-planning timeline">
     <div className="planner-subhead"><div><h4>Visual timing</h4><p>Ranges show guidance; diamonds show your exact selected dates.</p></div><button type="button" onClick={() => setExpanded(!expanded)}>{expanded ? "Hide timeline" : "Show timeline"}</button></div>
     {expanded && <><div className="timeline-controls"><button type="button" disabled={locked} onClick={() => shift(-7)} aria-label="Move complete plan one week earlier"><ChevronLeft />1 week earlier</button><button type="button" disabled={locked} onClick={() => shift(-1)} aria-label="Move complete plan one day earlier">−1 day</button><label><HelpHeading label="Zoom" help={fieldHelp.zoom} /><select value={zoom} onChange={(event) => setZoom(event.target.value)}><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></label><button type="button" disabled={locked} onClick={() => shift(1)} aria-label="Move complete plan one day later">+1 day</button><button type="button" disabled={locked} onClick={() => shift(7)} aria-label="Move complete plan one week later">1 week later<ChevronRight /></button></div>
+      <div className="timeline-scroll"><p className="timeline-scroll-cue">Scroll sideways to see the full season timeline.</p>
       <div className={`timeline-track zoom-${zoom}`} tabIndex={0} onKeyDown={(event) => { if (event.key === "ArrowLeft") { event.preventDefault(); shift(-1); } if (event.key === "ArrowRight") { event.preventDefault(); shift(1); } }}>
         {plan.stages.map((stage) => { if (!stage.selectedDate) return null; const start = stage.recommendedWindow ? (dateNumber(stage.recommendedWindow.start) - min) / span * 100 : (dateNumber(stage.selectedDate) - min) / span * 100; const end = stage.recommendedWindow ? (dateNumber(stage.recommendedWindow.end) - min) / span * 100 : start; const selected = (dateNumber(stage.selectedDate) - min) / span * 100; return <div className="timeline-row" key={stage.id}><b>{stage.label}</b><div className="timeline-line">{frostReferences.map((reference)=><span className="frost-marker" aria-label={`${reference.label} ${reference.date}`} title={`${reference.label}: ${reference.date}`} style={{left:`${(dateNumber(reference.date)-min)/span*100}%`}} key={reference.label}/>)}<span className="guidance-band" title={stage.recommendedWindow ? `Recommended ${stage.recommendedWindow.start} through ${stage.recommendedWindow.end}` : "No recommended window available"} style={{ left: `${start}%`, width: `${Math.max(1.5, end - start)}%` }} /><span className="selected-marker" title={`Selected ${stage.selectedDate}`} style={{ left: `${selected}%` }} /></div><time>{formatDate(stage.selectedDate)}</time></div>; })}
-      </div><p className="timeline-legend"><span>▰ Recommended range</span><span>◆ Selected date</span><span>┆ Frost reference</span><span>{plan.season} planning season</span><span>Actual observations appear after work is recorded</span></p></>}
+      </div></div><p className="timeline-legend"><span>▰ Recommended range</span><span>◆ Selected date</span><span>┆ Frost reference</span><span>{plan.season} planning season</span><span>Actual observations appear after work is recorded</span></p></>}
   </section>;
 }
 
@@ -130,7 +67,27 @@ export function GardenPlanningPanel({ area, climate, season, onRecordsChange }: 
   const crop = agricultureRegistry.cropById.get(cropId), varieties = agricultureRegistry.varieties.filter((item) => item.plantId === cropId);
   const methods = agricultureRegistry.propagationMethods.filter((item) => (agricultureRegistry.varietyById.get(varietyId)?.propagationMethodIds ?? crop?.propagationMethodIds ?? []).includes(item.id));
   useEffect(() => { if (!methods.some((item) => item.id === methodId)) setMethodId(methods[0]?.id ?? ""); }, [cropId, varietyId, methods, methodId]);
-  useEffect(() => { const firstCropId = crops[0]?.id ?? ""; setCreating(false); setDraft(null); setMessage(""); setError(""); setCropId(firstCropId); setVarietyId(""); setFollowOnCropId(firstCropId); setTrackSpecimens(area.typeId === "orchard"); }, [area.id, area.typeId, crops]);
+  useEffect(() => {
+    const firstCropId = crops[0]?.id ?? "";
+    setCreating(false); setDraft(null); setMessage(""); setError(""); setCropId(firstCropId); setVarietyId(""); setFollowOnCropId(firstCropId); setTrackSpecimens(area.typeId === "orchard");
+    const pending = sessionStorage.getItem("hearthland.open-garden-plan");
+    const plan = pending ? listGardenPlans(area.id).find((item) => item.id === pending) : null;
+    if (plan) {
+      sessionStorage.removeItem("hearthland.open-garden-plan");
+      setView("planner"); setCreating(true); setDraft(plan); setMessage("Review or edit this planting's dates.");
+    }
+  }, [area.id, area.typeId, crops]);
+  useEffect(() => {
+    const openPlan = (event: Event) => {
+      const planId = (event as CustomEvent<{ planId?: string }>).detail?.planId;
+      const plan = planId ? listGardenPlans(area.id).find((item) => item.id === planId) : null;
+      if (!plan) return;
+      sessionStorage.removeItem("hearthland.open-garden-plan");
+      setView("planner"); setCreating(true); setDraft(plan); setMessage("Review or edit this planting's dates."); setError("");
+    };
+    window.addEventListener("hearthland-open-garden-plan", openPlan);
+    return () => window.removeEventListener("hearthland-open-garden-plan", openPlan);
+  }, [area.id]);
   const reload = () => { setRefreshKey((value) => value + 1); onRecordsChange?.(); };
   const build = () => { setError(""); const missing: string[] = []; if (!cropId) missing.push("plant or crop"); if (!methodId || !methods.some((item) => item.id === methodId)) missing.push("propagation method"); if (!Number.isInteger(quantity) || quantity < 1) missing.push("quantity of at least 1"); if (scope !== "whole-area" && !placementLabel.trim()) missing.push("location label"); if (missing.length) { setError(`Complete the following required field${missing.length === 1 ? "" : "s"}: ${missing.join(", ")}.`); return; } const next = planFrom(area, climate, season, cropId, varietyId, methodId, scope, placementLabel || area.name, quantity, spacing, trackSpecimens); saveGardenPlan(next); setDraft(next); reload(); };
   const updateDraft = (next: GardenPlan) => { setDraft(next); saveGardenPlan(next); reload(); };

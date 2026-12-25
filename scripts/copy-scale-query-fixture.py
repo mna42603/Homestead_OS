@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--profile', choices=['smoke', 'large', 'stress'], default='large')
+parser.add_argument('--profile', choices=['smoke', '100k', '1m', 'large', 'stress'], default='100k')
 args = parser.parse_args()
 repo = Path(__file__).resolve().parent.parent
 read = lambda path: json.loads(path.read_text(encoding='utf-8-sig'))

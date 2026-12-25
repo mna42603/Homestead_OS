@@ -1,5 +1,5 @@
 import { SetupSaveStatus, useSetupAutosave } from "./useSetupAutosave";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Save, SlidersHorizontal } from "lucide-react";
 import { capabilityRegistry, getSetupReadiness, moduleRegistry, updateSetupReadiness, type SettingValue, type SetupReadinessStatus } from "./settingsRegistry";
 import {
@@ -81,6 +81,29 @@ function issuesForScope(issues: WorkflowIssue[], scope?: SettingsWorkflowScope) 
   return issues.filter((item) => capabilityPaths.has(item.path) || scopeValidationPaths[scope].includes(item.path));
 }
 
+function stickyHeaderBottom() {
+  if (typeof document === "undefined") return 0;
+  let bottom = 0;
+  for (const element of document.querySelectorAll<HTMLElement>(".demo-banner, .suite-rail, .app-shell-header, .topbar")) {
+    const style = getComputedStyle(element);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    const rect = element.getBoundingClientRect();
+    if (rect.height <= 0 || rect.bottom <= 0) continue;
+    if (rect.top > bottom + 24) continue;
+    bottom = Math.max(bottom, rect.bottom);
+  }
+  return bottom;
+}
+
+function revealModuleSettingsEditor(heading: HTMLElement | null) {
+  if (!heading) return;
+  const panel = heading.closest<HTMLElement>(".module-settings-configuration") ?? heading;
+  heading.focus({ preventScroll: true });
+  const offset = Math.max(0, stickyHeaderBottom() + 16);
+  const top = Math.max(0, panel.getBoundingClientRect().top + window.scrollY - offset);
+  window.scrollTo({ top, left: 0, behavior: "auto" });
+}
+
 export function SettingsWorkflows({ scope, section, onSectionChange, autoSave = false }: { autoSave?: boolean; scope?: SettingsWorkflowScope; section?: ModuleSettingsSection; onSectionChange?: (section: string) => void }) {
   const [draft, setDraft] = useState<SettingsWorkflowDraft>(() => loadSettingsWorkflow());
   const [issues, setIssues] = useState<WorkflowIssue[]>([]);
@@ -94,23 +117,39 @@ export function SettingsWorkflows({ scope, section, onSectionChange, autoSave = 
   const [openScopedSetup, setOpenScopedSetup] = useState(() => Boolean(scope && section));
   const [localSection, setLocalSection] = useState("getting-started");
   const pendingTabFocusRef = useRef<string | null>(null);
+  const skipEditorFocusRef = useRef<string | null>(null);
+  const pendingEditorFocusRef = useRef(Boolean(scope && section));
+  const editorHeadingRef = useRef<HTMLHeadingElement>(null);
+  const [editorFocusNonce, setEditorFocusNonce] = useState(0);
   const previousSectionRef = useRef(section);
   const [readiness, setReadiness] = useState<Record<string, ReturnType<typeof getSetupReadiness>>>(() => scope ? Object.fromEntries(moduleSections[scope].map((item) => [item.id, getSetupReadiness(sectionId(scope, item.id)) ?? getSetupReadiness(sectionId(scope))])) : {});
   const sections = scope ? moduleSections[scope] : [];
   const activeSection = sections.some((item) => item.id === section) ? section! : sections.some((item) => item.id === localSection) ? localSection : "getting-started";
-  useEffect(() => { if (scope && section) setOpenScopedSetup(true); }, [scope, section]);
   useEffect(() => {
+    if (scope && section) {
+      setOpenScopedSetup(true);
+      if (skipEditorFocusRef.current !== section && previousSectionRef.current !== section) {
+        pendingEditorFocusRef.current = true;
+        setEditorFocusNonce((value) => value + 1);
+      }
+    }
+    skipEditorFocusRef.current = null;
     if (previousSectionRef.current !== section && !section) {
       setLocalSection("getting-started");
       setOpenScopedSetup(false);
     }
     previousSectionRef.current = section;
-  }, [section]);
+  }, [scope, section]);
   useEffect(() => {
     if (!scope || !openScopedSetup || pendingTabFocusRef.current !== activeSection) return;
     document.getElementById(`${scope}-tab-${activeSection}`)?.focus();
     pendingTabFocusRef.current = null;
   }, [activeSection, openScopedSetup, scope]);
+  useLayoutEffect(() => {
+    if (!scope || !openScopedSetup || !pendingEditorFocusRef.current) return;
+    pendingEditorFocusRef.current = false;
+    revealModuleSettingsEditor(editorHeadingRef.current);
+  }, [activeSection, editorFocusNonce, openScopedSetup, scope, section]);
   useEffect(() => {
     const refresh = () => { if (autoSave) return; setDraft(loadSettingsWorkflow()); setReadiness(scope ? Object.fromEntries(moduleSections[scope].map((item) => [item.id, getSetupReadiness(sectionId(scope, item.id)) ?? getSetupReadiness(sectionId(scope))])) : {}); };
     window.addEventListener("hearthland-settings-change", refresh);
@@ -129,8 +168,12 @@ export function SettingsWorkflows({ scope, section, onSectionChange, autoSave = 
     try { const next = updateSetupReadiness(sectionId(scope, targetSection), status); setReadiness((current) => ({ ...current, [targetSection]: next })); setIssues([]); }
     catch (error) { setIssues([{ path: "readiness", code: "invalid-value", message: error instanceof Error ? error.message : "Readiness could not be saved. Retry when ready.", severity: "error" }]); }
   };
-  const openSection = (next: string, focusTab = false) => {
-    if (focusTab) pendingTabFocusRef.current = next;
+  const openSection = (next: string, focusEditor = false) => {
+    if (focusEditor) {
+      skipEditorFocusRef.current = null;
+      pendingEditorFocusRef.current = true;
+      setEditorFocusNonce((value) => value + 1);
+    }
     setOpenScopedSetup(true); setLocalSection(next); onSectionChange?.(next);
   };
   const previewIssues = issuesForScope(validateSettingsWorkflow(draft), scope);
@@ -154,13 +197,16 @@ export function SettingsWorkflows({ scope, section, onSectionChange, autoSave = 
   const sectionState = (item: ModuleSection) => { const base: ReadinessAction = item.id === "getting-started" && fallback ? fallback : { status: "needs-attention" as const, label: "Recommended setup remains", detail: item.description, action: "Open section", section: item.id }; return persistedReadiness(readiness[item.id]?.status ?? base.status, base); };
   const state = scope && fallback ? sectionState(sections.find((item) => item.id === activeSection) ?? sections[0]) : null;
   const completion = async () => { if (await save()) { setReadinessStatus("complete"); setOpenScopedSetup(false); } };
-  const tabs = scope ? <div className="module-settings-tabs" role="tablist" aria-label={`${scopeLabel(scope)} settings sections`}>{sections.map((item, index) => <button key={item.id} id={`${scope}-tab-${item.id}`} role="tab" type="button" aria-selected={activeSection === item.id} aria-controls={`${scope}-panel-${item.id}`} tabIndex={activeSection === item.id ? 0 : -1} className={activeSection === item.id ? "active" : ""} onClick={() => openSection(item.id)} onKeyDown={(event) => { const targetIndex = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : event.key === "ArrowRight" ? (index + 1) % sections.length : event.key === "ArrowLeft" ? (index + sections.length - 1) % sections.length : null; if (targetIndex === null) return; event.preventDefault(); const next = sections[targetIndex]; openSection(next.id); window.setTimeout(() => document.getElementById(`${scope}-tab-${next.id}`)?.focus()); }}>{item.label}</button>)}</div> : null;
+  const tabs = scope ? <div className="module-settings-tabs" role="tablist" aria-label={`${scopeLabel(scope)} settings sections`}>{sections.map((item, index) => <button key={item.id} id={`${scope}-tab-${item.id}`} role="tab" type="button" aria-selected={activeSection === item.id} aria-controls={`${scope}-panel-${item.id}`} tabIndex={activeSection === item.id ? 0 : -1} className={activeSection === item.id ? "active" : ""} onClick={() => { skipEditorFocusRef.current = item.id; openSection(item.id); }} onKeyDown={(event) => { const targetIndex = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : event.key === "ArrowRight" ? (index + 1) % sections.length : event.key === "ArrowLeft" ? (index + sections.length - 1) % sections.length : null; if (targetIndex === null) return; event.preventDefault(); const next = sections[targetIndex]; skipEditorFocusRef.current = next.id; openSection(next.id); window.setTimeout(() => document.getElementById(`${scope}-tab-${next.id}`)?.focus()); }}>{item.label}</button>)}</div> : null;
   const readinessGroups = scope ? [
     { title: "Start here", items: sections.filter((item) => item.id === "getting-started") },
     { title: "Improve guidance and recommendations", items: sections.filter((item) => item.id !== "getting-started" && !["care", "climate", "assets", "receipts"].includes(item.id)) },
     { title: "Advanced and optional", items: sections.filter((item) => ["care", "climate", "assets", "receipts"].includes(item.id)) },
   ] : [];
   const activeSetupIsDeferred = scope && (readiness[activeSection]?.status === "not-needed" || readiness[activeSection]?.status === "deferred");
-  const visibleContent = scope ? <>{state && <section className="module-settings-header" aria-labelledby="module-readiness-heading"><div><span className="eyebrow">{scopeLabel(scope)} module</span><h2 id="module-readiness-heading">{state.label}</h2><p>{state.detail}</p></div>{!openScopedSetup && (state.href && !activeSetupIsDeferred ? <a className={controlClass("primary", "touch")} href={state.href}>{state.action}</a> : <button type="button" className={controlClass("primary", "touch")} onClick={() => { if (activeSetupIsDeferred) setReadinessStatus("needs-attention"); openSection(state.section, true); }}>{state.action}</button>)}</section>}<section className="settings-readiness" aria-label={`${scopeLabel(scope)} readiness`}><div><h2>Readiness overview</h2><p>One focused section at a time. Optional setup never blocks unrelated work.</p></div>{readinessGroups.map((group) => <section className="settings-readiness-group" aria-label={group.title} key={group.title}><h3>{group.title}</h3>{group.items.map((item) => { const itemState = sectionState(item), resolved = readiness[item.id]?.status === "not-needed" || readiness[item.id]?.status === "deferred"; return <article className="settings-readiness-row" key={item.id}><button type="button" className={controlClass("link", "touch") + " settings-readiness-open"} onClick={() => openSection(item.id, true)}><span><b>{item.id === "getting-started" ? "Configuration — " : ""}{item.title}</b><small>{itemState.detail}</small></span><strong>{itemState.label}</strong></button><div className="settings-readiness-actions">{resolved ? <button className={controlClass("secondary")} type="button" onClick={() => { setReadinessStatus("needs-attention", item.id); openSection(item.id, true); }}>Restore</button> : <><button className={controlClass("secondary")} type="button" onClick={() => setReadinessStatus("not-needed", item.id)}>Mark not needed</button><button className={controlClass("secondary")} type="button" onClick={() => setReadinessStatus("deferred", item.id)}>Do later</button></>}</div></article>; })}</section>)}</section>{openScopedSetup && <><section className="module-settings-configuration"><div className="module-settings-configuration-head"><div><span className="eyebrow">Configuration</span><h2>{sections.find((item) => item.id === activeSection)?.title}</h2><p>{sections.find((item) => item.id === activeSection)?.description}</p></div></div>{tabs}<section id={`${scope}-panel-${activeSection}`} role="tabpanel" aria-labelledby={`${scope}-tab-${activeSection}`} className="setup-card settings-workflow-card">{scopedPanel}</section></section></>}</> : global;
-  return <div className="settings-workflows" data-settings-scope={scope ?? "global"} onBlur={()=>{if(autoSave)void autosave.flush()}}>{autoSave && <SetupSaveStatus autosave={autosave}/>}{visibleContent}{(issues.length || previewIssues.length) > 0 && <section className="settings-validation" role="status"><AlertTriangle /><div><b>Review configuration</b>{(issues.length ? issues : previewIssues).map((item, index) => <p className={item.severity} key={item.path + index}>{item.message}</p>)}</div></section>}{!autoSave && (!scope || openScopedSetup) && <div className="setup-save"><span>{saved && "Settings saved to the shared authority. Historical records were not changed."}</span><button className={controlClass("secondary")} type="button" onClick={() => void save()}><Save /> Save settings</button>{scope && <button className={controlClass("primary")} type="button" onClick={() => void completion()}><Check /> Complete configuration</button>}</div>}</div>;
+  const saveBar = !autoSave ? <div className="setup-save"><span>{saved && "Settings saved to the shared authority. Historical records were not changed."}</span><button className={controlClass("secondary")} type="button" onClick={() => void save()}><Save /> Save settings</button>{scope && <button className={controlClass("primary")} type="button" onClick={() => void completion()}><Check /> Complete configuration</button>}</div> : null;
+  const configurationPanel = scope && openScopedSetup ? <><section className="module-settings-configuration"><div className="module-settings-configuration-head"><div><span className="eyebrow">Configuration</span><h2 ref={editorHeadingRef} id={`${scope}-settings-editor-heading`} tabIndex={-1}>{sections.find((item) => item.id === activeSection)?.title}</h2><p>{sections.find((item) => item.id === activeSection)?.description}</p></div></div>{tabs}{saveBar}<section id={`${scope}-panel-${activeSection}`} role="tabpanel" aria-labelledby={`${scope}-tab-${activeSection}`} className="setup-card settings-workflow-card">{scopedPanel}</section></section></> : null;
+  const readinessOverview = scope ? <section className="settings-readiness" aria-label={`${scopeLabel(scope)} readiness`}><div><h2>Readiness overview</h2><p>One focused section at a time. Optional setup never blocks unrelated work.</p></div>{readinessGroups.map((group) => <section className="settings-readiness-group" aria-label={group.title} key={group.title}><h3>{group.title}</h3>{group.items.map((item) => { const itemState = sectionState(item), resolved = readiness[item.id]?.status === "not-needed" || readiness[item.id]?.status === "deferred"; return <article className="settings-readiness-row" key={item.id}><button type="button" className={controlClass("link", "touch") + " settings-readiness-open"} onClick={() => openSection(item.id, true)}><span className="settings-readiness-copy"><b>{item.id === "getting-started" ? "Configuration — " : ""}{item.title}</b><small>{itemState.detail}</small></span><strong>{itemState.label}</strong><span className="settings-readiness-cue">Configure ›</span></button><div className="settings-readiness-actions">{resolved ? <button className={controlClass("secondary")} type="button" onClick={() => { setReadinessStatus("needs-attention", item.id); openSection(item.id, true); }}>Restore</button> : <><button className={controlClass("secondary")} type="button" onClick={() => setReadinessStatus("not-needed", item.id)}>Mark not needed</button><button className={controlClass("secondary")} type="button" onClick={() => setReadinessStatus("deferred", item.id)}>Do later</button></>}</div></article>; })}</section>)}</section> : null;
+  const visibleContent = scope ? <>{state && <section className="module-settings-header" aria-labelledby="module-readiness-heading"><div><span className="eyebrow">{scopeLabel(scope)} module</span><h2 id="module-readiness-heading">{state.label}</h2><p>{state.detail}</p></div>{!openScopedSetup && (state.href && !activeSetupIsDeferred ? <a className={controlClass("primary", "touch")} href={state.href}>{state.action}</a> : <button type="button" className={controlClass("primary", "touch")} onClick={() => { if (activeSetupIsDeferred) setReadinessStatus("needs-attention"); openSection(state.section, true); }}>{state.action}</button>)}</section>}{configurationPanel}{readinessOverview}</> : global;
+  return <div className="settings-workflows" data-settings-scope={scope ?? "global"} onBlur={()=>{if(autoSave)void autosave.flush()}}>{autoSave && <SetupSaveStatus autosave={autosave}/>}{visibleContent}{(issues.length || previewIssues.length) > 0 && <section className="settings-validation" role="status"><AlertTriangle /><div><b>Review configuration</b>{(issues.length ? issues : previewIssues).map((item, index) => <p className={item.severity} key={item.path + index}>{item.message}</p>)}</div></section>}{!scope && saveBar}</div>;
 }

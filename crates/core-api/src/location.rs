@@ -10,6 +10,19 @@ use serde_json::Value;
 
 const DISCLOSURE: &str = "map-climate.v1";
 
+fn disclosure_for(provider_id: &str) -> Option<&'static str> {
+    match provider_id {
+        "open_meteo" | "open_meteo_noaa" | "open_meteo_ecmwf" | "nws" | "visual_crossing"
+        | "home_assistant" | "mqtt" | "personal_station" => Some("weather.v1"),
+        "usda_hardiness" | "census_geocoder" | "usgs_imagery" => Some(DISCLOSURE),
+        _ => None,
+    }
+}
+
+fn consent_record_id(provider_id: &str, farm: &str) -> String {
+    format!("external-consent:{provider_id}:{farm}")
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct CensusRequest {
@@ -24,6 +37,7 @@ pub(crate) fn routes() -> Router<AppState> {
 pub(crate) fn validate_consent_write(
     user: &auth::UserRecord,
     write: &crate::data_platform::WriteRecord,
+    farm: &str,
 ) -> auth::ApiResult<()> {
     if !write.id.starts_with("external-consent:")
         && write.record_type != "external-provider-consent"
@@ -36,15 +50,18 @@ pub(crate) fn validate_consent_write(
             "Only a household manager can change provider consent.",
         ));
     }
+    let provider_id = write.payload.get("providerId").and_then(Value::as_str);
+    let disclosure = provider_id.and_then(disclosure_for);
     if write.owner != "settings"
         || write.record_type != "external-provider-consent"
-        || !write.id.starts_with("external-consent:census_geocoder:")
-        || write.payload.get("providerId").and_then(Value::as_str) != Some("census_geocoder")
+        || provider_id.is_none()
+        || disclosure.is_none()
+        || write.id != consent_record_id(provider_id.unwrap_or_default(), farm)
         || write
             .payload
             .get("disclosureVersion")
             .and_then(Value::as_str)
-            != Some(DISCLOSURE)
+            != disclosure
         || write
             .payload
             .get("approved")
@@ -179,6 +196,7 @@ mod tests {
                 database,
                 client: reqwest::Client::new(),
                 data_directory: String::new(),
+                bootstrap_token: None,
             },
             headers,
             farm,
@@ -256,17 +274,76 @@ mod tests {
             source_record_id: None,
             source_routine_id: None,
         };
-        validate_consent_write(&actor, &write).unwrap();
+        validate_consent_write(&actor, &write, &farm).unwrap();
         actor.role = "employee".into();
         actor.permissions_json = r#"{"settings":"manage","*":"manage"}"#.into();
         assert_eq!(
-            validate_consent_write(&actor, &write).unwrap_err().0,
+            validate_consent_write(&actor, &write, &farm).unwrap_err().0,
             StatusCode::FORBIDDEN
         );
         write.record_type = "ordinary-setting".into();
         assert_eq!(
-            validate_consent_write(&actor, &write).unwrap_err().0,
+            validate_consent_write(&actor, &write, &farm).unwrap_err().0,
             StatusCode::FORBIDDEN
+        );
+    }
+
+    #[tokio::test]
+    async fn accepts_supported_provider_consents_and_rejects_unknown_or_mismatched_payloads() {
+        let (state, headers, farm) = fixture().await;
+        let actor = auth::authenticated_user(&state, &headers).await.unwrap();
+        for (provider, disclosure) in [
+            ("usgs_imagery", DISCLOSURE),
+            ("open_meteo", "weather.v1"),
+            ("nws", "weather.v1"),
+        ] {
+            let write = crate::data_platform::WriteRecord {
+                id: format!("external-consent:{provider}:{farm}"),
+                owner: "settings".into(),
+                record_type: "external-provider-consent".into(),
+                schema_version: 6,
+                expected_version: Some(0),
+                status: Some("active".into()),
+                payload: serde_json::json!({"providerId":provider,"disclosureVersion":disclosure,"approved":true}),
+                source_owner: None,
+                source_record_id: None,
+                source_routine_id: None,
+            };
+            validate_consent_write(&actor, &write, &farm).unwrap();
+        }
+        let unknown = crate::data_platform::WriteRecord {
+            id: format!("external-consent:unknown_provider:{farm}"),
+            owner: "settings".into(),
+            record_type: "external-provider-consent".into(),
+            schema_version: 6,
+            expected_version: Some(0),
+            status: Some("active".into()),
+            payload: serde_json::json!({"providerId":"unknown_provider","disclosureVersion":DISCLOSURE,"approved":true}),
+            source_owner: None,
+            source_record_id: None,
+            source_routine_id: None,
+        };
+        assert_eq!(
+            validate_consent_write(&actor, &unknown, &farm)
+                .unwrap_err()
+                .0,
+            StatusCode::BAD_REQUEST
+        );
+        let empty = crate::data_platform::WriteRecord {
+            id: format!("external-consent:usgs_imagery:{farm}"),
+            owner: "settings".into(),
+            record_type: "external-provider-consent".into(),
+            schema_version: 6,
+            expected_version: Some(0),
+            status: Some("active".into()),
+            payload: serde_json::json!({"providerId":"usgs_imagery","disclosureVersion":DISCLOSURE}),
+            source_owner: None,
+            source_record_id: None,
+            source_routine_id: None,
+        };
+        assert_eq!(
+            validate_consent_write(&actor, &empty, &farm).unwrap_err().0,
+            StatusCode::BAD_REQUEST
         );
     }
 

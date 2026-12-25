@@ -41,6 +41,8 @@ export type DataWrite = {
 export type DataPage = { items: DataRecord[]; nextCursor: string | null; limit: number; coverage?: "owner" | "filtered" };
 export type WorkQueryInput = { owner: "tasks" | "calendar"; workView: "current" | "completed" | "archived" | "calendar"; afterId?: string; limit?: number; fromDate?: string; throughDate?: string; archived?: boolean; categoryId?: string; participantId?: string; assetId?: string; locationId?: string; maintenanceOnly?: boolean };
 export type WorkQuery = WorkQueryInput & { farmContextId: string };
+export type SearchQueryInput = { owner: DataOwner; search: string; afterId?: string; limit?: number };
+export type SearchQuery = SearchQueryInput & { farmContextId: string };
 export type DataContext = { installationId: string; farmContextId: string; restricted?: boolean; readableOwners?: DataOwner[]; writableOwners?: DataOwner[]; sharedDocuments?: Array<{ owner: DataOwner; sourceKey: string; payload: object }> };
 export type DataTransactionResult = { operationId: string; records: DataRecord[]; replayed: boolean };
 export type JournalEntry = { position: number; operationId: string; owner: DataOwner; recordType: string; recordId: string; recordVersion: number; action: string; changedByUserId: string | null; changedAt: string };
@@ -86,6 +88,16 @@ export class DataPlatformClient {
     const page = await localApiRequest<DataPage>(`/api/data/records?${query}`, { signal });
     // Older hosts ignore unknown query parameters; do not silently fetch full history.
     if (page.coverage !== "filtered") throw new Error("Update the local service before loading filtered work.");
+    return { ...page, coverage: "filtered" };
+  }
+
+  /** Bounded owner search. Never hydrates or replaces a complete collection. */
+  async searchRecords(input: SearchQuery, signal?: AbortSignal): Promise<DataPage & { coverage: "filtered" }> {
+    const query = new URLSearchParams({ farmContextId: input.farmContextId, owner: input.owner, search: input.search });
+    if (input.afterId) query.set("afterId", input.afterId);
+    if (input.limit !== undefined) query.set("limit", String(input.limit));
+    const page = await localApiRequest<DataPage>(`/api/data/records?${query}`, { signal });
+    if (page.coverage !== "filtered") throw new Error("Update the local service before searching farm records.");
     return { ...page, coverage: "filtered" };
   }
 

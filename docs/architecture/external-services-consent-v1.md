@@ -27,10 +27,21 @@ Homestead OS does not proxy those requests or store provider credentials in the
 browser settings document.
 
 
-Browser-to-SQLite import leaves `hearthland.external-consent.v1`,
-`hearthland.external-consent-history.v1`, `hearthland.external-health.v1`, and
-`hearthland.external-rate-limit.v1` in the originating browser. They do not
-block farm import and are not copied into farm records or retired-source hashes.
-Unknown application keys still block import for review. Host-authoritative
-Census consent remains a separate versioned settings record; a browser grant
-does not create or replace that host authorization.
+Provider consent decisions are stored as farm-scoped `external-provider-consent`
+settings records in SQLite (`external-consent:{provider}:{farm}`). Grant and
+revocation use the authenticated data-platform transaction path, require a
+household manager, and reject unknown providers or disclosure versions. Census
+address lookup continues to enforce the saved host consent before any outbound
+request.
+
+On signed-in startup, Homestead OS loads those records first. If a provider has
+no server consent record and this browser still has a matching
+`hearthland.external-consent.v1` grant, that grant is copied once into SQLite.
+An existing server record always wins, including a revocation; empty or stale
+browser storage never overwrites it. Browser consent history, health, and
+rate-limit keys remain local diagnostics. Demo and hosted-demo builds stay
+browser-local and do not write farm consent records.
+
+If the local service is restarting or otherwise unreachable, the signed-in app
+shows a reconnecting/retry state and does not fall back to default browser
+settings.

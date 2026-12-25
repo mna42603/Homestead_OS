@@ -31,6 +31,7 @@ it("offers retry for host failure and supports first-owner setup afterward", asy
   await act(async () => [...host.querySelectorAll("button")].find(button => button.textContent === "Retry connection")!.click());
   expect(host.textContent).toContain("Create the homestead owner");
   expect(host.querySelector('input[name="password"]')?.getAttribute("minlength")).toBe("10");
+  expect(host.querySelector('input[name="bootstrapToken"]')).not.toBeNull();
 });
 
 it("opens daily work after ordinary sign-in and preserves intentional deep links", () => {

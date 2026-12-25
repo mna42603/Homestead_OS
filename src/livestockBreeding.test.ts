@@ -167,4 +167,10 @@ describe("shared breeding, incubation, and offspring lifecycle", () => {
     expect(loadOffspringGenerations(localStorage)).toHaveLength(2);
     expect(reconcileLivestock(groups, adjustments, animals).invalidGroups).toEqual([]);
   });
+
+  it("names the visible breeding fields in validation messages", () => {
+    expect(() => calculateExpectedWindow("", 21, 1)).toThrow("Enter the exposure / service date.");
+    expect(() => calculateExpectedWindow("2026-09-15", 0, 1)).toThrow("Enter the expected duration in days.");
+    expect(() => calculateExpectedWindow("2026-09-15", 21, -1)).toThrow("Enter the window tolerance in days.");
+  });
 });

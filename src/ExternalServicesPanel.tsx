@@ -3,8 +3,11 @@ import { Check, ShieldCheck, WifiOff } from "lucide-react";
 import { activeFarmContextId } from "./contextModel";
 import { loadSessionAccount } from "./userAccounts";
 import { canManageSettings } from "./settingsAuthorization";
+import { appRuntime } from "./demo/appMode";
+import { productionDataPlatform } from "./dataPlatformRuntime";
 import "./externalServices.css";
 import { loadCensusConsent, saveCensusConsent, type CensusConsent } from "./censusConsent";
+import { saveProviderConsent, syncBrowserConsentsFromCache } from "./providerConsent";
 import { externalPrivacySummary, listExternalProviderSummaries, providerConsentHistory, providerDisclosure, providerMetadata, recordProviderConsent, revokeProviderConsent, type ExternalProviderId } from "./application/externalAdapters";
 
 const pendingCapabilities = [
@@ -25,6 +28,10 @@ function actor() {
   catch { return { actorId: "local-owner", farmContextId: "local" }; }
 }
 
+function persistToServer() {
+  return !appRuntime.isDemo && Boolean(loadSessionAccount()) && productionDataPlatform.state === "authoritative";
+}
+
 export function ExternalServicesPanel({ providerIds, compact = false, onConsentChange }: { providerIds?: readonly ExternalProviderId[]; compact?: boolean; onConsentChange?: () => void } = {}) {
   const [revision, setRevision] = useState(0);
   const [acknowledged, setAcknowledged] = useState<Record<string, boolean>>({});
@@ -33,7 +40,7 @@ export function ExternalServicesPanel({ providerIds, compact = false, onConsentC
   const [consentError, setConsentError] = useState("");
   const [savingConsent, setSavingConsent] = useState(false);
   useEffect(() => {
-    if (!account || (providerIds && !providerIds.includes("census_geocoder"))) return;
+    if (!account || (providerIds && !providerIds.includes("census_geocoder") && !persistToServer())) return;
     let active = true;
     loadCensusConsent().then(value => { if (active) setCensus(value); }).catch(() => { if (active) setConsentError("Census approval could not be read from the local service. Sign in and reopen this tab to retry."); });
     return () => { active = false; };
@@ -41,7 +48,19 @@ export function ExternalServicesPanel({ providerIds, compact = false, onConsentC
   useEffect(() => { const refresh = () => setRevision(value => value + 1); window.addEventListener("hearthland-provider-consent-change", refresh); return () => window.removeEventListener("hearthland-provider-consent-change", refresh); }, []);
   async function changeConsent(id: ExternalProviderId, approved: boolean) {
     setConsentError("");
-    if (id === "census_geocoder") {
+    if (persistToServer()) {
+      setSavingConsent(true);
+      try {
+        await saveProviderConsent(id, approved);
+        syncBrowserConsentsFromCache(localStorage, actor());
+        if (id === "census_geocoder") setCensus(await loadCensusConsent());
+      } catch {
+        setConsentError("Provider approval was not changed. Reopen this tab to refresh its saved state, then try again.");
+        setSavingConsent(false);
+        return;
+      }
+      setSavingConsent(false);
+    } else if (id === "census_geocoder") {
       if (!census) { setConsentError("Sign in under Users & access, then reopen External services to review Census approval."); return; }
       setSavingConsent(true);
       try { setCensus(await saveCensusConsent(census, approved)); }
@@ -50,6 +69,7 @@ export function ExternalServicesPanel({ providerIds, compact = false, onConsentC
     }
     if (approved) recordProviderConsent(id, localStorage, actor());
     else revokeProviderConsent(id, localStorage, actor());
+    if (persistToServer()) syncBrowserConsentsFromCache(localStorage, actor());
     setAcknowledged(current => ({ ...current, [id]: false }));
     window.dispatchEvent(new Event("hearthland-provider-consent-change"));
     onConsentChange?.();
@@ -59,13 +79,13 @@ export function ExternalServicesPanel({ providerIds, compact = false, onConsentC
   const downloadPrivacySummary = () => { const blob=new Blob([JSON.stringify(externalPrivacySummary(),null,2)],{type:"application/json"}), url=URL.createObjectURL(blob), link=document.createElement("a"); link.href=url; link.download="homestead-os-external-services-privacy.json"; link.click(); URL.revokeObjectURL(url); };
   void revision;
   return <div className="weather-settings-page external-services-page">
-    {!compact && <section className="page-title"><div><span className="eyebrow">Settings</span><h1>External services & consent</h1><p>Optional online features are off until you approve each provider. Approval is specific to the provider and disclosure version.</p></div></section>}
+    {!compact && <section className="page-title"><div><span className="eyebrow">Settings</span><h1>External services & consent</h1><p>Optional online features are off until you approve each provider. Approval is specific to the provider and disclosure version, and it is saved with this homestead.</p></div></section>}
     {consentError && <p className="settings-errors" role="alert">{consentError}</p>}
     {!permitted && <p className="settings-errors" role="alert">Your account can view external-service status but cannot approve or revoke providers.</p>}<section className="settings-card"><div className="settings-card-head"><span><ShieldCheck /></span><div><h2>Optional providers</h2><p>Review the data, destination behavior, account terms, and offline result before enabling a provider.</p></div></div><div className="settings-body">
       <div className="external-provider-list">{summaries.map(summary => {
         const id = summary.id as ExternalProviderId, metadata = providerMetadata(id), disclosure = providerDisclosure(id);
-        const consented = summary.consented && (id !== "census_geocoder" || census?.approved === true);
-        const canChange = permitted && (id !== "census_geocoder" || (Boolean(census) && !savingConsent && (account?.role === "owner" || account?.role === "parent")));
+        const consented = summary.consented && (id !== "census_geocoder" || census?.approved === true || (!account && !persistToServer()));
+        const canChange = permitted && !savingConsent && (id !== "census_geocoder" || Boolean(census) || persistToServer() || !account) && (!account || account.role === "owner" || account.role === "parent" || !persistToServer());
         return <article className="external-provider" key={id}><div><b>{providerNames[id]} · {disclosure.capability}</b><small>Request: {disclosure.requestType}. Data: {metadata.dataClasses.join(", ")}. Location: {disclosure.locationPrecision}.</small><small>{disclosure.networkMetadata} {disclosure.accountOrCost} Offline: {metadata.offlineBehavior.replace("-", " ")}.</small><small>{disclosure.localStorage} {disclosure.retentionReference}</small><small>{id === "census_geocoder" && !account && <><a href="#setup/users">Sign in under Users &amp; access</a> to approve and use the local address lookup. </>}Disclosure {metadata.disclosureVersion} · {consented ? "approved" : "disabled"} · {summary.health.status}{summary.health.stale ? " (stale)" : ""}.</small></div>{consented ? <button type="button" disabled={!canChange} onClick={() => void changeConsent(id, false)}>Revoke</button> : <div className="consent-action"><label><input type="checkbox" aria-label={`Approve disclosure for ${providerNames[id]}`} disabled={!canChange} checked={acknowledged[id] ?? false} onChange={event => setAcknowledged(current => ({ ...current, [id]: event.target.checked }))} /> I approve this disclosure</label><button type="button" disabled={!canChange || !acknowledged[id]} onClick={() => void changeConsent(id, true)}><Check /> Approve</button></div>}</article>;
       })}</div>
     </div></section>

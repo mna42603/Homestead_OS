@@ -3,7 +3,7 @@
 .external-services-page .settings-card-head { grid-template-columns: 40px minmax(0, 1fr); }
 .external-services-page .settings-body { display: grid; gap: 16px; }
 .external-provider-list { display: grid; gap: 16px; min-width: 0; }
-.external-provider { display: grid; grid-template-columns: minmax(0, 1fr) 190px; align-items: start; gap: 24px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--site-surface, #fff); }
+.external-provider { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 190px); align-items: start; gap: 24px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--site-surface, #fff); max-width: 100%; min-width: 0; }
 .external-provider > div { min-width: 0; }
 .external-provider b { display: block; font-size: 16px; line-height: 1.45; color: var(--site-text, #27372f); }
 .external-provider small { display: block; margin-top: 10px; font-size: 13px; line-height: 1.6; color: var(--site-text, #42574d); overflow-wrap: anywhere; }

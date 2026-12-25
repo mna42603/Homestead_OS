@@ -1,0 +1,255 @@
+.animal-workspace {
+  max-width: 72.5rem;
+  overflow-x: hidden;
+}
+
+.animal-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 16.25rem) minmax(0, 1fr);
+  gap: 1.1rem;
+}
+
+.animal-picker,
+.animal-detail-panel {
+  background: #fffdf8;
+  border: 0.0625rem solid #8a7a5c;
+  border-radius: 0.9rem;
+  overflow: hidden;
+}
+
+.animal-picker h2 {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  border-bottom: 0.0625rem solid #e8ebe5;
+  font-size: 1.25rem;
+}
+
+.animal-picker button {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.85rem 1.1rem;
+  border: 0;
+  border-bottom: 0.0625rem solid #edf0eb;
+  background: #fffdf8;
+  color: #2d261e;
+  font-size: 1rem;
+}
+
+.animal-picker button.active {
+  background: #edf4eb;
+}
+
+.animal-picker small,
+.animal-detail-head p {
+  color: #574c3f;
+  font-size: 0.875rem;
+}
+
+.animal-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.1rem;
+  border-bottom: 0.0625rem solid #e8ebe5;
+}
+
+.animal-detail-head h2 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.animal-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 0.0625rem solid #e8ebe5;
+}
+
+.animal-facts article {
+  padding: 0.9rem;
+  border-right: 0.0625rem solid #edf0eb;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.animal-facts small {
+  font-size: 0.8125rem;
+  color: #574c3f;
+}
+
+.animal-facts b {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.animal-workspace .page-title,
+.animal-detail-layout,
+.animal-detail-panel,
+.animal-picker,
+.animal-record-actions,
+.animal-facts,
+.history-entry,
+.animal-history {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.animal-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 0.0625rem solid #e8ebe5;
+}
+
+.animal-record-actions button,
+.animal-record-actions select {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+}
+
+.animal-record-actions label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.animal-record-actions select {
+  max-width: 100%;
+  font-size: 1rem;
+}
+
+.animal-archive-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.75rem 1.1rem;
+  font-size: 0.9375rem;
+}
+
+.modal-backdrop:has(.animal-edit-sheet),
+.modal-backdrop:has(.animal-remove-sheet) {
+  align-items: flex-start;
+  padding-top: max(9rem, calc(var(--demo-banner-height, 0px) + 0.75rem));
+  padding-bottom: 0.75rem;
+}
+
+.garden-modal.calm-sheet.animal-edit-sheet,
+.garden-modal.calm-sheet.animal-remove-sheet {
+  position: relative;
+  max-height: calc(100vh - max(9rem, var(--demo-banner-height, 0px)) - 1.5rem);
+  max-height: calc(100dvh - max(9rem, var(--demo-banner-height, 0px)) - 1.5rem);
+  overflow: auto;
+  overflow-y: auto;
+  padding-top: 3.25rem;
+  padding-bottom: 1.25rem;
+}
+
+.animal-edit-sheet,
+.animal-remove-sheet,
+.animal-edit-sheet *:not(.modal-close),
+.animal-remove-sheet *:not(.modal-close) {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.garden-modal.animal-edit-sheet > .modal-close,
+.garden-modal.animal-remove-sheet > .modal-close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  max-width: 2.75rem;
+  padding: 0;
+}
+
+.garden-modal.calm-sheet.animal-edit-sheet .modal-actions,
+.garden-modal.calm-sheet.animal-remove-sheet .modal-actions {
+  position: static;
+  bottom: auto;
+  background: #fffdf8;
+  padding-top: 0.75rem;
+}
+
+.garden-modal.animal-edit-sheet > .modal-close svg,
+.garden-modal.animal-remove-sheet > .modal-close svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.animal-edit-sheet .modal-actions button,
+.animal-remove-sheet .modal-actions button,
+.animal-record-actions button,
+.animal-record-actions select,
+.animal-edit-sheet input,
+.animal-edit-sheet select,
+.animal-edit-sheet textarea {
+  font-size: 1rem !important;
+  min-height: 2.75rem;
+}
+
+.animal-edit-sheet .modal-actions button,
+.animal-remove-sheet .modal-actions button {
+  border: 0.0625rem solid #5c4f3a !important;
+}
+
+.animal-remove-sheet .modal-actions button.animal-delete {
+  background: #6f2418 !important;
+  border-color: #6f2418 !important;
+  color: #fffdf8 !important;
+}
+
+@media (max-width: 38.75rem) {
+  .animal-edit-sheet input,
+  .animal-edit-sheet select,
+  .animal-edit-sheet textarea,
+  .animal-edit-sheet .modal-actions button,
+  .animal-remove-sheet .modal-actions button {
+    font-size: 1rem !important;
+  }
+}
+
+.animal-workspace .form-error,
+.animal-edit-sheet .form-error,
+.animal-remove-sheet .form-error,
+.calm-sheet .form-error {
+  color: #6f2418;
+  background: #f9e7e2;
+  padding: 0.6rem 0.75rem;
+  font-size: 1rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.animal-dependency-list {
+  margin: 0.5rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.animal-delete {
+  color: #fffdf8;
+}
+
+@media (max-width: 48rem) {
+  .animal-detail-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .animal-facts {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 28rem) {
+  .animal-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
