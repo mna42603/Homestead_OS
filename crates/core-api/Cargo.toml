@@ -14,7 +14,7 @@ tower-http = { version = "0.6", features = ["cors", "set-header", "trace", "fs"]
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 chrono = { version = "0.4", features = ["serde"] }
-argon2 = "0.5"
+argon2 = "0.6"
 hex = "0.4"
 rand = "0.10"
 sha2 = "0.11"
