@@ -69,3 +69,7 @@ Do not prematurely create a separate repository. Prove contracts and a second in
 Homestead OS is first consumer. Homestead Vision/Camera Commander is second-consumer interoperability gate. A successful gate proves independent application identity, enrollment, capability approval, encrypted communication, event/operation exchange, denial of unauthorized capabilities, revocation and audit without direct DB access.
 
 Future Avaloom, Photo/Photo Audit and Paper Trader/Trading repositories should receive the same consumer-integration epic when they are created or connected.
+
+## Future shared displays
+
+The [post-v1 display build plan](haven-shared-display.md) uses this foundation. Camera Commander remains the independent second consumer. Device support requires separate acceptance.
